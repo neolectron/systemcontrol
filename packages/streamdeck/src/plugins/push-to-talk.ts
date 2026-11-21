@@ -1,5 +1,5 @@
 import { Context, Effect, Layer } from 'effect';
-import { IntegrationError } from '@nixfiles/system-control/errors.ts';
+import { IntegrationError } from '@systemcontrol/linux/errors.ts';
 import * as Plugin from '../plugin.ts';
 import { commandFromConfig } from './command-bridge.ts';
 
@@ -11,7 +11,7 @@ export class VoiceTarget extends Context.Service<
     readonly start: Effect.Effect<unknown, IntegrationError>;
     readonly stop: Effect.Effect<unknown, IntegrationError>;
   }
->()('@nixfiles/streamdeck/VoiceTarget') {
+>()('@systemcontrol/streamdeck/VoiceTarget') {
   static readonly commandLayer = Layer.effect(
     VoiceTarget,
     Effect.gen(function* () {
@@ -52,7 +52,7 @@ export const make = Effect.gen(function* () {
 });
 export type Controller = Effect.Success<typeof make>;
 export class PushToTalk extends Context.Service<PushToTalk, Controller>()(
-  '@nixfiles/streamdeck/PushToTalk',
+  '@systemcontrol/streamdeck/PushToTalk',
 ) {
   static readonly layer = Layer.effect(PushToTalk, make);
 }

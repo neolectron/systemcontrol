@@ -241,7 +241,7 @@ export const make = Effect.gen(function* () {
 });
 export type Controller = Effect.Success<typeof make>;
 export class ActionCatalog extends Context.Service<ActionCatalog, Controller>()(
-  '@nixfiles/system-control/ActionCatalog',
+  '@systemcontrol/linux/ActionCatalog',
 ) {
   static readonly layer = Layer.effect(ActionCatalog, make);
 }

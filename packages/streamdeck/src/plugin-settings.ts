@@ -1,6 +1,6 @@
 import { Effect, Layer, Option, Path, Schema } from 'effect';
-import { PersistentState } from '@nixfiles/system-control/persistent-state.ts';
-import * as FileStorage from '@nixfiles/system-control/state-storage-file.ts';
+import { PersistentState } from '@systemcontrol/linux/persistent-state.ts';
+import * as FileStorage from '@systemcontrol/linux/state-storage-file.ts';
 import { mergeDiscordPreferences, mergeOpenAIPreferences } from './studio-profile-migrations.ts';
 const migrate = (enabled: Readonly<Record<string, boolean>>) =>
   mergeOpenAIPreferences(mergeDiscordPreferences(enabled));

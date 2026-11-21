@@ -23,7 +23,7 @@ export class SpeechBackend extends Context.Service<
       transcribing: Effect.Effect<void>,
     ) => Effect.Effect<string, IntegrationError>;
   }
->()('@nixfiles/system-control/SpeechBackend') {
+>()('@systemcontrol/linux/SpeechBackend') {
   static readonly layer = Layer.effect(
     SpeechBackend,
     Effect.gen(function* () {
@@ -161,9 +161,7 @@ export const make = Effect.gen(function* () {
   };
 });
 export type Controller = Effect.Success<typeof make>;
-export class Speech extends Context.Service<Speech, Controller>()(
-  '@nixfiles/system-control/Speech',
-) {
+export class Speech extends Context.Service<Speech, Controller>()('@systemcontrol/linux/Speech') {
   static readonly serviceLayer = Layer.effect(Speech, make);
   static readonly layer = Speech.serviceLayer.pipe(Layer.provide(SpeechBackend.layer));
 }

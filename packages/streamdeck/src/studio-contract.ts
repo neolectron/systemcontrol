@@ -1,6 +1,6 @@
 import { Schema } from 'effect';
 import { KeyFeedback } from './key-feedback.ts';
-import { PublicConnection } from '@nixfiles/system-control/discord-contract.ts';
+import { PublicConnection } from '@systemcontrol/linux/discord-contract.ts';
 import { KeyTrigger } from './press-trigger.ts';
 import { Region } from './presentation.tsx';
 import * as LcdLayout from './lcd-layout.ts';

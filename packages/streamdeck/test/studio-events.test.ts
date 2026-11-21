@@ -4,7 +4,7 @@ import { Effect, FileSystem, Layer, Ref, Schedule } from 'effect';
 import { HttpClient, HttpClientRequest, HttpServer } from 'effect/http';
 import { TestClock } from 'effect/testing';
 import * as Mock from '../src/mock.ts';
-import * as Audio from '@nixfiles/system-control/audio.ts';
+import * as Audio from '@systemcontrol/linux/audio.ts';
 import * as Plugin from '../src/plugin.ts';
 import * as Bindings from '../src/bindings.ts';
 import { startStudio, httpApp } from '../src/scripts/studio.ts';

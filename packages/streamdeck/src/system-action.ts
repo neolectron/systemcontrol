@@ -1,5 +1,5 @@
 import { Effect, Option } from 'effect';
-import { ActionCatalog } from '@nixfiles/system-control/actions.ts';
+import { ActionCatalog } from '@systemcontrol/linux/actions.ts';
 
 /** Studio uses the shared system catalogue; standalone scripts retain their injected service. */
 export const invoke = <A, E, R>(id: string, input: unknown, fallback: Effect.Effect<A, E, R>) =>

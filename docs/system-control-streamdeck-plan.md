@@ -10,7 +10,7 @@ de navigation capable de remplacer une zone de touches ou tout le deck.
 
 Les orientations ci-dessous sont retenues pour la migration. Les noms d'API et
 le découpage précis des fichiers sont des propositions à valider en implémentant
-les premiers cas. La première étape est implémentée dans `packages/system-control` ;
+les premiers cas. La première étape est implémentée dans `packages/linux` ;
 voir [la livraison et ses preuves](system-control-implementation.md).
 Les étapes suivantes sont livrées par incréments, dont les surfaces LCD configurables ;
 la progression et les limites sont précisées dans ce même suivi.
@@ -75,7 +75,7 @@ matériel possède les opérations HID et la connexion.
 
 ### Services système
 
-Créer un package `packages/system-control`, indépendant de React, de Studio et
+Créer un package `packages/linux`, indépendant de React, de Studio et
 du Stream Deck. Ses modèles ne référencent ni touche, ni potard, ni tile, ni LCD.
 
 | Service      | Responsabilités                                                               |

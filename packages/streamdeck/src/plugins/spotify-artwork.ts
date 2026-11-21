@@ -2,7 +2,7 @@ import { NodeFileSystem, NodePath } from '@effect/platform-node';
 import { Context, Effect, FileSystem, Layer, Path, Stream } from 'effect';
 import { Base64 } from 'effect/encoding';
 import { FetchHttpClient, HttpClient } from 'effect/http';
-import { IntegrationError } from '@nixfiles/system-control/errors.ts';
+import { IntegrationError } from '@systemcontrol/linux/errors.ts';
 
 const maxBytes = 1024 * 1024;
 const invalid = () => new IntegrationError({ message: 'Jaquette absente ou invalide.' });
@@ -109,7 +109,7 @@ export const make = <E, R>(fetch: (url: string) => Effect.Effect<string | undefi
 export class SpotifyArtwork extends Context.Service<
   SpotifyArtwork,
   { readonly current: (url: string | null) => Effect.Effect<string | undefined> }
->()('@nixfiles/streamdeck/SpotifyArtwork') {}
+>()('@systemcontrol/streamdeck/SpotifyArtwork') {}
 export const live = make((url) =>
   load(url).pipe(
     Effect.provide(Layer.mergeAll(FetchHttpClient.layer, NodeFileSystem.layer, NodePath.layer)),

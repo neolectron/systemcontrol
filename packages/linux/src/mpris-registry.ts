@@ -31,7 +31,7 @@ export const make = Effect.gen(function* () {
   };
 });
 export class MprisRegistry extends Context.Service<MprisRegistry, Effect.Success<typeof make>>()(
-  '@nixfiles/system-control/MprisRegistry',
+  '@systemcontrol/linux/MprisRegistry',
 ) {
   static readonly layer = Layer.effect(MprisRegistry, make).pipe(
     Layer.provide(MprisTransport.layer),

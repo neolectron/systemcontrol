@@ -150,7 +150,7 @@ export const managed = Effect.gen(function* () {
   };
 });
 export class MediaPlayers extends Context.Service<MediaPlayers, Effect.Success<typeof managed>>()(
-  '@nixfiles/system-control/MediaPlayers',
+  '@systemcontrol/linux/MediaPlayers',
 ) {
   static readonly serviceLayer = Layer.effect(MediaPlayers, managed);
   static readonly layer = MediaPlayers.serviceLayer.pipe(Layer.provide(Mpris.MprisTransport.layer));

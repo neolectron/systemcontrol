@@ -122,7 +122,7 @@ yield *
 
 Supply an already-composed `StateStorage` Layer for SQL, Redis or another backend;
 the application owns its lifetime. See the
-[adapter contract and examples](../packages/system-control/README.md#application-state-and-storage-adapters).
+[adapter contract and examples](../packages/linux/README.md#application-state-and-storage-adapters).
 Tests restart Studio against a shared adapter, verify a fresh memory backend is
 empty, and ensure an injected adapter never reads/writes a sentinel legacy profile.
 

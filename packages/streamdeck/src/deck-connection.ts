@@ -175,7 +175,7 @@ export const make = (options: OpenOptions = {}) =>
 export class DeckConnection extends Context.Service<
   DeckConnection,
   Effect.Success<ReturnType<typeof make>>
->()('@nixfiles/streamdeck/DeckConnection') {
+>()('@systemcontrol/streamdeck/DeckConnection') {
   static readonly layer = (options: OpenOptions = {}) =>
     Layer.effect(DeckConnection, make(options));
 }

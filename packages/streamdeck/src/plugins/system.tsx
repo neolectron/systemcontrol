@@ -1,6 +1,6 @@
 import { Context, Effect, Layer, Schema } from 'effect';
-import { DesktopIcons } from '@nixfiles/system-control/desktop-icons.ts';
-import type { Controller as Desktop } from '@nixfiles/system-control/desktop.ts';
+import { DesktopIcons } from '@systemcontrol/linux/desktop-icons.ts';
+import type { Controller as Desktop } from '@systemcontrol/linux/desktop.ts';
 import * as Plugin from '../plugin.ts';
 import { LcdSurface, type Controller as Surface } from '../lcd-surface.tsx';
 import * as Applications from './application-tiles.ts';

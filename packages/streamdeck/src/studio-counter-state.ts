@@ -1,5 +1,5 @@
 import { Effect, Option } from 'effect';
-import * as Counters from '@nixfiles/system-control/counters.ts';
+import * as Counters from '@systemcontrol/linux/counters.ts';
 import { StudioError } from './studio-errors.ts';
 const failure = () =>
   new StudioError({ message: 'Lecture ou sauvegarde du compteur impossible.', status: 500 });

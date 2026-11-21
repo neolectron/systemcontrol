@@ -5,7 +5,7 @@ import { TestClock } from 'effect/testing';
 import { HttpClient, HttpClientRequest, HttpServer } from 'effect/http';
 import * as Mock from '../src/mock.ts';
 import * as Actions from '../src/studio-actions.tsx';
-import * as Audio from '@nixfiles/system-control/audio.ts';
+import * as Audio from '@systemcontrol/linux/audio.ts';
 import * as Talk from '../src/plugins/push-to-talk.ts';
 import * as OpenAI from '../src/plugins/openai-apps.ts';
 import { ButtonBinding } from '../src/studio-contract.ts';

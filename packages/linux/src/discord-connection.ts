@@ -68,7 +68,7 @@ export const makeOAuth = Effect.map(HttpClient.HttpClient, (http) => ({
 }));
 /** OAuth secrets stay in the service and mode-0600 file; public snapshots never return them. */
 export class DiscordOAuth extends Context.Service<DiscordOAuth, Effect.Success<typeof makeOAuth>>()(
-  '@nixfiles/system-control/DiscordOAuth',
+  '@systemcontrol/linux/DiscordOAuth',
 ) {
   static readonly layer = Layer.effect(DiscordOAuth, makeOAuth).pipe(
     Layer.provide(FetchHttpClient.layer),
@@ -231,6 +231,6 @@ export const make = (file: string) =>
 export class DiscordConnection extends Context.Service<
   DiscordConnection,
   Effect.Success<ReturnType<typeof make>>
->()('@nixfiles/system-control/DiscordConnection') {
+>()('@systemcontrol/linux/DiscordConnection') {
   static readonly layer = (file: string) => Layer.effect(DiscordConnection, make(file));
 }

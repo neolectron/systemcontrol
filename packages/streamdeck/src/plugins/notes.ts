@@ -1,15 +1,15 @@
 import { Context, Effect, Layer, Schema, Stream } from 'effect';
 import { ChildProcess, ChildProcessSpawner } from 'effect/process';
-import { Notes } from '@nixfiles/system-control/notes.ts';
-import { Id } from '@nixfiles/system-control/notes-contract.ts';
-import { Speech } from '@nixfiles/system-control/speech.ts';
-import { IntegrationError } from '@nixfiles/system-control/errors.ts';
+import { Notes } from '@systemcontrol/linux/notes.ts';
+import { Id } from '@systemcontrol/linux/notes-contract.ts';
+import { Speech } from '@systemcontrol/linux/speech.ts';
+import { IntegrationError } from '@systemcontrol/linux/errors.ts';
 import * as Plugin from '../plugin.ts';
 
 export class NoteOpener extends Context.Service<
   NoteOpener,
   { readonly open: (id: string) => Effect.Effect<void, IntegrationError> }
->()('@nixfiles/streamdeck/NoteOpener') {}
+>()('@systemcontrol/streamdeck/NoteOpener') {}
 export const opener = (origin: string) =>
   Effect.gen(function* () {
     const processes = yield* ChildProcessSpawner.ChildProcessSpawner;
@@ -45,7 +45,7 @@ export class NoteActions extends Context.Service<
     readonly speech: typeof Speech.Service;
     readonly opener: typeof NoteOpener.Service;
   }
->()('@nixfiles/streamdeck/NoteActions') {
+>()('@systemcontrol/streamdeck/NoteActions') {
   static readonly layer = Layer.effect(
     NoteActions,
     Effect.gen(function* () {

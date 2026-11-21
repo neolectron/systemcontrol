@@ -10,7 +10,7 @@ import * as Drafts from '../web/profile-draft.ts';
 import { draftOf } from '../web/key-draft.ts';
 import { KeyGrid } from '../web/key-grid.tsx';
 import type { Catalogue, Snapshot } from '../src/studio-contract.ts';
-import { demoLayer } from '@nixfiles/system-control/audio.ts';
+import { demoLayer } from '@systemcontrol/linux/audio.ts';
 import { startStudio, httpApp } from '../src/scripts/studio.ts';
 const catalogue: Catalogue = { actions: Actions.catalogue, applications: [], pluginActions: [] };
 const ids = { entry: 'folder-tile', folder: 'folder', zone: 'zone' };

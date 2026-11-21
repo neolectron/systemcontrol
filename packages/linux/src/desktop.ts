@@ -85,7 +85,7 @@ export class DesktopBackend extends Context.Service<
     readonly launch: (application: Application) => Effect.Effect<void, IntegrationError>;
     readonly focus: (window: Window) => Effect.Effect<void, IntegrationError>;
   }
->()('@nixfiles/system-control/DesktopBackend') {
+>()('@systemcontrol/linux/DesktopBackend') {
   static readonly layer = Layer.effect(
     DesktopBackend,
     Effect.gen(function* () {
@@ -225,7 +225,7 @@ export const make = Effect.gen(function* () {
 });
 export type Controller = Effect.Success<typeof make>;
 export class Desktop extends Context.Service<Desktop, Controller>()(
-  '@nixfiles/system-control/Desktop',
+  '@systemcontrol/linux/Desktop',
 ) {
   static readonly serviceLayer = Layer.effect(Desktop, make);
   static readonly layer = Desktop.serviceLayer.pipe(Layer.provide(DesktopBackend.layer));

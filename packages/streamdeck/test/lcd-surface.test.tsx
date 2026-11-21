@@ -3,11 +3,7 @@ import { NodeServices } from '@effect/platform-node';
 import { Effect, Fiber, Layer, Ref, Result, Schedule, Stream } from 'effect';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { encode } from 'fast-png';
-import {
-  DesktopBackend,
-  make as makeDesktop,
-  type Window,
-} from '@nixfiles/system-control/desktop.ts';
+import { DesktopBackend, make as makeDesktop, type Window } from '@systemcontrol/linux/desktop.ts';
 import * as Mock from '../src/mock.ts';
 import { StreamDeck } from '../src/stream-deck.ts';
 import * as Surface from '../src/lcd-surface.tsx';
@@ -20,12 +16,12 @@ import * as Host from '../src/plugin-host.ts';
 import * as Plugin from '../src/plugin.ts';
 import * as System from '../src/plugins/system.tsx';
 import { LcdView } from '../web/lcd-view.tsx';
-import { demoLayer, makeLayer as audioLayer } from '@nixfiles/system-control/audio.ts';
+import { demoLayer, makeLayer as audioLayer } from '@systemcontrol/linux/audio.ts';
 import * as Mixer from '../src/plugins/audio-mixer.ts';
 import * as Cards from '../src/mixer-cards.ts';
 import { LcdSpace } from '../src/lcd-space.ts';
 import { startStudio } from '../src/scripts/studio.ts';
-import { StateStorage } from '@nixfiles/system-control/state-storage.ts';
+import { StateStorage } from '@systemcontrol/linux/state-storage.ts';
 
 const tile: Layout.Tile = {
   id: 'test',

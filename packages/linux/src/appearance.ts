@@ -23,7 +23,7 @@ export class AppearanceBackend extends Context.Service<
     readonly read: Effect.Effect<Appearance, IntegrationError>;
     readonly set: (mode: Mode) => Effect.Effect<void, IntegrationError>;
   }
->()('@nixfiles/system-control/AppearanceBackend') {
+>()('@systemcontrol/linux/AppearanceBackend') {
   static readonly layer = Layer.effect(
     AppearanceBackend,
     Effect.gen(function* () {
@@ -143,7 +143,7 @@ export const make = Effect.gen(function* () {
 });
 export type Controller = Effect.Success<typeof make>;
 export class SystemAppearance extends Context.Service<SystemAppearance, Controller>()(
-  '@nixfiles/system-control/SystemAppearance',
+  '@systemcontrol/linux/SystemAppearance',
 ) {
   static readonly serviceLayer = Layer.effect(SystemAppearance, make);
   static readonly layer = SystemAppearance.serviceLayer.pipe(

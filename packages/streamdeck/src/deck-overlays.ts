@@ -155,7 +155,7 @@ export const make = (keys: ReadonlyArray<number>) =>
     };
   });
 export class DeckOverlays extends Context.Service<DeckOverlays, Controller>()(
-  '@nixfiles/streamdeck/DeckOverlays',
+  '@systemcontrol/streamdeck/DeckOverlays',
 ) {
   static readonly layer = (keys: ReadonlyArray<number>) =>
     Layer.effect(

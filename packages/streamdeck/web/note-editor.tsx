@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Effect, Fiber, Schedule } from 'effect';
-import type { Activity } from '@nixfiles/system-control/speech-contract.ts';
+import type { Activity } from '@systemcontrol/linux/speech-contract.ts';
 import * as Api from './api.ts';
 import * as Draft from './note-draft.ts';
 

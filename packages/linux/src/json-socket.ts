@@ -18,7 +18,7 @@ export class JsonSocket extends Context.Service<
       receive: (message: Message) => Effect.Effect<void, IntegrationError>,
     ) => Effect.Effect<Connection, IntegrationError, Scope.Scope>;
   }
->()('@nixfiles/system-control/JsonSocket') {
+>()('@systemcontrol/linux/JsonSocket') {
   static readonly layer = Layer.succeed(JsonSocket, {
     connect: (url, receive) =>
       Effect.gen(function* () {

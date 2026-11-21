@@ -1,5 +1,5 @@
 import { Effect, Result, Stream } from 'effect';
-import { Desktop, type Window } from '@nixfiles/system-control/desktop.ts';
+import { Desktop, type Window } from '@systemcontrol/linux/desktop.ts';
 import type { KeyOverlay } from '../deck-overlays.ts';
 import * as Plugin from '../plugin.ts';
 import { SurfaceHost } from '../surface-host.ts';

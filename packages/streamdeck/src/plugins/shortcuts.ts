@@ -70,7 +70,7 @@ export type Controller = Effect.Success<ReturnType<typeof make>>;
 export class Shortcuts extends Context.Service<
   Shortcuts,
   Effect.Success<ReturnType<typeof make>>
->()('@nixfiles/streamdeck/Shortcuts') {
+>()('@systemcontrol/streamdeck/Shortcuts') {
   static readonly layer = (options: Options) => Layer.effect(Shortcuts, make(options));
 }
 export const plugin = (options: Options) =>

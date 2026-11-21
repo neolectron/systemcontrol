@@ -8,7 +8,7 @@ import * as Host from '../src/plugin-host.ts';
 import * as Plugin from '../src/plugin.ts';
 import * as Mock from '../src/mock.ts';
 import { PluginTiles } from '../web/plugin-tiles.tsx';
-import * as Dot from '@nixfiles/system-control/dot-call.ts';
+import * as Dot from '@systemcontrol/linux/dot-call.ts';
 
 it('OpenAI exports a ready-to-place prompt tile with multiline instructions and explicit project access', () => {
   assert.ok(OpenAI.plugin.actions!.includes(Prompt.action));

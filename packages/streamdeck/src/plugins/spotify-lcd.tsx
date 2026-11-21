@@ -1,11 +1,11 @@
 import { invariant, invalid } from '../errors.ts';
 import { Clock, Effect, Option, Ref } from 'effect';
 import { MixerCards } from '../mixer-cards.ts';
-import * as Mpris from '@nixfiles/system-control/mpris.ts';
+import * as Mpris from '@systemcontrol/linux/mpris.ts';
 import * as Takumi from '../takumi.ts';
 import { NowPlayingCard } from '../ui/now-playing-card.tsx';
-import type { Controller } from '@nixfiles/system-control/spotify.ts';
-import { keyForApplication } from '@nixfiles/system-control/spotify.ts';
+import type { Controller } from '@systemcontrol/linux/spotify.ts';
+import { keyForApplication } from '@systemcontrol/linux/spotify.ts';
 import * as Artwork from './spotify-artwork.ts';
 import { PresentationAssets } from '../presentation-assets.ts';
 import { presentation } from './spotify-presentation.tsx';

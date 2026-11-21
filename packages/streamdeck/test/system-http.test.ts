@@ -2,7 +2,7 @@ import { assert, it } from '@effect/vitest';
 import { NodeHttpServer, NodeServices } from '@effect/platform-node';
 import { Effect, Layer, Ref, Schema } from 'effect';
 import { HttpClient, HttpClientRequest, HttpRouter, HttpServer } from 'effect/http';
-import { make, define } from '@nixfiles/system-control/actions.ts';
+import { make, define } from '@systemcontrol/linux/actions.ts';
 import { register } from '../src/system-http.ts';
 
 it.live(

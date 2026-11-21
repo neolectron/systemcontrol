@@ -48,7 +48,7 @@ export interface OpenOptions {
   readonly eventCapacity?: number;
 }
 export class StreamDeck extends Context.Service<StreamDeck, Device>()(
-  '@nixfiles/streamdeck/StreamDeck',
+  '@systemcontrol/streamdeck/StreamDeck',
 ) {
   static readonly layer = (options: OpenOptions = {}) => Layer.effect(StreamDeck, make(options));
 }

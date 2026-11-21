@@ -1,4 +1,4 @@
-import { appendText, type Note } from '@nixfiles/system-control/notes-contract.ts';
+import { appendText, type Note } from '@systemcontrol/linux/notes-contract.ts';
 export interface NoteDraft {
   readonly base: Note;
   readonly title: string;

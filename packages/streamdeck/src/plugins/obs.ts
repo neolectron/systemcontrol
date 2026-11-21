@@ -1,8 +1,5 @@
-import * as Rpc from '@nixfiles/system-control/obs-rpc.ts';
-import {
-  Obs as SystemObs,
-  type Controller as SystemController,
-} from '@nixfiles/system-control/obs.ts';
+import * as Rpc from '@systemcontrol/linux/obs-rpc.ts';
+import { Obs as SystemObs, type Controller as SystemController } from '@systemcontrol/linux/obs.ts';
 import { Context, Effect, Layer, Option, Schema } from 'effect';
 import * as Plugin from '../plugin.ts';
 import * as AppTiles from './application-tiles.ts';
@@ -11,7 +8,7 @@ import * as SystemAction from '../system-action.ts';
 export const authentication = Rpc.authentication;
 export const make = Rpc.make;
 export type Controller = SystemController & AppTiles.Applications;
-export class Obs extends Context.Service<Obs, Controller>()('@nixfiles/streamdeck/Obs') {
+export class Obs extends Context.Service<Obs, Controller>()('@systemcontrol/streamdeck/Obs') {
   static readonly layer = Layer.effect(
     Obs,
     Effect.gen(function* () {

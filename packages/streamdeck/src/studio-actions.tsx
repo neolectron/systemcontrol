@@ -1,7 +1,7 @@
 import type * as Overlays from './deck-overlays.ts';
-import { PersistentState } from '@nixfiles/system-control/persistent-state.ts';
-import { StateStorage } from '@nixfiles/system-control/state-storage.ts';
-import * as FileStorage from '@nixfiles/system-control/state-storage-file.ts';
+import { PersistentState } from '@systemcontrol/linux/persistent-state.ts';
+import { StateStorage } from '@systemcontrol/linux/state-storage.ts';
+import * as FileStorage from '@systemcontrol/linux/state-storage-file.ts';
 import { invariant } from './errors.ts';
 import {
   Crypto,

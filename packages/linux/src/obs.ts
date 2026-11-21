@@ -140,7 +140,7 @@ export const make = (options: Parameters<typeof Rpc.make>[0]) =>
 export type Controller = Omit<Effect.Success<ReturnType<typeof make>>, 'refresh'> & {
   readonly refresh?: Effect.Effect<void, IntegrationError>;
 };
-export class Obs extends Context.Service<Obs, Controller>()('@nixfiles/system-control/Obs') {
+export class Obs extends Context.Service<Obs, Controller>()('@systemcontrol/linux/Obs') {
   static readonly serviceLayer = (options: Parameters<typeof make>[0]) =>
     Layer.effect(Obs, make(options));
   static readonly layer = Layer.effect(

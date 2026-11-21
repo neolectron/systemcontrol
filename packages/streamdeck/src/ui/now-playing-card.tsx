@@ -1,6 +1,6 @@
 import { invariant } from '../errors.ts';
 import type { Size } from '../model.ts';
-import type { State } from '@nixfiles/system-control/mpris.ts';
+import type { State } from '@systemcontrol/linux/mpris.ts';
 import { VolumeOverlay } from './volume-overlay.tsx';
 import { LcdCard } from './lcd-card.tsx';
 export const timestamp = (micros: number | null) =>

@@ -13,7 +13,7 @@ export interface Controller {
   readonly transform: (request: Request) => Effect.Effect<string, IntegrationError>;
 }
 export class TextModel extends Context.Service<TextModel, Controller>()(
-  '@nixfiles/system-control/TextModel',
+  '@systemcontrol/linux/TextModel',
 ) {}
 
 const instructions = `Transform the supplied text according to the user's instruction.
@@ -143,7 +143,7 @@ export const codex = (executable = 'codex', model = 'gpt-6-luna') =>
     } satisfies Controller;
   });
 export class TextTransform extends Context.Service<TextTransform, Controller>()(
-  '@nixfiles/system-control/TextTransform',
+  '@systemcontrol/linux/TextTransform',
 ) {
   static readonly serviceLayer = Layer.effect(
     TextTransform,

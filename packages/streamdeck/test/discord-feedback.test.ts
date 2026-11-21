@@ -1,15 +1,15 @@
-import type { VoiceState } from '@nixfiles/system-control/discord-rpc.ts';
-import * as DiscordRpc from '@nixfiles/system-control/discord-rpc.ts';
+import type { VoiceState } from '@systemcontrol/linux/discord-rpc.ts';
+import * as DiscordRpc from '@systemcontrol/linux/discord-rpc.ts';
 import { assert, it } from '@effect/vitest';
 import { NodeCrypto, NodeServices } from '@effect/platform-node';
 import { Deferred, Effect, FileSystem, Layer, Ref, Redacted, Schedule } from 'effect';
-import { IntegrationError } from '@nixfiles/system-control/errors.ts';
-import { type Message } from '@nixfiles/system-control/json-socket.ts';
-import { DiscordTransport } from '@nixfiles/system-control/discord-ipc.ts';
+import { IntegrationError } from '@systemcontrol/linux/errors.ts';
+import { type Message } from '@systemcontrol/linux/json-socket.ts';
+import { DiscordTransport } from '@systemcontrol/linux/discord-ipc.ts';
 import * as Discord from '../src/plugins/discord.ts';
 import * as Plugin from '../src/plugin.ts';
 import * as Mock from '../src/mock.ts';
-import * as Audio from '@nixfiles/system-control/audio.ts';
+import * as Audio from '@systemcontrol/linux/audio.ts';
 import { startStudio } from '../src/scripts/studio.ts';
 
 const server = Effect.gen(function* () {

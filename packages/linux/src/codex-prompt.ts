@@ -37,7 +37,7 @@ export class CodexBackend extends Context.Service<
   {
     readonly run: (request: Request) => Effect.Effect<string, IntegrationError>;
   }
->()('@nixfiles/system-control/CodexBackend') {
+>()('@systemcontrol/linux/CodexBackend') {
   static readonly layer = Layer.effect(
     CodexBackend,
     Effect.gen(function* () {
@@ -193,7 +193,7 @@ export const make = Effect.gen(function* () {
 });
 export type Controller = Effect.Success<typeof make>;
 export class CodexPrompt extends Context.Service<CodexPrompt, Controller>()(
-  '@nixfiles/system-control/CodexPrompt',
+  '@systemcontrol/linux/CodexPrompt',
 ) {
   static readonly serviceLayer = Layer.effect(CodexPrompt, make);
   static readonly layer = CodexPrompt.serviceLayer.pipe(Layer.provide(CodexBackend.layer));

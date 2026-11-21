@@ -61,7 +61,7 @@ export const make = (applications: ReadonlyArray<ApplicationEntry>) =>
   });
 export type Controller = Effect.Success<ReturnType<typeof make>>;
 export class Commands extends Context.Service<Commands, Controller>()(
-  '@nixfiles/streamdeck/Commands',
+  '@systemcontrol/streamdeck/Commands',
 ) {
   static readonly layer = (applications: ReadonlyArray<ApplicationEntry>) =>
     Layer.effect(Commands, make(applications));

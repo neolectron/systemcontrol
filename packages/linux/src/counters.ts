@@ -46,7 +46,7 @@ export const make = (key: string) =>
   });
 export type Controller = Effect.Success<ReturnType<typeof make>>;
 export class Counters extends Context.Service<Counters, Controller>()(
-  '@nixfiles/system-control/Counters',
+  '@systemcontrol/linux/Counters',
 ) {
   static readonly layer = (key: string) => Layer.effect(Counters, make(key));
 }

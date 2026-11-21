@@ -669,7 +669,7 @@ export const make = Effect.gen(function* () {
   };
 });
 export class PluginHost extends Context.Service<PluginHost, Effect.Success<typeof make>>()(
-  '@nixfiles/streamdeck/PluginHost',
+  '@systemcontrol/streamdeck/PluginHost',
 ) {
   static readonly layer = Layer.effect(PluginHost, make);
 }

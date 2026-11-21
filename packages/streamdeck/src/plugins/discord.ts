@@ -1,14 +1,14 @@
-import * as SystemDiscord from '@nixfiles/system-control/discord.ts';
-import type { VoiceState } from '@nixfiles/system-control/discord-rpc.ts';
+import * as SystemDiscord from '@systemcontrol/linux/discord.ts';
+import type { VoiceState } from '@systemcontrol/linux/discord-rpc.ts';
 import { Config, Context, Effect, Layer, Option } from 'effect';
-import { IntegrationError } from '@nixfiles/system-control/errors.ts';
-import type { Message } from '@nixfiles/system-control/json-socket.ts';
-import { DiscordTransport } from '@nixfiles/system-control/discord-ipc.ts';
+import { IntegrationError } from '@systemcontrol/linux/errors.ts';
+import type { Message } from '@systemcontrol/linux/json-socket.ts';
+import { DiscordTransport } from '@systemcontrol/linux/discord-ipc.ts';
 import * as Plugin from '../plugin.ts';
 import { commandFromConfig } from './command-bridge.ts';
 import { DesktopKeys, makeDiscordKeys } from '../desktop-keys.ts';
 import type { KeyFeedback } from '../key-feedback.ts';
-import { DiscordConnection, DiscordOAuth } from '@nixfiles/system-control/discord-connection.ts';
+import { DiscordConnection, DiscordOAuth } from '@systemcontrol/linux/discord-connection.ts';
 import * as AppTiles from './application-tiles.ts';
 
 export interface Controller extends AppTiles.Applications {
@@ -57,7 +57,7 @@ export const configured = Effect.gen(function* () {
   return { ...api, shareScreen };
 });
 export class Discord extends Context.Service<Discord, Controller>()(
-  '@nixfiles/streamdeck/Discord',
+  '@systemcontrol/streamdeck/Discord',
 ) {
   static readonly layer = Layer.effect(
     Discord,

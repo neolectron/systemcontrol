@@ -37,4 +37,4 @@ export class Driver extends Context.Service<
       observer: Observer,
     ) => Effect.Effect<Connection, StreamDeckError, Scope.Scope>;
   }
->()('@nixfiles/streamdeck/Driver') {}
+>()('@systemcontrol/streamdeck/Driver') {}

@@ -1,9 +1,9 @@
-import { Spotify } from '@nixfiles/system-control/spotify.ts';
+import { Spotify } from '@systemcontrol/linux/spotify.ts';
 import { Context, Effect, Layer, Option, Schema } from 'effect';
-import * as Mpris from '@nixfiles/system-control/mpris.ts';
+import * as Mpris from '@systemcontrol/linux/mpris.ts';
 import * as Plugin from '../plugin.ts';
 import type { KeyFeedback } from '../key-feedback.ts';
-import * as Player from '@nixfiles/system-control/spotify.ts';
+import * as Player from '@systemcontrol/linux/spotify.ts';
 import * as Lcd from './spotify-lcd.tsx';
 import { MixerCards } from '../mixer-cards.ts';
 import * as AppTiles from './application-tiles.ts';

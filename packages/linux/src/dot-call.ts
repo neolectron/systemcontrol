@@ -38,7 +38,7 @@ export class DotCallBackend extends Context.Service<
     /** Must target this exact call, including when a newer call has replaced it. */
     readonly hangup: (callId: string) => Effect.Effect<Status, IntegrationError>;
   }
->()('@nixfiles/system-control/DotCallBackend') {
+>()('@systemcontrol/linux/DotCallBackend') {
   static readonly layer = Layer.effect(
     DotCallBackend,
     Effect.gen(function* () {
@@ -173,7 +173,7 @@ export const make = Effect.gen(function* () {
 });
 export type Controller = Effect.Success<typeof make>;
 export class DotCall extends Context.Service<DotCall, Controller>()(
-  '@nixfiles/system-control/DotCall',
+  '@systemcontrol/linux/DotCall',
 ) {
   static readonly serviceLayer = Layer.effect(DotCall, make);
   static readonly layer = DotCall.serviceLayer.pipe(Layer.provide(DotCallBackend.layer));

@@ -3,8 +3,8 @@ import { NodeHttpServer, NodeServices } from '@effect/platform-node';
 import { Effect, FileSystem, Layer, Option, Result, Schema, Stream } from 'effect';
 import { HttpClient, HttpClientRequest, HttpServer } from 'effect/http';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { positionAt } from '@nixfiles/system-control/mpris-clock.ts';
-import * as Presentation from '@nixfiles/streamdeck/presentation';
+import { positionAt } from '@systemcontrol/linux/mpris-clock.ts';
+import * as Presentation from '@systemcontrol/streamdeck/presentation';
 import * as Assets from '../src/presentation-assets.ts';
 import { presentation as spotify, type Data } from '../src/plugins/spotify-presentation.tsx';
 import { presentation as volume } from '../src/ui/volume-presentation.tsx';
@@ -14,7 +14,7 @@ import { webSnapshot } from '../src/studio-presentation.ts';
 import { Snapshot } from '../src/studio-contract.ts';
 import { startStudio, httpApp } from '../src/scripts/studio.ts';
 import * as Mock from '../src/mock.ts';
-import { demoLayer } from '@nixfiles/system-control/audio.ts';
+import { demoLayer } from '@systemcontrol/linux/audio.ts';
 
 const track: Data = {
   width: 800,

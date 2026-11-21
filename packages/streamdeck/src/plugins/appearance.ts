@@ -1,5 +1,5 @@
 import { Context, Effect, Layer, Option } from 'effect';
-import { SystemAppearance, type Controller } from '@nixfiles/system-control/appearance.ts';
+import { SystemAppearance, type Controller } from '@systemcontrol/linux/appearance.ts';
 import * as Plugin from '../plugin.ts';
 import * as SystemAction from '../system-action.ts';
 import type { KeyFeedback } from '../key-feedback.ts';

@@ -1,5 +1,5 @@
 import { Effect, Schema } from 'effect';
-import type { Controller } from '@nixfiles/system-control/text-selection.ts';
+import type { Controller } from '@systemcontrol/linux/text-selection.ts';
 import * as Plugin from '../plugin.ts';
 
 export const input = Schema.Struct({

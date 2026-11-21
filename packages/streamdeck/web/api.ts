@@ -2,10 +2,10 @@ import { Data, Effect, Result, Schedule, Schema, Stream } from 'effect';
 import { FetchHttpClient, HttpClient, HttpClientRequest, HttpClientResponse } from 'effect/http';
 import { Sse } from 'effect/encoding';
 import * as Sync from '../src/studio-sync.ts';
-import { Note, Update as NoteUpdate } from '@nixfiles/system-control/notes-contract.ts';
-import { Activity } from '@nixfiles/system-control/speech-contract.ts';
+import { Note, Update as NoteUpdate } from '@systemcontrol/linux/notes-contract.ts';
+import { Activity } from '@systemcontrol/linux/speech-contract.ts';
 import { Catalogue, Snapshot, type DialInput, type UpdateProfile } from '../src/studio-contract.ts';
-import type { AppInput } from '@nixfiles/system-control/discord-contract.ts';
+import type { AppInput } from '@systemcontrol/linux/discord-contract.ts';
 import type * as LcdLayout from '../src/lcd-layout.ts';
 class RequestError extends Data.TaggedError('RequestError')<{
   readonly message: string;

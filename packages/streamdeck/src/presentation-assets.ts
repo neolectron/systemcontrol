@@ -54,6 +54,6 @@ export const make = Effect.gen(function* () {
 export class PresentationAssets extends Context.Service<
   PresentationAssets,
   Effect.Success<typeof make>
->()('@nixfiles/streamdeck/PresentationAssets') {
+>()('@systemcontrol/streamdeck/PresentationAssets') {
   static readonly layer = Layer.effect(PresentationAssets, make);
 }

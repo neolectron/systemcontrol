@@ -1,7 +1,7 @@
-import { MediaPlayers } from '@nixfiles/system-control/media.ts';
+import { MediaPlayers } from '@systemcontrol/linux/media.ts';
 import { Context, Effect, Layer } from 'effect';
-import * as Media from '@nixfiles/system-control/media.ts';
-import * as Mpris from '@nixfiles/system-control/mpris.ts';
+import * as Media from '@systemcontrol/linux/media.ts';
+import * as Mpris from '@systemcontrol/linux/mpris.ts';
 import * as Plugin from '../plugin.ts';
 import * as SystemAction from '../system-action.ts';
 import type { KeyFeedback } from '../key-feedback.ts';

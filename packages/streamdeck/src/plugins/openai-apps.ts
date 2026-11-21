@@ -1,11 +1,11 @@
 import { Context, Effect, Layer } from 'effect';
 import * as Plugin from '../plugin.ts';
 import * as AppTiles from './application-tiles.ts';
-import { TextSelection } from '@nixfiles/system-control/text-selection.ts';
+import { TextSelection } from '@systemcontrol/linux/text-selection.ts';
 import * as Text from './openai-text.ts';
-import { CodexPrompt } from '@nixfiles/system-control/codex-prompt.ts';
+import { CodexPrompt } from '@systemcontrol/linux/codex-prompt.ts';
 import * as Prompt from './openai-prompt.ts';
-import * as Dot from '@nixfiles/system-control/dot-call.ts';
+import * as Dot from '@systemcontrol/linux/dot-call.ts';
 import * as Call from './openai-call.ts';
 import * as Talk from './push-to-talk.ts';
 
@@ -16,7 +16,7 @@ export class OpenAIApps extends Context.Service<
     Prompt.PromptActions &
     Call.CallActions &
     Talk.VoiceActions
->()('@nixfiles/streamdeck/OpenAIApps') {
+>()('@systemcontrol/streamdeck/OpenAIApps') {
   static readonly layer = Layer.effect(
     OpenAIApps,
     Effect.gen(function* () {

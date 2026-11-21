@@ -1,7 +1,7 @@
 # streamdeck
 
 Stream Deck Studio (`packages/streamdeck`) and the shared system controls it
-uses (`packages/system-control`). The NixOS host configuration lives in
+uses (`packages/linux`). The NixOS host configuration lives in
 `~/dev/nixfiles` and consumes this flake as the `streamdeck` input.
 
 ## Git workflow

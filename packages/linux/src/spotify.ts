@@ -132,7 +132,7 @@ export const managed = (override?: string) =>
     };
   });
 export class Spotify extends Context.Service<Spotify, Effect.Success<ReturnType<typeof managed>>>()(
-  '@nixfiles/system-control/Spotify',
+  '@systemcontrol/linux/Spotify',
 ) {
   static readonly serviceLayer = (busName?: string) => Layer.effect(Spotify, managed(busName));
   static readonly layer = Layer.effect(

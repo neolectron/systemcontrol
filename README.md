@@ -5,7 +5,7 @@ served on `127.0.0.1:3900`, an MCP endpoint, and the shared system controls it
 drives (PipeWire audio, MPRIS, Discord, OBS, Spotify, desktop).
 
 - [`packages/streamdeck`](packages/streamdeck/README.md) — the deck runtime, Studio and CLI.
-- [`packages/system-control`](packages/system-control/README.md) — the Effect services for system integrations.
+- [`packages/linux`](packages/linux/README.md) — the Effect services for system integrations.
 - [`docs/`](docs) — design notes, research and verification records.
 
 Extracted from [neolectron/nixfiles](https://github.com/neolectron/nixfiles) with its history.

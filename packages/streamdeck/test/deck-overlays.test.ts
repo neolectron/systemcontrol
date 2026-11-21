@@ -1,11 +1,11 @@
 import { assert, it } from '@effect/vitest';
-import { IntegrationError } from '@nixfiles/system-control/errors.ts';
+import { IntegrationError } from '@systemcontrol/linux/errors.ts';
 import {
   Desktop,
   DesktopBackend,
   make as makeDesktop,
   type Window,
-} from '@nixfiles/system-control/desktop.ts';
+} from '@systemcontrol/linux/desktop.ts';
 import { NodeServices } from '@effect/platform-node';
 import {
   Deferred,
@@ -25,7 +25,7 @@ import * as Plugin from '../src/plugin.ts';
 import * as Mock from '../src/mock.ts';
 import * as ContextLayout from '../src/plugins/context-layout.ts';
 import { startStudio } from '../src/scripts/studio.ts';
-import { demoLayer } from '@nixfiles/system-control/audio.ts';
+import { demoLayer } from '@systemcontrol/linux/audio.ts';
 import { FileSystem } from 'effect';
 import * as Drafts from '../web/profile-draft.ts';
 

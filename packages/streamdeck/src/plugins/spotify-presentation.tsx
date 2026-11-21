@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Clock, Effect, Fiber, Schedule, Schema } from 'effect';
 import * as Presentation from '../presentation.tsx';
 import { NowPlayingCard } from '../ui/now-playing-card.tsx';
-import { positionAt } from '@nixfiles/system-control/mpris-clock.ts';
+import { positionAt } from '@systemcontrol/linux/mpris-clock.ts';
 
 const finite = Schema.Number.check(Schema.isFinite());
 const nonnegative = finite.check(Schema.isGreaterThanOrEqualTo(0));

@@ -1,4 +1,4 @@
-import { Spotify as SpotifyService } from '@nixfiles/system-control/spotify.ts';
+import { Spotify as SpotifyService } from '@systemcontrol/linux/spotify.ts';
 import { assert, it } from '@effect/vitest';
 import { NodeServices } from '@effect/platform-node';
 import {
@@ -14,16 +14,16 @@ import {
   Scope,
 } from 'effect';
 import { TestClock } from 'effect/testing';
-import * as Mpris from '@nixfiles/system-control/mpris.ts';
-import * as Player from '@nixfiles/system-control/spotify.ts';
+import * as Mpris from '@systemcontrol/linux/mpris.ts';
+import * as Player from '@systemcontrol/linux/spotify.ts';
 import * as Spotify from '../src/plugins/spotify.ts';
 import * as SpotifyLcd from '../src/plugins/spotify-lcd.tsx';
 import * as Plugin from '../src/plugin.ts';
 import * as Cards from '../src/mixer-cards.ts';
-import * as Audio from '@nixfiles/system-control/audio.ts';
+import * as Audio from '@systemcontrol/linux/audio.ts';
 import * as Mock from '../src/mock.ts';
 import * as Takumi from '../src/takumi.ts';
-import { IntegrationError } from '@nixfiles/system-control/errors.ts';
+import { IntegrationError } from '@systemcontrol/linux/errors.ts';
 import { startStudio } from '../src/scripts/studio.ts';
 import { timestamp } from '../src/ui/now-playing-card.tsx';
 import { Data as SpotifyPresentation } from '../src/plugins/spotify-presentation.tsx';

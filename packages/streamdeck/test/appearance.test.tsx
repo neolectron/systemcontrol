@@ -7,8 +7,8 @@ import {
   SystemAppearance,
   make,
   decodePreference,
-} from '@nixfiles/system-control/appearance.ts';
-import { IntegrationError } from '@nixfiles/system-control/errors.ts';
+} from '@systemcontrol/linux/appearance.ts';
+import { IntegrationError } from '@systemcontrol/linux/errors.ts';
 import * as Appearance from '../src/plugins/appearance.ts';
 import * as Host from '../src/plugin-host.ts';
 import * as Plugin from '../src/plugin.ts';

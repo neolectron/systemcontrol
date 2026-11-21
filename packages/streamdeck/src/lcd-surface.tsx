@@ -485,7 +485,7 @@ export const make = (
   });
 export type Controller = Effect.Success<ReturnType<typeof make>>;
 export class LcdSurface extends Context.Service<LcdSurface, Controller>()(
-  '@nixfiles/streamdeck/LcdSurface',
+  '@systemcontrol/streamdeck/LcdSurface',
 ) {
   static readonly layer = Layer.effect(
     LcdSurface,

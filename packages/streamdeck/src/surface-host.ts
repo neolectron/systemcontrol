@@ -229,7 +229,7 @@ export const make = (
   });
 export type Controller = Effect.Success<ReturnType<typeof make>>;
 export class SurfaceHost extends Context.Service<SurfaceHost, Controller>()(
-  '@nixfiles/streamdeck/SurfaceHost',
+  '@systemcontrol/streamdeck/SurfaceHost',
 ) {}
 export const layer = (
   keys: ReadonlyArray<number>,

@@ -1,5 +1,5 @@
 import { Effect } from 'effect';
-import type { Controller } from '@nixfiles/system-control/dot-call.ts';
+import type { Controller } from '@systemcontrol/linux/dot-call.ts';
 import * as Plugin from '../plugin.ts';
 import type { KeyFeedback } from '../key-feedback.ts';
 

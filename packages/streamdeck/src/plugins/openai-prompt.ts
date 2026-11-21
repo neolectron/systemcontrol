@@ -1,5 +1,5 @@
 import { Effect } from 'effect';
-import { Request, type Controller } from '@nixfiles/system-control/codex-prompt.ts';
+import { Request, type Controller } from '@systemcontrol/linux/codex-prompt.ts';
 import * as Plugin from '../plugin.ts';
 
 export interface PromptActions {

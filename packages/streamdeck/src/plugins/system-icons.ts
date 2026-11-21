@@ -1,7 +1,7 @@
 import { Effect } from 'effect';
 import { Base64 } from 'effect/encoding';
 import { Resvg } from '@resvg/resvg-js';
-import type { DesktopIcons } from '@nixfiles/system-control/desktop-icons.ts';
+import type { DesktopIcons } from '@systemcontrol/linux/desktop-icons.ts';
 
 /** Resolve/rasterize once per icon in the plugin scope; snapshots publish immutable URLs. */
 export const make = (icons: typeof DesktopIcons.Service) =>

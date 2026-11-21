@@ -104,7 +104,7 @@ export const make = Effect.gen(function* () {
   };
 });
 export class DeckDisplay extends Context.Service<DeckDisplay, Effect.Success<typeof make>>()(
-  '@nixfiles/streamdeck/DeckDisplay',
+  '@systemcontrol/streamdeck/DeckDisplay',
 ) {
   static readonly layer = Layer.effect(DeckDisplay, make);
 }

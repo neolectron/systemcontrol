@@ -6,7 +6,7 @@
 
 ## Code livré
 
-Le package `@nixfiles/system-control` contient les services Effect Audio,
+Le package `@systemcontrol/linux` contient les services Effect Audio,
 MprisPlayer, Spotify / Spotifast, MediaPlayers et Discord. Les transports Linux,
 OAuth Discord, erreurs et adaptateurs de sources sont indépendants du deck.
 Les imports sont directs, avec extension `.ts`, sans barrel, build ni import
@@ -36,7 +36,7 @@ Elle lit les services sans import USB, sans commande de contrôle de lecture, mu
 volume, microphone ou enregistrement. L'option `--discord-connection` accepte
 un fichier OAuth existant sans afficher ses secrets.
 
-Voir [l'API et les exemples](../packages/system-control/README.md).
+Voir [l'API et les exemples](../packages/linux/README.md).
 
 ## Vérifications
 

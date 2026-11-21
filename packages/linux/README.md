@@ -13,7 +13,7 @@ uses Effect's process, socket, HTTP, filesystem, clock and crypto services.
 ```ts
 import { NodeRuntime, NodeServices } from '@effect/platform-node';
 import { Console, Effect } from 'effect';
-import { Audio, layer } from '@nixfiles/system-control/audio.ts';
+import { Audio, layer } from '@systemcontrol/linux/audio.ts';
 
 const program = Effect.gen(function* () {
   const audio = yield* Audio;
@@ -202,7 +202,7 @@ It opens schema-validated documents by logical key, with `get` (`Option`), `set`
 
 ```ts
 import { Effect, Option, Schema } from 'effect';
-import { PersistentState } from '@nixfiles/system-control/persistent-state.ts';
+import { PersistentState } from '@systemcontrol/linux/persistent-state.ts';
 
 const increment = Effect.gen(function* () {
   const state = yield* PersistentState;
@@ -226,9 +226,9 @@ There is no second vendor-specific repository interface to implement.
 
 ```ts
 import { Layer } from 'effect';
-import { PersistentState } from '@nixfiles/system-control/persistent-state.ts';
-import { StateStorage } from '@nixfiles/system-control/state-storage.ts';
-import * as Files from '@nixfiles/system-control/state-storage-file.ts';
+import { PersistentState } from '@systemcontrol/linux/persistent-state.ts';
+import { StateStorage } from '@systemcontrol/linux/state-storage.ts';
+import * as Files from '@systemcontrol/linux/state-storage-file.ts';
 
 const MemoryState = PersistentState.layer.pipe(Layer.provide(StateStorage.layerMemory));
 const FileState = PersistentState.layer.pipe(Layer.provide(Files.layer('./data')));

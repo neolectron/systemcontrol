@@ -15,9 +15,9 @@ import {
 } from 'effect';
 import * as Plugin from '../src/plugin.ts';
 import * as Host from '../src/plugin-host.ts';
-import * as Sources from '@nixfiles/system-control/sources.ts';
+import * as Sources from '@systemcontrol/linux/sources.ts';
 import * as Mock from '../src/mock.ts';
-import * as Audio from '@nixfiles/system-control/audio.ts';
+import * as Audio from '@systemcontrol/linux/audio.ts';
 import { StreamDeck } from '../src/stream-deck.ts';
 import { startStudio } from '../src/scripts/studio.ts';
 

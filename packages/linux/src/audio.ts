@@ -57,14 +57,14 @@ export class AudioBackend extends Context.Service<
     readonly master: Effect.Effect<Master | undefined, AudioError>;
     readonly changeMaster: (target: Master, change: Change) => Effect.Effect<void, AudioError>;
   }
->()('@nixfiles/system-control/AudioBackend') {}
+>()('@systemcontrol/linux/AudioBackend') {}
 /** Testable process boundary; the production runner always uses literal argv. */
 export class Pactl extends Context.Service<
   Pactl,
   {
     readonly run: (args: ReadonlyArray<string>) => Effect.Effect<string, AudioError>;
   }
->()('@nixfiles/system-control/Pactl') {}
+>()('@systemcontrol/linux/Pactl') {}
 export const pactlLayer = Layer.effect(
   Pactl,
   Effect.gen(function* () {
@@ -534,7 +534,7 @@ export const make = (backend: Commands) =>
     };
   });
 export class Audio extends Context.Service<Audio, Effect.Success<ReturnType<typeof make>>>()(
-  '@nixfiles/system-control/Audio',
+  '@systemcontrol/linux/Audio',
 ) {}
 export const makeLayer = (commands: Commands) => Layer.effect(Audio, make(commands));
 const observedLayer = Layer.effect(Audio, Effect.flatMap(AudioBackend, make));

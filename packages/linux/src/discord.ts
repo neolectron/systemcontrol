@@ -116,7 +116,7 @@ export const configuredOptions = Effect.gen(function* () {
 export class Discord extends Context.Service<
   Discord,
   Effect.Success<ReturnType<typeof make<never>>>
->()('@nixfiles/system-control/Discord') {
+>()('@systemcontrol/linux/Discord') {
   static readonly serviceLayer = <R>(options: Effect.Effect<Options, IntegrationError, R>) =>
     Layer.effect(Discord, make(options));
   static readonly layer = Discord.serviceLayer(configuredOptions).pipe(

@@ -1,6 +1,6 @@
-import { Desktop, type Controller, type Target } from '@nixfiles/system-control/desktop.ts';
+import { Desktop, type Controller, type Target } from '@systemcontrol/linux/desktop.ts';
 import { Context, Effect, Layer, Option } from 'effect';
-import { IntegrationError } from '@nixfiles/system-control/errors.ts';
+import { IntegrationError } from '@systemcontrol/linux/errors.ts';
 import * as Plugin from '../plugin.ts';
 import * as SystemAction from '../system-action.ts';
 

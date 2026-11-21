@@ -27,4 +27,4 @@ export class LcdSpace extends Context.Service<
   {
     readonly expand: (lcd: number, anchor: Region, requested: number) => Effect.Effect<number>;
   }
->()('@nixfiles/streamdeck/LcdSpace') {}
+>()('@systemcontrol/streamdeck/LcdSpace') {}

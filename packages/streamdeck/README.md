@@ -18,7 +18,7 @@ See the [research and design decisions](../../docs/streamdeck-effect-v4-research
 The [system services and presentation plan](../../docs/system-control-streamdeck-plan.md)
 records the next architecture: reusable Effect system services, shared actions,
 scoped tiles/scenes/overlays, and folders as a navigation plugin. The first stage
-is implemented: [system-control](../system-control/README.md) provides independent
+is implemented: [system-control](../linux/README.md) provides independent
 Audio, MPRIS/Spotify, media and Discord services. Studio shares their root Layers
 with presentation plugins; `pnpm system inspect` reads them without USB. LCD
 surfaces and the shared action catalogue are later stages.
@@ -52,8 +52,8 @@ There is no build step or generated JavaScript. Type checking uses `tsc` with
 `verbatimModuleSyntax` option keeps type-only imports explicit. See
 [Node's TypeScript support](https://nodejs.org/docs/latest-v24.x/api/typescript.html).
 Local imports include `.ts` extensions. Import individual modules instead of a
-barrel, for example `@nixfiles/streamdeck/stream-deck` or
-`@nixfiles/streamdeck/bindings` from another workspace package.
+barrel, for example `@systemcontrol/streamdeck/stream-deck` or
+`@systemcontrol/streamdeck/bindings` from another workspace package.
 
 ```sh
 nix develop
@@ -153,7 +153,7 @@ state from saved configuration.
 System services supplied by Studio's root Layer are shared. Their polling and
 connections continue while their presentation is disabled, so other consumers
 can keep using them. `Sources` now comes from
-`@nixfiles/system-control/sources.ts`.
+`@systemcontrol/linux/sources.ts`.
 
 Register personal plugins in `src/studio-plugins.ts`.
 
@@ -327,7 +327,7 @@ NodeRuntime.runMain(program);
 Save it under `src/scripts/my-script.ts` and run from the repo root:
 
 ```sh
-pnpm --filter @nixfiles/streamdeck exec node --import tsx src/scripts/my-script.ts
+pnpm --filter @systemcontrol/streamdeck exec node --import tsx src/scripts/my-script.ts
 ```
 
 Handlers accept an Effect directly or a function returning an Effect. They may
@@ -474,7 +474,7 @@ even in tests with an intentionally empty command search path. Run the suite via
 ```sh
 pnpm test
 pnpm typecheck
-pnpm --filter @nixfiles/streamdeck exec node --import tsx src/cli.ts hello --mock --demo --lcd
+pnpm --filter @systemcontrol/streamdeck exec node --import tsx src/cli.ts hello --mock --demo --lcd
 ```
 
 Only Stream Deck dependencies changed. The sibling `keep-awake-mcp`, its npm

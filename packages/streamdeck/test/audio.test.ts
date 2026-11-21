@@ -1,4 +1,4 @@
-import * as AudioModule from '@nixfiles/system-control/audio.ts';
+import * as AudioModule from '@systemcontrol/linux/audio.ts';
 import { assert, expect, it, test } from '@effect/vitest';
 import { NodeServices } from '@effect/platform-node';
 import { Deferred, Effect, Fiber, Layer, Schedule } from 'effect';
@@ -16,7 +16,7 @@ import {
   mockLayer,
   type Application,
   type Master,
-} from '@nixfiles/system-control/audio.ts';
+} from '@systemcontrol/linux/audio.ts';
 import * as Mock from '../src/mock.ts';
 import * as Cards from '../src/mixer-cards.ts';
 import * as Image from '../src/image.ts';

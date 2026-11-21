@@ -24,7 +24,7 @@ export class SelectionBackend extends Context.Service<
     readonly capture: Effect.Effect<Selection, IntegrationError>;
     readonly replace: (selection: Selection, text: string) => Effect.Effect<void, IntegrationError>;
   }
->()('@nixfiles/system-control/SelectionBackend') {
+>()('@systemcontrol/linux/SelectionBackend') {
   static readonly layer = Layer.effect(
     SelectionBackend,
     Effect.gen(function* () {
@@ -229,7 +229,7 @@ export const make = Effect.gen(function* () {
 });
 export type Controller = Effect.Success<typeof make>;
 export class TextSelection extends Context.Service<TextSelection, Controller>()(
-  '@nixfiles/system-control/TextSelection',
+  '@systemcontrol/linux/TextSelection',
 ) {
   static readonly serviceLayer = Layer.effect(TextSelection, make);
   static readonly layer = Layer.effect(

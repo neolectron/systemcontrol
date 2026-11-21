@@ -120,7 +120,7 @@ export const make = (directory: string) =>
     return yield* makeWithState('').pipe(Effect.provideContext(services));
   });
 export type Controller = Effect.Success<ReturnType<typeof makeWithState>>;
-export class Notes extends Context.Service<Notes, Controller>()('@nixfiles/system-control/Notes') {
+export class Notes extends Context.Service<Notes, Controller>()('@systemcontrol/linux/Notes') {
   static readonly layer = (directory: string) => Layer.effect(Notes, make(directory));
   static readonly layerWithState = (namespace = 'notes') =>
     Layer.effect(Notes, makeWithState(namespace));

@@ -13,7 +13,7 @@ export interface Controller {
 }
 /** Navigation is a presentation service; it never belongs to system-control. */
 export class Navigation extends Context.Service<Navigation, Controller>()(
-  '@nixfiles/streamdeck/Navigation',
+  '@systemcontrol/streamdeck/Navigation',
 ) {}
 
 /** Shared declarative navigation for runtime and draft previews, including legacy profiles. */

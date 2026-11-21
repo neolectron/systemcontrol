@@ -1,8 +1,8 @@
 import { assert, it } from '@effect/vitest';
 import { NodeServices } from '@effect/platform-node';
 import { ConfigProvider, Effect, FileSystem, Layer, Result } from 'effect';
-import * as Audio from '@nixfiles/system-control/audio.ts';
-import * as Desktop from '@nixfiles/system-control/desktop.ts';
+import * as Audio from '@systemcontrol/linux/audio.ts';
+import * as Desktop from '@systemcontrol/linux/desktop.ts';
 import * as Mock from '../src/mock.ts';
 import * as Actions from '../src/studio-actions.tsx';
 import * as Settings from '../src/plugin-settings.ts';

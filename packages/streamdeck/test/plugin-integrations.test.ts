@@ -1,4 +1,4 @@
-import * as DiscordRpc from '@nixfiles/system-control/discord-rpc.ts';
+import * as DiscordRpc from '@systemcontrol/linux/discord-rpc.ts';
 import { assert, it } from '@effect/vitest';
 import { NodeServices, NodeSocketServer } from '@effect/platform-node';
 import {
@@ -13,16 +13,16 @@ import {
   Schedule,
   Schema,
 } from 'effect';
-import { IntegrationError } from '@nixfiles/system-control/errors.ts';
-import { JsonSocket, type Message } from '@nixfiles/system-control/json-socket.ts';
+import { IntegrationError } from '@systemcontrol/linux/errors.ts';
+import { JsonSocket, type Message } from '@systemcontrol/linux/json-socket.ts';
 import * as Obs from '../src/plugins/obs.ts';
-import { DiscordTransport } from '@nixfiles/system-control/discord-ipc.ts';
+import { DiscordTransport } from '@systemcontrol/linux/discord-ipc.ts';
 import * as Discord from '../src/plugins/discord.ts';
 import * as Talk from '../src/plugins/push-to-talk.ts';
 import * as OpenAI from '../src/plugins/openai-apps.ts';
 import { commandFromConfig } from '../src/plugins/command-bridge.ts';
 import * as Mock from '../src/mock.ts';
-import * as Audio from '@nixfiles/system-control/audio.ts';
+import * as Audio from '@systemcontrol/linux/audio.ts';
 import { startStudio } from '../src/scripts/studio.ts';
 import * as Plugin from '../src/plugin.ts';
 import * as Fields from '../src/plugin-fields.ts';

@@ -57,7 +57,7 @@ export const make = Effect.gen(function* () {
 });
 export type Controller = Effect.Success<typeof make>;
 export class PersistentState extends Context.Service<PersistentState, Controller>()(
-  '@nixfiles/system-control/PersistentState',
+  '@systemcontrol/linux/PersistentState',
 ) {
   static readonly layer = Layer.effect(PersistentState, make);
 }

@@ -1,8 +1,8 @@
 import { Effect, Schema } from 'effect';
 import { HttpRouter, HttpServerRequest, HttpServerResponse as Response } from 'effect/http';
-import type { Controller } from '@nixfiles/system-control/actions.ts';
-import * as Mcp from '@nixfiles/system-control/mcp.ts';
-import type { Controller as Integrations } from '@nixfiles/system-control/integration-control.ts';
+import type { Controller } from '@systemcontrol/linux/actions.ts';
+import * as Mcp from '@systemcontrol/linux/mcp.ts';
+import type { Controller as Integrations } from '@systemcontrol/linux/integration-control.ts';
 
 /** Transport adapter only; schemas, choices and execution belong to the system catalogue. */
 export const register = (

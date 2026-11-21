@@ -1,6 +1,6 @@
 import { Context, Effect, Layer, Schedule, Schema, Semaphore, Stream } from 'effect';
 import { ChildProcess, ChildProcessSpawner } from 'effect/process';
-import { IntegrationError } from '@nixfiles/system-control/errors.ts';
+import { IntegrationError } from '@systemcontrol/linux/errors.ts';
 const Windows = Schema.Array(
   Schema.Struct({
     id: Schema.Int,
@@ -18,7 +18,7 @@ export class DesktopKeys extends Context.Service<
     readonly focus: (id: number) => Effect.Effect<void, IntegrationError>;
     readonly chord: (key: 'm' | 'd') => Effect.Effect<void, IntegrationError>;
   }
->()('@nixfiles/streamdeck/DesktopKeys') {
+>()('@systemcontrol/streamdeck/DesktopKeys') {
   static readonly layer = Layer.effect(
     DesktopKeys,
     Effect.gen(function* () {

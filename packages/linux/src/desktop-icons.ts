@@ -64,7 +64,7 @@ export const make = Effect.gen(function* () {
   return { resolve };
 });
 export class DesktopIcons extends Context.Service<DesktopIcons, Effect.Success<typeof make>>()(
-  '@nixfiles/system-control/DesktopIcons',
+  '@systemcontrol/linux/DesktopIcons',
 ) {
   static readonly layer = Layer.effect(DesktopIcons, make);
 }

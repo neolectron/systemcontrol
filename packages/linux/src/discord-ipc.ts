@@ -62,7 +62,7 @@ export class DiscordTransport extends Context.Service<
       receive: (message: Message) => Effect.Effect<void, IntegrationError>,
     ) => Effect.Effect<Connection, IntegrationError, Scope.Scope>;
   }
->()('@nixfiles/system-control/DiscordTransport') {
+>()('@systemcontrol/linux/DiscordTransport') {
   static readonly layer = Layer.effect(
     DiscordTransport,
     Effect.gen(function* () {

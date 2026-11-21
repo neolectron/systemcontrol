@@ -11,12 +11,7 @@ import {
   Semaphore,
   Stream,
 } from 'effect';
-import {
-  Audio,
-  type Application,
-  type Change,
-  type Master,
-} from '@nixfiles/system-control/audio.ts';
+import { Audio, type Application, type Change, type Master } from '@systemcontrol/linux/audio.ts';
 import * as Bindings from '../bindings.ts';
 import { StreamDeck } from '../stream-deck.ts';
 import { StreamDeckError, invariant } from '../errors.ts';
@@ -560,7 +555,7 @@ export type Controller = Effect.Success<ReturnType<typeof make>>;
 export class AudioMixer extends Context.Service<
   AudioMixer,
   Effect.Success<ReturnType<typeof make>>
->()('@nixfiles/streamdeck/AudioMixer') {
+>()('@systemcontrol/streamdeck/AudioMixer') {
   static readonly layer = (options: MixerOptions = {}) => Layer.effect(AudioMixer, make(options));
 }
 export const plugin = (options: MixerOptions = {}) =>

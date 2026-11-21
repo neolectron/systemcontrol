@@ -27,9 +27,9 @@ stdenv.mkDerivation (finalAttrs: {
       ./assets
       ./test/fonts.test.tsx
       ./vitest.config.ts
-      ../system-control/package.json
-      ../system-control/tsconfig.json
-      ../system-control/src
+      ../linux/package.json
+      ../linux/tsconfig.json
+      ../linux/src
     ];
   };
   pnpmDeps = fetchPnpmDeps {
@@ -60,7 +60,7 @@ stdenv.mkDerivation (finalAttrs: {
       find "$directory" -mindepth 1 -maxdepth 1 -type d \
         ! -name "*-linux-${stdenv.hostPlatform.node.arch}" -exec rm -r {} +
     done < <(find node_modules/.pnpm -type d -name prebuilds -print0)
-    pnpm --filter @nixfiles/streamdeck exec vite build web --outDir ../web-dist
+    pnpm --filter @systemcontrol/streamdeck exec vite build web --outDir ../web-dist
     runHook postBuild
   '';
   installPhase = ''
@@ -85,7 +85,7 @@ stdenv.mkDerivation (finalAttrs: {
   checkPhase = ''
     runHook preCheck
     STREAMDECK_CJK_FONT="${noto-fonts-cjk-sans}/share/fonts/opentype/noto-cjk/NotoSansCJK-VF.otf.ttc" \
-      pnpm --filter @nixfiles/streamdeck exec vitest run test/fonts.test.tsx
+      pnpm --filter @systemcontrol/streamdeck exec vitest run test/fonts.test.tsx
     runHook postCheck
   '';
   # Run outside the source tree: the packaged loader must find its JSX config.

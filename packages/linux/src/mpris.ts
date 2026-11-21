@@ -94,7 +94,7 @@ export class MprisTransport extends Context.Service<
     readonly ready: Effect.Effect<void, IntegrationError>;
     readonly run: (args: ReadonlyArray<string>) => Effect.Effect<string, IntegrationError>;
   }
->()('@nixfiles/system-control/MprisTransport') {
+>()('@systemcontrol/linux/MprisTransport') {
   static readonly layer = Layer.effect(
     MprisTransport,
     Effect.gen(function* () {
@@ -332,7 +332,7 @@ export class MprisPlayer extends Context.Service<
       Effect.Success<ReturnType<typeof StateStore.make<State, IntegrationError>>>,
       'snapshot' | 'observe'
     >
->()('@nixfiles/system-control/MprisPlayer') {
+>()('@systemcontrol/linux/MprisPlayer') {
   static readonly serviceLayer = (busName: string, name?: string) =>
     Layer.effect(
       MprisPlayer,

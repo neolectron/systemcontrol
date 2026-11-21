@@ -6,11 +6,11 @@ service. Enabling builds its services; disabling interrupts its tasks and action
 unsubscribes sources, closes Layer resources and clears its owned displays.
 Other plugins keep running and the physical connection stays open.
 
-System bindings live in `@nixfiles/system-control`: Audio, MPRIS/Spotify, media
+System bindings live in `@systemcontrol/linux`: Audio, MPRIS/Spotify, media
 and Discord can be used without the deck. Studio provides shared system Layers
 at its root; presentation plugins reuse them. Disabling a presentation does not
 close a shared integration. Standalone plugins can still own their own service
-scope. See [the service API](../packages/system-control/README.md).
+scope. See [the service API](../packages/linux/README.md).
 
 ## Persist plugin state
 
@@ -27,7 +27,7 @@ const increment = counter.modify((before) => Effect.succeed(Option.getOrElse(bef
 The plugin owns its Schema, key namespace and when to save. The app selects the
 backend once; plugin code stays the same. Disabling a plugin preserves its saved
 data. Standalone hosts must provide `PersistentState.layer` with a `StateStorage`
-adapter. See the [storage API](../packages/system-control/README.md#application-state-and-storage-adapters)
+adapter. See the [storage API](../packages/linux/README.md#application-state-and-storage-adapters)
 for memory, atomic files and the bridge to upstream KeyValueStore Layers.
 
 ## Export ready-to-assign key tiles
@@ -62,7 +62,7 @@ icon with **PRÊT**; disabling uses **DÉSACTIVÉ**. A custom `unavailable` over
 
 Discord, Spotify / Spotifast, OBS and ChatGPT / Codex export launch tiles with their
 brand icons. `application-tiles.ts` is their small presentation adapter;
-`system-control/Desktop` owns XDG discovery, window state, launching and focus.
+`@systemcontrol/linux/Desktop` owns XDG discovery, window state, launching and focus.
 The Spotify tile prefers an existing player, otherwise launches Spotifast when
 installed and falls back to Spotify. Launch tiles display **OUVERT**, **FERMÉ**,
 **NON INSTALLÉ**, or **ÉTAT INCONNU**. Open/closed refers to a matching niri window;
@@ -124,7 +124,7 @@ Register personal plugins in `packages/streamdeck/src/studio-plugins.ts`.
 Create an Effect source and consume it in your plugin's scoped runner:
 
 ```ts
-import * as Sources from '@nixfiles/system-control/sources.ts';
+import * as Sources from '@systemcontrol/linux/sources.ts';
 
 const source = Sources.poll(myService.currentState, '1 second').pipe(
   Stream.map((value) => value.title),
@@ -194,7 +194,7 @@ captured slot addresses and an expected empty binding. The real feedback selects
 pairing between data and a local React component:
 
 ```tsx
-import * as Presentation from '@nixfiles/streamdeck/presentation';
+import * as Presentation from '@systemcontrol/streamdeck/presentation';
 
 const presentation = Presentation.define(
   'example.card.v1',
@@ -585,7 +585,7 @@ those display/control boundaries.
 
 ### Change layout with the focused application
 
-`system-control/Desktop.focused` exposes the current focused window; `focusChanges`
+`@systemcontrol/linux/Desktop.focused` exposes the current focused window; `focusChanges`
 is a Stream of success/failure snapshots from the same shared desktop monitor.
 The niri backend reads `is_focused` every second. It never focuses an application
 as a side effect of observation. Another compositor can supply `DesktopBackend`.
@@ -669,8 +669,8 @@ child processes belong to Effect scopes; no detached Codex daemon is launched.
 The Wayland clipboard publisher is foreground and managed by the plugin's scope,
 and exits when clipboard ownership changes or the plugin/server stops.
 
-`system-control/TextTransform` is independent of USB and accepts an injected
-`TextModel`. `system-control/TextSelection` combines it with an injected
+`@systemcontrol/linux/TextTransform` is independent of USB and accepts an injected
+`TextModel`. `@systemcontrol/linux/TextSelection` combines it with an injected
 `SelectionBackend`; `wayland()` separates focus/selection checks from process I/O.
 A single in-flight action is allowed, with immediate rejection of additional presses.
 Cancellation/disable stops generation and prevents later replacement. Errors and empty
@@ -773,7 +773,7 @@ provided, tiles show **À CONNECTER** and invoking controls fails with a typed
 availability error. Enabling the OpenAI plugin still works for its other actions.
 No microphone or real call was activated during implementation or tests.
 
-`system-control/DotCall` owns state, polling, duration and serialized controls.
+`@systemcontrol/linux/DotCall` owns state, polling, duration and serialized controls.
 Inject `DotCallBackend` into `DotCall.serviceLayer` for a native application API;
 the OpenAI plugin reuses a provided `DotCall` service. An optional literal-command
 adapter accepts JSON argv arrays `STREAMDECK_DOT_CALL`, `STREAMDECK_DOT_HANGUP` and
@@ -935,7 +935,7 @@ shared by the browser and physical renderer. Use a namespaced icon identifier fo
 new icons; no change to `KeyFeedback` or the generic renderer is necessary.
 `plugins/spotify-client.tsx` demonstrates this boundary.
 
-The system action catalogue belongs to `@nixfiles/system-control/actions.ts`.
+The system action catalogue belongs to `@systemcontrol/linux/actions.ts`.
 Use `systemAction` metadata on a plugin action to connect editor fields to live
 choices (for example OBS scenes or inputs), and `SystemAction.invoke` to use the
 root catalogue with an injected standalone fallback. System commands and state

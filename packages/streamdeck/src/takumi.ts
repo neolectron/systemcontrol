@@ -114,7 +114,7 @@ export const make = Effect.gen(function* () {
   Effect.provide(Layer.mergeAll(NodeFileSystem.layer, NodePath.layer)),
 );
 export class ReactRenderer extends Context.Service<ReactRenderer, Effect.Success<typeof make>>()(
-  '@nixfiles/streamdeck/ReactRenderer',
+  '@systemcontrol/streamdeck/ReactRenderer',
 ) {
   static readonly layer = Layer.effect(ReactRenderer, make);
 }

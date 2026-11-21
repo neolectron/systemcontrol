@@ -6,7 +6,7 @@ import * as KeyValueStore from 'effect/persistence/KeyValueStore';
  */
 export type Adapter = Pick<KeyValueStore.KeyValueStore, 'get' | 'set' | 'remove'>;
 export class StateStorage extends Context.Service<StateStorage, Adapter>()(
-  '@nixfiles/system-control/StateStorage',
+  '@systemcontrol/linux/StateStorage',
 ) {
   /** Reuse any upstream KeyValueStore Layer (memory, SQL, Web Storage, custom…). */
   static readonly layerKeyValueStore = Layer.effect(

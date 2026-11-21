@@ -66,7 +66,7 @@ export const make = (key = 'integrations.v1.json') =>
   });
 export type Controller = Effect.Success<ReturnType<typeof make>>;
 export class IntegrationControl extends Context.Service<IntegrationControl, Controller>()(
-  '@nixfiles/system-control/IntegrationControl',
+  '@systemcontrol/linux/IntegrationControl',
 ) {
   static readonly layer = (key?: string) => Layer.effect(IntegrationControl, make(key));
 }

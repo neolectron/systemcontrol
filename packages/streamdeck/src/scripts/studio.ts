@@ -1,14 +1,14 @@
-import * as SystemRuntime from '@nixfiles/system-control/runtime.ts';
-import { PersistentState } from '@nixfiles/system-control/persistent-state.ts';
-import { StateStorage } from '@nixfiles/system-control/state-storage.ts';
-import * as FileStorage from '@nixfiles/system-control/state-storage-file.ts';
-import * as Notes from '@nixfiles/system-control/notes.ts';
-import * as Counters from '@nixfiles/system-control/counters.ts';
+import * as SystemRuntime from '@systemcontrol/linux/runtime.ts';
+import { PersistentState } from '@systemcontrol/linux/persistent-state.ts';
+import { StateStorage } from '@systemcontrol/linux/state-storage.ts';
+import * as FileStorage from '@systemcontrol/linux/state-storage-file.ts';
+import * as Notes from '@systemcontrol/linux/notes.ts';
+import * as Counters from '@systemcontrol/linux/counters.ts';
 import { initialize as initializeClients } from '../plugin-clients.ts';
-import { Update as NoteUpdate } from '@nixfiles/system-control/notes-contract.ts';
-import * as Speech from '@nixfiles/system-control/speech.ts';
+import { Update as NoteUpdate } from '@systemcontrol/linux/notes-contract.ts';
+import * as Speech from '@systemcontrol/linux/speech.ts';
 import * as NotesPlugin from '../plugins/notes.ts';
-import { Discord as SystemDiscord } from '@nixfiles/system-control/discord.ts';
+import { Discord as SystemDiscord } from '@systemcontrol/linux/discord.ts';
 import { invariant } from '../errors.ts';
 import { NodeHttpServer } from '@effect/platform-node';
 import { serveFrontend } from '../studio-server.ts';
@@ -40,7 +40,7 @@ import * as Bindings from '../bindings.ts';
 import * as Preview from '../deck-preview.ts';
 import * as PresentationAssets from '../presentation-assets.ts';
 import * as Events from '../studio-events.ts';
-import * as DesktopApps from '@nixfiles/system-control/desktop.ts';
+import * as DesktopApps from '@systemcontrol/linux/desktop.ts';
 import * as Actions from '../studio-actions.tsx';
 import { StudioError } from '../studio-errors.ts';
 import {
@@ -71,28 +71,28 @@ import {
   DiscordConnection,
   DiscordOAuth,
   make as makeDiscordConnection,
-} from '@nixfiles/system-control/discord-connection.ts';
-import { AppInput } from '@nixfiles/system-control/discord-contract.ts';
-import { DiscordTransport } from '@nixfiles/system-control/discord-ipc.ts';
+} from '@systemcontrol/linux/discord-connection.ts';
+import { AppInput } from '@systemcontrol/linux/discord-contract.ts';
+import { DiscordTransport } from '@systemcontrol/linux/discord-ipc.ts';
 import type { RendererKind } from '../mixer-renderer.ts';
 import * as Cards from '../mixer-cards.ts';
 import * as LcdSurface from '../lcd-surface.tsx';
 import * as LcdLayout from '../lcd-layout.ts';
 import { LcdSpace } from '../lcd-space.ts';
-import { Desktop as SystemDesktop } from '@nixfiles/system-control/desktop.ts';
+import { Desktop as SystemDesktop } from '@systemcontrol/linux/desktop.ts';
 import * as SharedState from '../studio-state.ts';
 import * as StudioSync from '../studio-sync.ts';
 import * as ContextLayouts from '../plugins/context-layout.ts';
 import { Navigation } from '../navigation.ts';
-import { ActionCatalog, make as makeActions } from '@nixfiles/system-control/actions.ts';
-import * as SystemAudio from '@nixfiles/system-control/audio.ts';
-import * as SystemActions from '@nixfiles/system-control/system-actions.ts';
+import { ActionCatalog, make as makeActions } from '@systemcontrol/linux/actions.ts';
+import * as SystemAudio from '@systemcontrol/linux/audio.ts';
+import * as SystemActions from '@systemcontrol/linux/system-actions.ts';
 import * as SystemHttp from '../system-http.ts';
 import { SurfaceHost, make as makeSurfaces } from '../surface-host.ts';
 import {
   IntegrationControl,
   make as makeIntegrationControl,
-} from '@nixfiles/system-control/integration-control.ts';
+} from '@systemcontrol/linux/integration-control.ts';
 const json = (body: unknown) =>
   Response.jsonUnsafe(body, { headers: { 'cache-control': 'no-store' } });
 const recover = <A extends Response.HttpServerResponse, E, R>(effect: Effect.Effect<A, E, R>) =>

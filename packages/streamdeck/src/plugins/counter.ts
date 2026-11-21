@@ -1,5 +1,5 @@
 import { Effect, Option, Schema } from 'effect';
-import * as Counter from '@nixfiles/system-control/counters.ts';
+import * as Counter from '@systemcontrol/linux/counters.ts';
 import * as Plugin from '../plugin.ts';
 
 /** Reference plugin: a system service, persisted instance state and no transport code. */
