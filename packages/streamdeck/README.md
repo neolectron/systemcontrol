@@ -56,7 +56,7 @@ barrel, for example `@nixfiles/streamdeck/stream-deck` or
 `@nixfiles/streamdeck/bindings` from another workspace package.
 
 ```sh
-nix-shell packages/streamdeck/shell.nix
+nix develop
 pnpm install --frozen-lockfile
 pnpm dev                                    # live mixer; restart on source changes
 pnpm dev --mock                             # live mixer with inert USB/audio

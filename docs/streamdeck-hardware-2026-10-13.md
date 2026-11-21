@@ -25,11 +25,11 @@ Sysfs confirme `idVendor=0fd9`, `idProduct=00c6`, `product=Stream Deck + XL` et 
 Les capacités détaillées sont le résultat
 réel de l'énumération par `@elgato-stream-deck/node` 7.8.0, sans ouverture HID :
 
-| Contrôle | Capacités données par le pilote |
-| --- | --- |
-| Touches LCD | 36, indices 0–35, quatre rangées de neuf, images de 112×112 |
-| Potards | Six, indices 0–5, rotation et clic disponibles dans le contrat du pilote |
-| Bande LCD tactile | Un segment, indice 0, 1200×100, régions dessinables |
+| Contrôle          | Capacités données par le pilote                                          |
+| ----------------- | ------------------------------------------------------------------------ |
+| Touches LCD       | 36, indices 0–35, quatre rangées de neuf, images de 112×112              |
+| Potards           | Six, indices 0–5, rotation et clic disponibles dans le contrat du pilote |
+| Bande LCD tactile | Un segment, indice 0, 1200×100, régions dessinables                      |
 
 Ces données identifient le matériel et les capacités reconnues. Les essais
 ci-dessous valident ensuite l'affichage et plusieurs entrées physiques, sans
@@ -41,7 +41,7 @@ série n'est pas conservé dans ces preuves.
 Commande réellement tentée, durée maximale cinq secondes :
 
 ```sh
-nix-shell packages/streamdeck/shell.nix --run 'pnpm streamdeck hello --path /dev/hidraw8 --duration 5'
+nix develop --command pnpm streamdeck hello --path /dev/hidraw8 --duration 5
 ```
 
 Sortie 1 :
@@ -79,7 +79,7 @@ appartient au host et suit le workflow du dépôt, coordonné par le parent.
 Commandes réellement exécutées ensuite :
 
 ```sh
-nix-shell packages/streamdeck/shell.nix
+nix develop
 pnpm streamdeck hello --path /dev/hidraw8 --duration 300
 pnpm streamdeck hello --lcd --path /dev/hidraw8 --duration 300
 ```

@@ -11,7 +11,7 @@ de l'autre chantier n'ont pas été modifiés par ce travail.
 
 Validations exécutées :
 
-- `nix-shell packages/streamdeck/shell.nix` : fonctionne avec le nixpkgs verrouillé.
+- `nix develop` : fonctionne avec le nixpkgs verrouillé.
 - `pnpm install --frozen-lockfile` : réussit ; scripts node-hid/esbuild seulement,
   accélérateur JPEG optionnel désactivé.
 - `pnpm typecheck` et `pnpm build` : réussissent.

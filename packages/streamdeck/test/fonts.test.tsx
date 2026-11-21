@@ -5,7 +5,7 @@ import * as Svg from '../src/svg.ts';
 import { cjkFont } from '../src/fonts.ts';
 import { NowPlayingCard } from '../src/ui/now-playing-card.tsx';
 
-// Run inside packages/streamdeck/shell.nix, also exercised by the Nix package check.
+// Run inside `nix develop`, also exercised by the Nix package check.
 it.live(
   'renders distinct Japanese glyphs in Takumi and SVG rather than repeated missing boxes',
   () =>

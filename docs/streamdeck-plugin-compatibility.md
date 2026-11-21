@@ -29,22 +29,22 @@ totals in this view. This is its displayed order at retrieval, not an independen
 measurement of active users. Search indexing and server-side page extraction
 sometimes omit the loaded products; live DOM inspection confirmed the order.
 
-| Position | Plugin / publisher | Linux feasibility for the original package |
-| --- | --- | --- |
-| 1 | Volume Controller / Elgato | Official per-app action is Windows-only. Our PipeWire service already supplies the needed app/output behavior. Running a Windows audio API would not control native Linux streams. |
-| 2 | OBS Studio / Elgato | Not a good first unchanged-package candidate: OpenDeck's maintainer reports dependencies on Stream Deck internals. Use OBS WebSocket directly or investigate the portable Multi OBS Controller alternative. |
-| 3 | Discord / Elgato | Historical original package runs under Wine after a process-name/manifest adjustment, according to OpenDeck. Latest Marketplace package is not verified. Prefer the current native OpenAction Discord alternative. |
-| 4 | Voicemod / Voicemod | Plugin is only a controller for the companion voice app. Voicemod desktop Linux support is still on its roadmap. A compatible host alone cannot provide the voice engine. |
-| 5 | Spotify Integration / BarRaider | Windows-only, requires Premium. Current package untested; related BarRaider host validation makes it a poor first target. Linux media control is available through MPRIS; playlist/cloud behavior is separate. |
-| 6 | Control Center / Elgato | Listed Mac/Windows. Need to inspect the actual package and companion dependencies; network light control is a separate possible integration, not confirmed package compatibility. |
-| 7 | Twitch / Elgato | Potential candidate if its package is portable and available unprotected. OAuth/deep-link/account integration and native helpers must be checked; not validated. |
-| 8 | YouTube / Elgato | Same conditional feasibility as Twitch. The current package must be inspected before claiming unchanged execution. |
-| 9 | Spotify / Elgato | Distinct from BarRaider's plugin. Desktop integration explicitly requires Mac/Windows; cloud actions additionally require login. Need a Linux backend or adaptation, not just HID support. |
-| 10 | Audio Switcher / Fred Emmott | System audio switching needs an OS backend. PipeWire is the practical native implementation; package itself untested. |
-| 11 | Win Tools / BarRaider | Windows system operations have no equivalent execution context on niri. Recreate selected behaviors through Linux/Wayland services rather than importing Windows actions. |
-| 12 | OBS Tools / BarRaider | OpenDeck documents v3.2 and earlier working under Wine, v3.3+ incompatible. Current Marketplace v3.6 is outside that reported working range. |
-| 13 | Clocks / Elgato | Simple UI/time behavior makes it an attractive candidate, but this current package has not been inspected. The older open Analog Clock sample is a known portable browser-based reference; it is a different plugin. |
-| 14 | SuperMacro / BarRaider | Windows-only keyboard/mouse simulation. Wine input cannot be assumed to target native Wayland apps. Implement desired macros through compositor/portal-aware Linux services. |
+| Position | Plugin / publisher              | Linux feasibility for the original package                                                                                                                                                                           |
+| -------- | ------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1        | Volume Controller / Elgato      | Official per-app action is Windows-only. Our PipeWire service already supplies the needed app/output behavior. Running a Windows audio API would not control native Linux streams.                                   |
+| 2        | OBS Studio / Elgato             | Not a good first unchanged-package candidate: OpenDeck's maintainer reports dependencies on Stream Deck internals. Use OBS WebSocket directly or investigate the portable Multi OBS Controller alternative.          |
+| 3        | Discord / Elgato                | Historical original package runs under Wine after a process-name/manifest adjustment, according to OpenDeck. Latest Marketplace package is not verified. Prefer the current native OpenAction Discord alternative.   |
+| 4        | Voicemod / Voicemod             | Plugin is only a controller for the companion voice app. Voicemod desktop Linux support is still on its roadmap. A compatible host alone cannot provide the voice engine.                                            |
+| 5        | Spotify Integration / BarRaider | Windows-only, requires Premium. Current package untested; related BarRaider host validation makes it a poor first target. Linux media control is available through MPRIS; playlist/cloud behavior is separate.       |
+| 6        | Control Center / Elgato         | Listed Mac/Windows. Need to inspect the actual package and companion dependencies; network light control is a separate possible integration, not confirmed package compatibility.                                    |
+| 7        | Twitch / Elgato                 | Potential candidate if its package is portable and available unprotected. OAuth/deep-link/account integration and native helpers must be checked; not validated.                                                     |
+| 8        | YouTube / Elgato                | Same conditional feasibility as Twitch. The current package must be inspected before claiming unchanged execution.                                                                                                   |
+| 9        | Spotify / Elgato                | Distinct from BarRaider's plugin. Desktop integration explicitly requires Mac/Windows; cloud actions additionally require login. Need a Linux backend or adaptation, not just HID support.                           |
+| 10       | Audio Switcher / Fred Emmott    | System audio switching needs an OS backend. PipeWire is the practical native implementation; package itself untested.                                                                                                |
+| 11       | Win Tools / BarRaider           | Windows system operations have no equivalent execution context on niri. Recreate selected behaviors through Linux/Wayland services rather than importing Windows actions.                                            |
+| 12       | OBS Tools / BarRaider           | OpenDeck documents v3.2 and earlier working under Wine, v3.3+ incompatible. Current Marketplace v3.6 is outside that reported working range.                                                                         |
+| 13       | Clocks / Elgato                 | Simple UI/time behavior makes it an attractive candidate, but this current package has not been inspected. The older open Analog Clock sample is a known portable browser-based reference; it is a different plugin. |
+| 14       | SuperMacro / BarRaider          | Windows-only keyboard/mouse simulation. Wine input cannot be assumed to target native Wayland apps. Implement desired macros through compositor/portal-aware Linux services.                                         |
 
 Product/dependency evidence: [Volume Controller](https://marketplace.elgato.com/product/volume-controller-34d9aa59-a41a-4a4c-a853-202ca91409e1),
 [OBS Studio](https://marketplace.elgato.com/product/obs-studio-35615969-830f-45c9-ba0a-1a295bba7fec),

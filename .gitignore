@@ -1,0 +1,13 @@
+result
+result-*
+.direnv
+node_modules/
+.pnpm-store/
+web-dist/
+*.local.md
+
+# Local secret references and generated dotenv credentials never belong in Git.
+.secret.local.json
+.env
+.env.*
+!.env.example

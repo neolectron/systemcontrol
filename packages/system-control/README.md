@@ -110,7 +110,7 @@ typed `IntegrationError`; finer failure categories belong to the next phase.
 From the repository root:
 
 ```sh
-nix-shell packages/streamdeck/shell.nix
+nix develop
 pnpm system inspect
 pnpm system inspect --discord-connection /absolute/path/to/existing-oauth.json
 ```

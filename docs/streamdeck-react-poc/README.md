@@ -44,7 +44,15 @@ A component using `useState` and `useKeyDown` rendered a counter, received a
 mock key press, changed from 0 to 1, and emitted a different PNG:
 
 ```json
-{"kind":"upstream-react-trial","version":"0.3.0","initial":0,"afterKeyDown":1,"changedImage":true,"png":true,"publicClose":false}
+{
+  "kind": "upstream-react-trial",
+  "version": "0.3.0",
+  "initial": 0,
+  "afterKeyDown": 1,
+  "changedImage": true,
+  "png": true,
+  "publicClose": false
+}
 ```
 
 The public Plugin type exposes `connect`, but neither `disconnect` nor
@@ -67,7 +75,7 @@ a runtime transform; no loader has been added.
 From a shell in this clone, after stopping another owner of the device:
 
 ```sh
-nix-shell packages/streamdeck/shell.nix
+nix develop
 pnpm install --frozen-lockfile
 pnpm dev --renderer react --mock-audio --path /dev/hidraw8
 ```

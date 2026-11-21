@@ -200,7 +200,7 @@ const target = Layer.succeed(Talk.VoiceTarget, {
   start: dot.begin,
   stop: dot.end,
 });
-yield* host.install(OpenAI.plugin).pipe(Effect.provide(target));
+yield * host.install(OpenAI.plugin).pipe(Effect.provide(target));
 ```
 
 The default registration uses `VoiceTarget.commandLayer`, configured with two
