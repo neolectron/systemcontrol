@@ -1,8 +1,9 @@
-# streamdeck
+# systemcontrol
 
-Stream Deck Studio (`packages/streamdeck`) and the shared system controls it
-uses (`packages/linux`). The NixOS host configuration lives in
-`~/dev/nixfiles` and consumes this flake as the `streamdeck` input.
+Linux system controls (`@systemcontrol/linux`, `packages/linux`) and the
+Stream Deck Studio front end built on them (`@systemcontrol/streamdeck`,
+`packages/streamdeck`). The NixOS host configuration lives in `~/dev/nixfiles`
+and consumes this flake as the `systemcontrol` input.
 
 ## Git workflow
 
@@ -29,4 +30,4 @@ the `pnpmDeps` hash in `packages/streamdeck/default.nix` and run `nix build`.
 Never put host hardware values (udev rules, device paths) in this repository.
 
 To ship a change to the host: push `main`, then in nixfiles run
-`nix flake update streamdeck` and follow its rebuild workflow.
+`nix flake update systemcontrol` and follow its rebuild workflow.

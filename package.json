@@ -1,5 +1,5 @@
 {
-  "name": "streamdeck",
+  "name": "systemcontrol",
   "private": true,
   "scripts": {
     "dev": "pnpm --filter @systemcontrol/streamdeck dev",

@@ -1,11 +1,11 @@
-# Stream Deck Studio
+# systemcontrol
 
-Local Stream Deck + XL controller for Linux: a React/Takumi renderer, an editor
-served on `127.0.0.1:3900`, an MCP endpoint, and the shared system controls it
-drives (PipeWire audio, MPRIS, Discord, OBS, Spotify, desktop).
+Local control of a Linux desktop (PipeWire audio, MPRIS, Discord, OBS, Spotify,
+desktop) and Stream Deck Studio, a Stream Deck + XL front end for it: a
+React/Takumi renderer, an editor served on `127.0.0.1:3900` and an MCP endpoint.
 
-- [`packages/streamdeck`](packages/streamdeck/README.md) — the deck runtime, Studio and CLI.
-- [`packages/linux`](packages/linux/README.md) — the Effect services for system integrations.
+- [`@systemcontrol/linux`](packages/linux/README.md) — the Effect services for system integrations.
+- [`@systemcontrol/streamdeck`](packages/streamdeck/README.md) — the deck runtime, Studio and CLI.
 - [`docs/`](docs) — design notes, research and verification records.
 
 Extracted from [neolectron/nixfiles](https://github.com/neolectron/nixfiles) with its history.

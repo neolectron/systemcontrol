@@ -1,5 +1,5 @@
 {
-  description = "Stream Deck Studio and shared Linux system controls";
+  description = "Linux system controls and Stream Deck Studio";
 
   inputs.nixpkgs.url = "github:nixos/nixpkgs/nixos-unstable";
 

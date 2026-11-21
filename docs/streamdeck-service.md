@@ -51,7 +51,7 @@ pnpm check
 nix flake check
 nix build .#streamdeck-studio
 
-# In nixfiles, after `nix flake update streamdeck`
+# In nixfiles, after `nix flake update systemcontrol`
 activation_directory="$(mktemp -d /tmp/nixfiles-streamdeck.XXXXXX)"
 nix build --out-link "$activation_directory/home" \
   .#nixosConfigurations.frostbit.config.home-manager.users.neolectron.home.activationPackage
