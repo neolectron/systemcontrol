@@ -1,5 +1,5 @@
 import { assert, it } from '@effect/vitest';
-import { NodeServices } from '@effect/platform-node';
+import { NodeCrypto, NodeServices } from '@effect/platform-node';
 import { Effect, FileSystem, Layer, Ref, Result, Schedule, Stream } from 'effect';
 import { Driver } from '../src/driver.ts';
 import { DeckConnection } from '../src/deck-connection.ts';
@@ -162,7 +162,9 @@ it.live(
           }),
         ).pipe(Effect.provide(Layer.mergeAll(state.layer, Audio.demoLayer)));
       }),
-    ).pipe(Effect.provide(NodeServices.layer)),
+    ).pipe(
+      Effect.provide([NodeServices.layer, NodeCrypto.layerSecureRandom, NodeCrypto.layerDigest]),
+    ),
 );
 
 it.live('the connection uses discovered model metadata rather than the offline canvas name', () =>

@@ -1,5 +1,5 @@
 import { assert, it } from '@effect/vitest';
-import { NodeServices } from '@effect/platform-node';
+import { NodeCrypto, NodeServices } from '@effect/platform-node';
 import { Cause, ConfigProvider, Deferred, Effect, Fiber, Layer, Schedule } from 'effect';
 import { DesktopKeys, makeDiscordKeys } from '../src/desktop-keys.ts';
 import { IntegrationError } from '@systemcontrol/linux/errors.ts';
@@ -75,7 +75,9 @@ it.live('explicit legacy auto mode uses local chords without OAuth and restores 
         'focus 1',
       ]);
     }),
-  ).pipe(Effect.provide(NodeServices.layer)),
+  ).pipe(
+    Effect.provide([NodeServices.layer, NodeCrypto.layerSecureRandom, NodeCrypto.layerDigest]),
+  ),
 );
 
 it.effect('missing Discord sends no input; input failure restores the previous window', () =>
@@ -154,7 +156,9 @@ it.live('an unconfigured RPC service activates while preserving its operation er
       if (result._tag === 'Failure')
         assert.ok(result.failure.message.includes('Connexion RPC Discord à configurer'));
     }),
-  ).pipe(Effect.provide(NodeServices.layer)),
+  ).pipe(
+    Effect.provide([NodeServices.layer, NodeCrypto.layerSecureRandom, NodeCrypto.layerDigest]),
+  ),
 );
 
 it.live(

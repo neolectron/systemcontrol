@@ -1,10 +1,11 @@
-import { Context, Crypto, Effect, Layer, Result, Semaphore } from 'effect';
+import { SecureRandom } from 'effect/crypto';
+import { Context, Effect, Layer, Result, Semaphore } from 'effect';
 import { Base64 } from 'effect/encoding';
 
 const maxBytes = 1024 * 1024;
 /** Small scoped cache for immutable artwork; snapshots contain URLs, never base64 bodies. */
 export const make = Effect.gen(function* () {
-  const crypto = yield* Crypto.Crypto;
+  const crypto = yield* SecureRandom.SecureRandom;
   const lock = yield* Semaphore.make(1);
   const entries = new Map<string, { id: string; bytes: Uint8Array; contentType: string }>();
   let closed = false;
@@ -37,7 +38,7 @@ export const make = Effect.gen(function* () {
             decoded.success.length > maxBytes
           )
             return undefined;
-          const id = yield* crypto.randomUUIDv4();
+          const id = yield* crypto.uuidV4();
           if (closed) return undefined;
           const oldest = entries.keys().next().value;
           if (entries.size >= 8 && oldest !== undefined) entries.delete(oldest);

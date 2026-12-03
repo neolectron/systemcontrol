@@ -1,5 +1,5 @@
 import { assert, it } from '@effect/vitest';
-import { NodeHttpServer, NodeServices } from '@effect/platform-node';
+import { NodeHttpServer, NodeCrypto, NodeServices } from '@effect/platform-node';
 import { Effect, FileSystem, Layer, Option, Result, Schema, Stream } from 'effect';
 import { HttpClient, HttpClientRequest, HttpServer } from 'effect/http';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -103,7 +103,9 @@ it.live('artwork is deduplicated, bounded and revoked when its scope closes', ()
       }),
     );
     assert.strictEqual(yield* cache.publish(png), undefined);
-  }).pipe(Effect.provide(NodeServices.layer)),
+  }).pipe(
+    Effect.provide([NodeServices.layer, NodeCrypto.layerSecureRandom, NodeCrypto.layerDigest]),
+  ),
 );
 
 it.live(
@@ -193,5 +195,8 @@ it.live(
           Effect.provide(Layer.mergeAll(Mock.make().layer(), demoLayer, NodeHttpServer.layerTest)),
         );
       }),
-    ).pipe(Effect.provide(NodeServices.layer), Effect.timeout('5 seconds')),
+    ).pipe(
+      Effect.provide([NodeServices.layer, NodeCrypto.layerSecureRandom, NodeCrypto.layerDigest]),
+      Effect.timeout('5 seconds'),
+    ),
 );

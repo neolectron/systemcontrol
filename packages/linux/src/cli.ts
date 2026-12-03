@@ -1,4 +1,4 @@
-import { NodeRuntime, NodeServices } from '@effect/platform-node';
+import { NodeRuntime, NodeCrypto, NodeServices } from '@effect/platform-node';
 import { Console, Effect, Layer, Option, Path, Result, Schedule } from 'effect';
 import { Command, Flag } from 'effect/cli';
 import { Audio } from './audio.ts';
@@ -57,5 +57,7 @@ const inspect = Command.make(
 );
 const command = Command.make('system').pipe(Command.withSubcommands([inspect]));
 NodeRuntime.runMain(
-  Command.run(command, { version: '0.1.0' }).pipe(Effect.provide(NodeServices.layer)),
+  Command.run(command, { version: '0.1.0' }).pipe(
+    Effect.provide([NodeServices.layer, NodeCrypto.layerSecureRandom, NodeCrypto.layerDigest]),
+  ),
 );

@@ -14,13 +14,12 @@ export const make = Effect.gen(function* () {
     }),
   );
   const guard = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
-    Effect.suspend(
-      (): Effect.Effect<A, E | KeyValueStoreError, R> =>
-        closed
-          ? Effect.fail(
-              new KeyValueStoreError({ method: 'lifecycle', message: 'State service is closed.' }),
-            )
-          : Effect.acquireUseRelease(Effect.forkIn(effect, owner), Fiber.join, Fiber.interrupt),
+    Effect.suspend((): Effect.Effect<A, E | KeyValueStoreError, R> =>
+      closed
+        ? Effect.fail(
+            new KeyValueStoreError({ method: 'lifecycle', message: 'State service is closed.' }),
+          )
+        : Effect.acquireUseRelease(Effect.forkIn(effect, owner), Fiber.join, Fiber.interrupt),
     );
   return {
     /** Logical keys belong to the app/plugin, never to a backend. Schema codecs own JSON encoding. */

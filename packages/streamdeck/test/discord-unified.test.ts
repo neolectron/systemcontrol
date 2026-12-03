@@ -1,5 +1,5 @@
 import { assert, it } from '@effect/vitest';
-import { NodeServices } from '@effect/platform-node';
+import { NodeCrypto, NodeServices } from '@effect/platform-node';
 import { ConfigProvider, Effect, FileSystem, Layer, Schedule } from 'effect';
 import * as Discord from '../src/plugins/discord.ts';
 import { DiscordTransport } from '@systemcontrol/linux/discord-ipc.ts';
@@ -64,7 +64,9 @@ it.live(
           .pipe(Effect.provide(Mock.make().layer()));
         assert.strictEqual(yield* fs.exists(marker), true);
       }),
-    ).pipe(Effect.provide(NodeServices.layer)),
+    ).pipe(
+      Effect.provide([NodeServices.layer, NodeCrypto.layerSecureRandom, NodeCrypto.layerDigest]),
+    ),
 );
 
 it.live(
@@ -121,7 +123,9 @@ it.live(
           assert.ok(!(yield* fs.readFileString(file)).includes('discord-screen-share'));
         }).pipe(Effect.provide(mock.layer()));
       }),
-    ).pipe(Effect.provide(NodeServices.layer)),
+    ).pipe(
+      Effect.provide([NodeServices.layer, NodeCrypto.layerSecureRandom, NodeCrypto.layerDigest]),
+    ),
 );
 
 it.live(
@@ -152,7 +156,9 @@ it.live(
         });
         assert.strictEqual((yield* fs.stat(file)).mode & 0o777, 0o600);
       }),
-    ).pipe(Effect.provide(NodeServices.layer)),
+    ).pipe(
+      Effect.provide([NodeServices.layer, NodeCrypto.layerSecureRandom, NodeCrypto.layerDigest]),
+    ),
 );
 
 it.live(
@@ -183,5 +189,7 @@ it.live(
           );
         }).pipe(Effect.provide(Layer.mergeAll(mock.layer(), Audio.demoLayer)));
       }),
-    ).pipe(Effect.provide(NodeServices.layer)),
+    ).pipe(
+      Effect.provide([NodeServices.layer, NodeCrypto.layerSecureRandom, NodeCrypto.layerDigest]),
+    ),
 );

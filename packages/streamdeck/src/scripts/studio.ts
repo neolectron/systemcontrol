@@ -1,3 +1,4 @@
+import { SecureRandom } from 'effect/crypto';
 import * as SystemRuntime from '@systemcontrol/linux/runtime.ts';
 import { PersistentState } from '@systemcontrol/linux/persistent-state.ts';
 import { StateStorage } from '@systemcontrol/linux/state-storage.ts';
@@ -16,7 +17,6 @@ import {
   ByteSize,
   Console,
   Context,
-  Crypto,
   Effect,
   FileSystem,
   Layer,
@@ -124,7 +124,7 @@ export const startStudio = (options: {
   persistence?: Layer.Layer<
     StateStorage,
     unknown,
-    FileSystem.FileSystem | Path.Path | Crypto.Crypto
+    FileSystem.FileSystem | Path.Path | SecureRandom.SecureRandom
   >;
   configurePlugins?: (
     host: Effect.Success<typeof Plugins.make>,
@@ -133,8 +133,10 @@ export const startStudio = (options: {
   Effect.gen(function* () {
     initializeClients();
     const original = yield* StreamDeck;
-    const platform = yield* Effect.context<Crypto.Crypto | FileSystem.FileSystem | Path.Path>();
-    const sessionId = yield* (yield* Crypto.Crypto).randomUUIDv4();
+    const platform = yield* Effect.context<
+      SecureRandom.SecureRandom | FileSystem.FileSystem | Path.Path
+    >();
+    const sessionId = yield* (yield* SecureRandom.SecureRandom).uuidV4();
     const events = yield* Events.make(original);
     const preview = yield* Preview.make(events.device);
     const renderer = Context.get(

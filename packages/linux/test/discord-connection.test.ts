@@ -1,5 +1,5 @@
 import { assert, it } from '@effect/vitest';
-import { NodeServices, NodeSocketServer } from '@effect/platform-node';
+import { NodeCrypto, NodeServices, NodeSocketServer } from '@effect/platform-node';
 import { ConfigProvider, Deferred, Effect, Fiber, FileSystem, Layer, Redacted } from 'effect';
 import { authorize, DiscordOAuth, make, makeOAuth } from '../src/discord-connection.ts';
 import { HttpClient, HttpClientResponse, type HttpClientRequest } from 'effect/http';
@@ -77,7 +77,9 @@ it.live('authorization is interactive, scoped and only requests rpc/identify', (
     assert.strictEqual(result._tag, 'Failure');
     assert.strictEqual(denied.closed(), 1);
     if (result._tag === 'Failure') assert.ok(!result.failure.message.includes('DO NOT EXPOSE'));
-  }).pipe(Effect.provide(NodeServices.layer)),
+  }).pipe(
+    Effect.provide([NodeServices.layer, NodeCrypto.layerSecureRandom, NodeCrypto.layerDigest]),
+  ),
 );
 
 it.effect(
@@ -222,7 +224,10 @@ it.live(
         yield* Deferred.await(pong);
         yield* Fiber.interrupt(fiber);
       }),
-    ).pipe(Effect.provide(NodeServices.layer), Effect.timeout('3 seconds')),
+    ).pipe(
+      Effect.provide([NodeServices.layer, NodeCrypto.layerSecureRandom, NodeCrypto.layerDigest]),
+      Effect.timeout('3 seconds'),
+    ),
 );
 
 it.live(
@@ -277,7 +282,9 @@ it.live(
           'Failure',
         );
       }),
-    ).pipe(Effect.provide(NodeServices.layer)),
+    ).pipe(
+      Effect.provide([NodeServices.layer, NodeCrypto.layerSecureRandom, NodeCrypto.layerDigest]),
+    ),
 );
 
 it.live('IPC discovery fails clearly without dialing unrelated sockets', () =>
@@ -291,7 +298,7 @@ it.live('IPC discovery fails clearly without dialing unrelated sockets', () =>
     }),
   ).pipe(
     Effect.provide(DiscordTransport.layer),
-    Effect.provide(NodeServices.layer),
+    Effect.provide([NodeServices.layer, NodeCrypto.layerSecureRandom, NodeCrypto.layerDigest]),
     Effect.provideService(
       ConfigProvider.ConfigProvider,
       ConfigProvider.fromEnvRecord({ STREAMDECK_DISCORD_IPC_PATH: '/does-not-exist/discord-ipc' }),

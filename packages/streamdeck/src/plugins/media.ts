@@ -18,19 +18,12 @@ const action = (id: string, name: string, method: Mpris.Command, icon: KeyFeedba
     run: (api: Media.Controller) => SystemAction.invoke(`media.${id}`, {}, api.command(method)),
     unavailable: { icon, text: 'AUCUN MÉDIA', tone: 'neutral' },
     feedback: (api) =>
-      Effect.map(
-        api.state,
-        (state): KeyFeedback => ({
-          icon:
-            method === 'PlayPause'
-              ? state.playback.status === 'Playing'
-                ? 'pause'
-                : 'play'
-              : icon,
-          text: state.name.slice(0, 40),
-          tone: state.playback.status === 'Playing' ? 'positive' : 'neutral',
-        }),
-      ),
+      Effect.map(api.state, (state): KeyFeedback => ({
+        icon:
+          method === 'PlayPause' ? (state.playback.status === 'Playing' ? 'pause' : 'play') : icon,
+        text: state.name.slice(0, 40),
+        tone: state.playback.status === 'Playing' ? 'positive' : 'neutral',
+      })),
   });
 export const plugin = Plugin.fromLayer({
   id: 'media',

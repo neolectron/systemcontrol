@@ -1,6 +1,6 @@
 import * as AudioModule from '@systemcontrol/linux/audio.ts';
 import { assert, expect, it, test } from '@effect/vitest';
-import { NodeServices } from '@effect/platform-node';
+import { NodeCrypto, NodeServices } from '@effect/platform-node';
 import { Deferred, Effect, Fiber, Layer, Schedule } from 'effect';
 import {
   Audio,
@@ -761,7 +761,9 @@ it.live('CLI mock mixer runs with neither pactl nor native HID available and val
       const invalid = yield* cli(['mixer', '--mock', '--step', step], env);
       assert.strictEqual(invalid.status, 1);
     }
-  }).pipe(Effect.provide(NodeServices.layer)),
+  }).pipe(
+    Effect.provide([NodeServices.layer, NodeCrypto.layerSecureRandom, NodeCrypto.layerDigest]),
+  ),
 );
 
 test('master controls only the default sink, preserves balance, and leaves app volumes alone', async () => {

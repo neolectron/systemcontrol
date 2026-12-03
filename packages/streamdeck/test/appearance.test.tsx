@@ -1,5 +1,5 @@
 import { assert, it } from '@effect/vitest';
-import { NodeServices } from '@effect/platform-node';
+import { NodeCrypto, NodeServices } from '@effect/platform-node';
 import { Effect, Ref, Result, Schema } from 'effect';
 import { renderToStaticMarkup } from 'react-dom/server';
 import {
@@ -81,7 +81,10 @@ it.live(
           assert.deepStrictEqual(writes, ['dark', 'light', 'dark']);
         }).pipe(Effect.provideService(SystemAppearance, api));
       }),
-    ).pipe(Effect.provide(Mock.make().layer()), Effect.provide(NodeServices.layer)),
+    ).pipe(
+      Effect.provide(Mock.make().layer()),
+      Effect.provide([NodeServices.layer, NodeCrypto.layerSecureRandom, NodeCrypto.layerDigest]),
+    ),
 );
 
 it.live('appearance remains configurable when the system preference is unavailable', () =>
@@ -106,5 +109,8 @@ it.live('appearance remains configurable when the system preference is unavailab
         assert.strictEqual((yield* host.snapshot).items[0]!.enabled, true);
       }).pipe(Effect.provideService(SystemAppearance, api));
     }),
-  ).pipe(Effect.provide(Mock.make().layer()), Effect.provide(NodeServices.layer)),
+  ).pipe(
+    Effect.provide(Mock.make().layer()),
+    Effect.provide([NodeServices.layer, NodeCrypto.layerSecureRandom, NodeCrypto.layerDigest]),
+  ),
 );

@@ -1,5 +1,5 @@
 import { assert, it } from '@effect/vitest';
-import { NodeServices } from '@effect/platform-node';
+import { NodeCrypto, NodeServices } from '@effect/platform-node';
 import { Clock, Console, Deferred, Effect, Layer, Ref } from 'effect';
 import * as Audio from '@systemcontrol/linux/audio.ts';
 import * as Mock from '../src/mock.ts';
@@ -88,7 +88,10 @@ it.live('a stalled LCD cannot delay knob input or subsequent audio batches; no c
         }).pipe(Effect.ensuring(Deferred.succeed(release, undefined)));
       }).pipe(Effect.provide(Layer.merge(mock.layer(), audio.layer)));
     }),
-  ).pipe(Effect.provide(NodeServices.layer), Effect.timeout('5 seconds')),
+  ).pipe(
+    Effect.provide([NodeServices.layer, NodeCrypto.layerSecureRandom, NodeCrypto.layerDigest]),
+    Effect.timeout('5 seconds'),
+  ),
 );
 
 it.live('a flush reuses the audio service confirmation instead of rereading the system twice', () =>
@@ -104,5 +107,7 @@ it.live('a flush reuses the audio service confirmation instead of rereading the 
         assert.strictEqual((yield* mixer.state).apps[0]?.volume, 52);
       }).pipe(Effect.provide(Layer.merge(Mock.make().layer(), audio.layer)));
     }),
-  ).pipe(Effect.provide(NodeServices.layer)),
+  ).pipe(
+    Effect.provide([NodeServices.layer, NodeCrypto.layerSecureRandom, NodeCrypto.layerDigest]),
+  ),
 );

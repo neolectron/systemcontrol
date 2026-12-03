@@ -1,5 +1,5 @@
 import { assert, it } from '@effect/vitest';
-import { NodeServices } from '@effect/platform-node';
+import { NodeCrypto, NodeServices } from '@effect/platform-node';
 import {
   Context,
   Deferred,
@@ -70,7 +70,9 @@ it.live('the atomic file adapter passes the same contract', () =>
       );
       yield* contract.pipe(Effect.provideContext(context));
     }),
-  ).pipe(Effect.provide(NodeServices.layer)),
+  ).pipe(
+    Effect.provide([NodeServices.layer, NodeCrypto.layerSecureRandom, NodeCrypto.layerDigest]),
+  ),
 );
 it.live(
   'file storage reopens existing JSON, writes privately and atomically, and rejects path escapes',
@@ -120,7 +122,9 @@ it.live(
           1,
         );
       }),
-    ).pipe(Effect.provide(NodeServices.layer)),
+    ).pipe(
+      Effect.provide([NodeServices.layer, NodeCrypto.layerSecureRandom, NodeCrypto.layerDigest]),
+    ),
 );
 it.effect('scope closure cancels in-flight adapter operations and revokes retained documents', () =>
   Effect.gen(function* () {

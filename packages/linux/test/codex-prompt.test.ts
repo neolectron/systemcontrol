@@ -1,5 +1,5 @@
 import { assert, it } from '@effect/vitest';
-import { NodeServices } from '@effect/platform-node';
+import { NodeCrypto, NodeServices } from '@effect/platform-node';
 import {
   Context,
   Deferred,
@@ -150,7 +150,9 @@ it.live(
         assert.strictEqual((yield* fs.readFileString(`${root}/cwd`)).trim(), root);
         assert.include(yield* fs.readFileString(`${root}/args`), '--sandbox\nworkspace-write');
       }),
-    ).pipe(Effect.provide(NodeServices.layer)),
+    ).pipe(
+      Effect.provide([NodeServices.layer, NodeCrypto.layerSecureRandom, NodeCrypto.layerDigest]),
+    ),
 );
 
 it.live(
@@ -180,5 +182,7 @@ done
         );
         assert.ok(Result.isFailure(yield* Effect.result(api.run(request))));
       }),
-    ).pipe(Effect.provide(NodeServices.layer)),
+    ).pipe(
+      Effect.provide([NodeServices.layer, NodeCrypto.layerSecureRandom, NodeCrypto.layerDigest]),
+    ),
 );

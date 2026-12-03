@@ -155,8 +155,8 @@ export const tapOrHold = <A, E, R, B, E2, R2>(
           released.pipe(Effect.as(false)),
           Effect.sleep(milliseconds).pipe(Effect.as(true)),
         ).pipe(
-          Effect.flatMap(
-            (long): Effect.Effect<A | B, E | E2, R | R2> => (long ? hold(released) : tap),
+          Effect.flatMap((long): Effect.Effect<A | B, E | E2, R | R2> =>
+            long ? hold(released) : tap,
           ),
         );
   return context.cancelled

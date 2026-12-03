@@ -1,5 +1,6 @@
+import { SecureRandom } from 'effect/crypto';
 import * as StateStore from './state.ts';
-import { Crypto, Deferred, Effect, Redacted, Result, Schema, Semaphore } from 'effect';
+import { Deferred, Effect, Redacted, Result, Schema, Semaphore } from 'effect';
 import { IntegrationError } from './errors.ts';
 import { requests } from './json-socket.ts';
 import { DiscordTransport } from './discord-ipc.ts';
@@ -12,7 +13,7 @@ export const make = (options: {
 }) =>
   Effect.gen(function* () {
     const socket = yield* DiscordTransport;
-    const crypto = yield* Crypto.Crypto;
+    const crypto = yield* SecureRandom.SecureRandom;
     const replies = yield* requests;
     const lock = yield* Semaphore.make(1);
     const ready = yield* Deferred.make<void, IntegrationError>();
@@ -58,7 +59,7 @@ export const make = (options: {
     );
     const request = (cmd: string, args: Record<string, unknown> = {}, evt?: string) =>
       Effect.gen(function* () {
-        const nonce = yield* crypto.randomUUIDv4();
+        const nonce = yield* crypto.uuidV4();
         if (cmd === 'GET_VOICE_SETTINGS' || cmd === 'SET_VOICE_SETTINGS') voiceRequests.add(nonce);
         return yield* replies
           .call(

@@ -31,11 +31,10 @@ export const makeWithState = (namespace = 'notes') =>
       }),
     );
     const guard = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
-      Effect.suspend(
-        (): Effect.Effect<A, E | NoteError, R> =>
-          closed
-            ? Effect.fail(new NoteError({ message: 'Le service de notes est fermé.', status: 503 }))
-            : Effect.acquireUseRelease(Effect.forkIn(effect, owner), Fiber.join, Fiber.interrupt),
+      Effect.suspend((): Effect.Effect<A, E | NoteError, R> =>
+        closed
+          ? Effect.fail(new NoteError({ message: 'Le service de notes est fermé.', status: 503 }))
+          : Effect.acquireUseRelease(Effect.forkIn(effect, owner), Fiber.join, Fiber.interrupt),
       ).pipe(
         Effect.mapError((error) =>
           error instanceof NoteError

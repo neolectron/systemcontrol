@@ -1,5 +1,5 @@
 import { assert, it } from '@effect/vitest';
-import { NodeServices } from '@effect/platform-node';
+import { NodeCrypto, NodeServices } from '@effect/platform-node';
 import { Config, Effect, FileSystem, Layer, Ref, Schedule, Schema, Stream } from 'effect';
 import * as Plugin from '../src/plugin.ts';
 import * as Host from '../src/plugin-host.ts';
@@ -113,7 +113,10 @@ it.live(
           assert.strictEqual(yield* Ref.get(total), 6);
         }).pipe(Effect.scoped, Effect.provide(Layer.mergeAll(mock.layer(), Audio.demoLayer)));
       }),
-    ).pipe(Effect.provide(NodeServices.layer), Effect.timeout('5 seconds')),
+    ).pipe(
+      Effect.provide([NodeServices.layer, NodeCrypto.layerSecureRandom, NodeCrypto.layerDigest]),
+      Effect.timeout('5 seconds'),
+    ),
 );
 it.live(
   'shared raster cache avoids native work, protects cached bytes and invalidates full feedback after region writes',
@@ -235,7 +238,10 @@ it.live(
           yield* studio.actions.save(0, null);
         }).pipe(Effect.scoped, Effect.provide(Layer.mergeAll(mock.layer(), Audio.demoLayer)));
       }),
-    ).pipe(Effect.provide(NodeServices.layer), Effect.timeout('5 seconds')),
+    ).pipe(
+      Effect.provide([NodeServices.layer, NodeCrypto.layerSecureRandom, NodeCrypto.layerDigest]),
+      Effect.timeout('5 seconds'),
+    ),
 );
 it.live(
   'command plugin cancellation preserves other features and releases the owning process',
@@ -296,7 +302,10 @@ it.live(
           assert.strictEqual((yield* studio.snapshot).keys[0]!.count, 1);
         }).pipe(Effect.scoped, Effect.provide(Layer.mergeAll(mock.layer(), Audio.demoLayer)));
       }),
-    ).pipe(Effect.provide(NodeServices.layer), Effect.timeout('5 seconds')),
+    ).pipe(
+      Effect.provide([NodeServices.layer, NodeCrypto.layerSecureRandom, NodeCrypto.layerDigest]),
+      Effect.timeout('5 seconds'),
+    ),
 );
 it.live('a broken finalizer is reported without retaining control ownership', () =>
   Effect.scoped(

@@ -200,14 +200,12 @@ export const plugin = Plugin.fromLayer({
         SystemAction.invoke('obs.scene', input, api.request('SetCurrentProgramScene', input)),
       feedback: (api, input) =>
         api.state.pipe(
-          Effect.map(
-            (state): KeyFeedback => ({
-              icon: 'window',
-              text:
-                state.currentScene === input.sceneName ? 'ACTIVE' : (state.currentScene ?? 'PRÊT'),
-              tone: state.currentScene === input.sceneName ? 'positive' : 'neutral',
-            }),
-          ),
+          Effect.map((state): KeyFeedback => ({
+            icon: 'window',
+            text:
+              state.currentScene === input.sceneName ? 'ACTIVE' : (state.currentScene ?? 'PRÊT'),
+            tone: state.currentScene === input.sceneName ? 'positive' : 'neutral',
+          })),
         ),
       unavailable: { icon: 'window', text: 'HORS LIGNE', tone: 'neutral' },
     }),
@@ -225,18 +223,16 @@ export const plugin = Plugin.fromLayer({
         SystemAction.invoke('obs.mute-input', input, api.request('ToggleInputMute', input)),
       feedback: (api, input) =>
         api.state.pipe(
-          Effect.map(
-            (state): KeyFeedback => ({
-              icon: 'microphone',
-              text:
-                state.inputMute?.[input.inputName] === undefined
-                  ? 'PRÊT'
-                  : state.inputMute[input.inputName]
-                    ? 'MUET'
-                    : 'ACTIF',
-              tone: state.inputMute?.[input.inputName] ? 'danger' : 'neutral',
-            }),
-          ),
+          Effect.map((state): KeyFeedback => ({
+            icon: 'microphone',
+            text:
+              state.inputMute?.[input.inputName] === undefined
+                ? 'PRÊT'
+                : state.inputMute[input.inputName]
+                  ? 'MUET'
+                  : 'ACTIF',
+            tone: state.inputMute?.[input.inputName] ? 'danger' : 'neutral',
+          })),
         ),
       unavailable: { icon: 'microphone', text: 'HORS LIGNE', tone: 'neutral' },
     }),

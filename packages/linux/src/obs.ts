@@ -1,3 +1,4 @@
+import type { SecureRandom } from 'effect/crypto';
 import { Config, Context, Effect, Layer, Redacted, Result } from 'effect';
 import { IntegrationError } from './errors.ts';
 import { JsonSocket, type Message } from './json-socket.ts';
@@ -21,7 +22,7 @@ export interface Status {
 /** Activation is independent of connectivity. The scope owns reconnects and sockets. */
 export const make = (options: Parameters<typeof Rpc.make>[0]) =>
   Effect.gen(function* () {
-    const context = yield* Effect.context<JsonSocket | import('effect').Crypto.Crypto>();
+    const context = yield* Effect.context<JsonSocket | SecureRandom.SecureRandom>();
     const store = yield* State.make<Status, IntegrationError>(offline(), 'obs');
     let active: Effect.Success<ReturnType<typeof Rpc.make>> | undefined;
     let eventRevision = 0;

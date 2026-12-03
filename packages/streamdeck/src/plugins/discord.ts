@@ -77,9 +77,7 @@ const liveFeedback = (
   Effect.gen(function* () {
     const voice = yield* (
       api.voice ??
-        Effect.fail(
-          new IntegrationError({ message: 'Ce backend ne fournit pas l’état vocal réel.' }),
-        )
+      Effect.fail(new IntegrationError({ message: 'Ce backend ne fournit pas l’état vocal réel.' }))
     );
     const muted = field === 'mute' ? voice.mute || voice.deaf : voice.deaf;
     return {

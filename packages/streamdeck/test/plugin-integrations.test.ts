@@ -1,6 +1,6 @@
 import * as DiscordRpc from '@systemcontrol/linux/discord-rpc.ts';
 import { assert, it } from '@effect/vitest';
-import { NodeServices, NodeSocketServer } from '@effect/platform-node';
+import { NodeCrypto, NodeServices, NodeSocketServer } from '@effect/platform-node';
 import {
   ConfigProvider,
   Deferred,
@@ -125,7 +125,10 @@ it.live(
         );
         yield* Fiber.interrupt(serverFiber);
       }),
-    ).pipe(Effect.provide(NodeServices.layer), Effect.timeout('8 seconds')),
+    ).pipe(
+      Effect.provide([NodeServices.layer, NodeCrypto.layerSecureRandom, NodeCrypto.layerDigest]),
+      Effect.timeout('8 seconds'),
+    ),
 );
 
 it.live(
@@ -157,7 +160,10 @@ it.live(
         assert.strictEqual(result._tag, 'Failure');
         if (result._tag === 'Failure') assert.strictEqual(result.failure.message, 'Disconnected');
       }),
-    ).pipe(Effect.provide(NodeServices.layer), Effect.timeout('1 second')),
+    ).pipe(
+      Effect.provide([NodeServices.layer, NodeCrypto.layerSecureRandom, NodeCrypto.layerDigest]),
+      Effect.timeout('1 second'),
+    ),
 );
 
 it.live(
@@ -200,7 +206,9 @@ it.live(
           [{ mute: true }, { mute: false }, { deaf: true }],
         );
       }),
-    ).pipe(Effect.provide(NodeServices.layer)),
+    ).pipe(
+      Effect.provide([NodeServices.layer, NodeCrypto.layerSecureRandom, NodeCrypto.layerDigest]),
+    ),
 );
 
 it.live(
@@ -237,7 +245,9 @@ it.live(
           assert.ok(!result.failure.message.includes('private-test-token'));
         }
       }),
-    ).pipe(Effect.provide(NodeServices.layer)),
+    ).pipe(
+      Effect.provide([NodeServices.layer, NodeCrypto.layerSecureRandom, NodeCrypto.layerDigest]),
+    ),
 );
 
 it.live(
@@ -310,7 +320,10 @@ it.live(
           }).pipe(Effect.provide(Layer.mergeAll(mock.layer(), Audio.demoLayer))),
         );
       }),
-    ).pipe(Effect.provide(NodeServices.layer), Effect.timeout('5 seconds')),
+    ).pipe(
+      Effect.provide([NodeServices.layer, NodeCrypto.layerSecureRandom, NodeCrypto.layerDigest]),
+      Effect.timeout('5 seconds'),
+    ),
 );
 
 it.live('voice cleanup runs on partial start failure and reports stop failures', () =>
@@ -361,5 +374,7 @@ it.live(
         );
         assert.strictEqual(yield* run, 'Bridge exécuté.');
       }),
-    ).pipe(Effect.provide(NodeServices.layer)),
+    ).pipe(
+      Effect.provide([NodeServices.layer, NodeCrypto.layerSecureRandom, NodeCrypto.layerDigest]),
+    ),
 );

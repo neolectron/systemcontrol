@@ -1,5 +1,5 @@
 import { assert, it } from '@effect/vitest';
-import { NodeServices } from '@effect/platform-node';
+import { NodeCrypto, NodeServices } from '@effect/platform-node';
 import { Config, Effect, Fiber, FileSystem, Layer, Schedule, Stream } from 'effect';
 import * as Mock from '../src/mock.ts';
 import * as Actions from '../src/studio-actions.tsx';
@@ -40,7 +40,9 @@ it.live(
           assert.strictEqual((yield* actions.states).get(5)!.count, 13);
         }).pipe(Effect.provide(mock.layer()));
       }),
-    ).pipe(Effect.provide(NodeServices.layer)),
+    ).pipe(
+      Effect.provide([NodeServices.layer, NodeCrypto.layerSecureRandom, NodeCrypto.layerDigest]),
+    ),
 );
 
 it.live(
@@ -118,7 +120,9 @@ it.live(
           assert.strictEqual(yield* fs.readFileString(file), before);
         }).pipe(Effect.provide(mock.layer()));
       }),
-    ).pipe(Effect.provide(NodeServices.layer)),
+    ).pipe(
+      Effect.provide([NodeServices.layer, NodeCrypto.layerSecureRandom, NodeCrypto.layerDigest]),
+    ),
 );
 
 it.live('zones preserve all pages and pinned pagination changes only its selected target', () =>
@@ -188,7 +192,9 @@ it.live('zones preserve all pages and pinned pagination changes only its selecte
         );
       }).pipe(Effect.provide(mock.layer()));
     }),
-  ).pipe(Effect.provide(NodeServices.layer)),
+  ).pipe(
+    Effect.provide([NodeServices.layer, NodeCrypto.layerSecureRandom, NodeCrypto.layerDigest]),
+  ),
 );
 
 it.live('physical pagination buttons page only the LCD mixer and keep Master pinned', () =>
@@ -223,7 +229,9 @@ it.live('physical pagination buttons page only the LCD mixer and keep Master pin
         yield* Fiber.interrupt(fiber);
       }).pipe(Effect.provide(Layer.mergeAll(mock.layer(), demoLayer)));
     }),
-  ).pipe(Effect.provide(NodeServices.layer)),
+  ).pipe(
+    Effect.provide([NodeServices.layer, NodeCrypto.layerSecureRandom, NodeCrypto.layerDigest]),
+  ),
 );
 
 it.live('a command completing on a hidden page cannot overwrite its replacement key', () =>
@@ -268,7 +276,10 @@ it.live('a command completing on a hidden page cannot overwrite its replacement 
         assert.strictEqual((yield* actions.states).get(0)!.detail.trim(), 'done');
       }).pipe(Effect.provide(mock.layer()));
     }),
-  ).pipe(Effect.provide(NodeServices.layer), Effect.timeout('5 seconds')),
+  ).pipe(
+    Effect.provide([NodeServices.layer, NodeCrypto.layerSecureRandom, NodeCrypto.layerDigest]),
+    Effect.timeout('5 seconds'),
+  ),
 );
 
 it.live(
@@ -304,7 +315,9 @@ it.live(
           assert.strictEqual((yield* actions.view).layout.zones[0]!.page, 0);
         }).pipe(Effect.provide(mock.layer()));
       }),
-    ).pipe(Effect.provide(NodeServices.layer)),
+    ).pipe(
+      Effect.provide([NodeServices.layer, NodeCrypto.layerSecureRandom, NodeCrypto.layerDigest]),
+    ),
 );
 
 it.live('a two-key folder zone cannot pin away its content slot or lose Return after reload', () =>
@@ -370,7 +383,9 @@ it.live('a two-key folder zone cannot pin away its content slot or lose Return a
         assert.strictEqual((yield* actions.view).layout.zones[1]!.folder, null);
       }).pipe(Effect.provide(mock.layer()));
     }),
-  ).pipe(Effect.provide(NodeServices.layer)),
+  ).pipe(
+    Effect.provide([NodeServices.layer, NodeCrypto.layerSecureRandom, NodeCrypto.layerDigest]),
+  ),
 );
 
 it.live('a folder can open a different zone while its own single-key zone stays in place', () =>
@@ -441,7 +456,9 @@ it.live('a folder can open a different zone while its own single-key zone stays 
         );
       }).pipe(Effect.provide(mock.layer()));
     }),
-  ).pipe(Effect.provide(NodeServices.layer)),
+  ).pipe(
+    Effect.provide([NodeServices.layer, NodeCrypto.layerSecureRandom, NodeCrypto.layerDigest]),
+  ),
 );
 
 it.live(
@@ -519,5 +536,7 @@ it.live(
           assert.deepStrictEqual(yield* actions.profile, before);
         }).pipe(Effect.provide(mock.layer()));
       }),
-    ).pipe(Effect.provide(NodeServices.layer)),
+    ).pipe(
+      Effect.provide([NodeServices.layer, NodeCrypto.layerSecureRandom, NodeCrypto.layerDigest]),
+    ),
 );

@@ -1,5 +1,5 @@
 import { assert, it } from '@effect/vitest';
-import { NodeServices } from '@effect/platform-node';
+import { NodeCrypto, NodeServices } from '@effect/platform-node';
 import {
   Config,
   Context,
@@ -263,7 +263,10 @@ it.live(
           Effect.provide(Layer.mergeAll(reloaded.layer(), Audio.makeLayer(audio))),
         );
       }),
-    ).pipe(Effect.provide(NodeServices.layer), Effect.timeout('10 seconds')),
+    ).pipe(
+      Effect.provide([NodeServices.layer, NodeCrypto.layerSecureRandom, NodeCrypto.layerDigest]),
+      Effect.timeout('10 seconds'),
+    ),
 );
 
 it.live(
@@ -397,5 +400,8 @@ it.live('disabling shortcuts terminates only their scoped command processes', ()
         );
       }).pipe(Effect.scoped, Effect.provide(Layer.mergeAll(mock.layer(), Audio.demoLayer)));
     }),
-  ).pipe(Effect.provide(NodeServices.layer), Effect.timeout('5 seconds')),
+  ).pipe(
+    Effect.provide([NodeServices.layer, NodeCrypto.layerSecureRandom, NodeCrypto.layerDigest]),
+    Effect.timeout('5 seconds'),
+  ),
 );

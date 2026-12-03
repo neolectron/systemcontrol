@@ -1,5 +1,5 @@
 import { assert, it } from '@effect/vitest';
-import { NodeServices } from '@effect/platform-node';
+import { NodeCrypto, NodeServices } from '@effect/platform-node';
 import { Effect, FileSystem, Result } from 'effect';
 import { make } from '../src/notes.ts';
 
@@ -33,7 +33,9 @@ it.live(
         assert.deepStrictEqual(yield* fs.readDirectory(`${root}/notes`), ['ideas.json']);
         assert.strictEqual((yield* fs.stat(`${root}/notes/ideas.json`)).mode & 0o777, 0o600);
       }),
-    ).pipe(Effect.provide(NodeServices.layer)),
+    ).pipe(
+      Effect.provide([NodeServices.layer, NodeCrypto.layerSecureRandom, NodeCrypto.layerDigest]),
+    ),
 );
 
 it.live(
@@ -68,5 +70,7 @@ it.live(
         assert.ok(Result.isFailure(closed));
         if (Result.isFailure(closed)) assert.strictEqual(closed.failure.status, 503);
       }),
-    ).pipe(Effect.provide(NodeServices.layer)),
+    ).pipe(
+      Effect.provide([NodeServices.layer, NodeCrypto.layerSecureRandom, NodeCrypto.layerDigest]),
+    ),
 );

@@ -387,18 +387,15 @@ const makeMockLayer = (extraApps: boolean) =>
       ];
       if (extraApps)
         streams.push(
-          ...Array.from(
-            { length: 6 },
-            (_, i): PlaybackStream => ({
-              index: i + 3,
-              serial: `demo-${i}`,
-              app: `demo-${i}`,
-              name: `Demo ${i + 1}`,
-              channels: [Math.round((PULSE_VOLUME_NORM * (i + 2)) / 10)],
-              muted: false,
-              paused: false,
-            }),
-          ),
+          ...Array.from({ length: 6 }, (_, i): PlaybackStream => ({
+            index: i + 3,
+            serial: `demo-${i}`,
+            app: `demo-${i}`,
+            name: `Demo ${i + 1}`,
+            channels: [Math.round((PULSE_VOLUME_NORM * (i + 2)) / 10)],
+            muted: false,
+            paused: false,
+          })),
         );
       return AudioBackend.of({
         list: Effect.sync(() => group(streams)),

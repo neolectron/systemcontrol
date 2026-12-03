@@ -108,13 +108,13 @@ export class DotCallBackend extends Context.Service<
   );
 }
 
+const validate = (value: Status) =>
+  Schema.decodeUnknownEffect(Status)(value).pipe(
+    Effect.mapError(() => new IntegrationError({ message: 'État de l’appel du dot invalide.' })),
+  );
 export const make = Effect.gen(function* () {
   const backend = yield* DotCallBackend;
   const lock = yield* Semaphore.make(1);
-  const validate = (value: Status) =>
-    Schema.decodeUnknownEffect(Status)(value).pipe(
-      Effect.mapError(() => new IntegrationError({ message: 'État de l’appel du dot invalide.' })),
-    );
   const store = yield* State.polling(
     backend.read.pipe(Effect.flatMap(validate)),
     '1 second',

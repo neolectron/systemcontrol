@@ -1,5 +1,5 @@
 import { assert, it } from '@effect/vitest';
-import { NodeServices } from '@effect/platform-node';
+import { NodeCrypto, NodeServices } from '@effect/platform-node';
 import { Effect, Fiber, Layer, Ref, Result, Schedule, Stream } from 'effect';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { encode } from 'fast-png';
@@ -178,7 +178,10 @@ it.live(
         );
         assert.strictEqual(mock.closes, 1);
       }),
-    ).pipe(Effect.provide(NodeServices.layer), Effect.timeout('10 seconds')),
+    ).pipe(
+      Effect.provide([NodeServices.layer, NodeCrypto.layerSecureRandom, NodeCrypto.layerDigest]),
+      Effect.timeout('10 seconds'),
+    ),
 );
 
 it.live(
@@ -283,7 +286,10 @@ it.live(
         }).pipe(Effect.provide(mock.layer()));
         assert.strictEqual(mock.closes, 1);
       }),
-    ).pipe(Effect.provide(NodeServices.layer), Effect.timeout('10 seconds')),
+    ).pipe(
+      Effect.provide([NodeServices.layer, NodeCrypto.layerSecureRandom, NodeCrypto.layerDigest]),
+      Effect.timeout('10 seconds'),
+    ),
 );
 
 it.live('LCD plugin frames and in-flight actions are revoked with the plugin scope', () =>
@@ -349,7 +355,10 @@ it.live('LCD plugin frames and in-flight actions are revoked with the plugin sco
         );
       }).pipe(Effect.provide(mock.layer()));
     }),
-  ).pipe(Effect.provide(NodeServices.layer), Effect.timeout('10 seconds')),
+  ).pipe(
+    Effect.provide([NodeServices.layer, NodeCrypto.layerSecureRandom, NodeCrypto.layerDigest]),
+    Effect.timeout('10 seconds'),
+  ),
 );
 
 it.live(
@@ -436,7 +445,10 @@ it.live(
           );
         }).pipe(Effect.provide(mock.layer()));
       }),
-    ).pipe(Effect.provide(NodeServices.layer), Effect.timeout('10 seconds')),
+    ).pipe(
+      Effect.provide([NodeServices.layer, NodeCrypto.layerSecureRandom, NodeCrypto.layerDigest]),
+      Effect.timeout('10 seconds'),
+    ),
 );
 
 it.live('LCD configuration validates before persistence and shares the atomic profile save', () =>
@@ -538,5 +550,8 @@ it.live('LCD configuration validates before persistence and shares the atomic pr
         );
       }).pipe(Effect.provide(Layer.mergeAll(mock.layer(), demoLayer)));
     }),
-  ).pipe(Effect.provide(NodeServices.layer), Effect.timeout('10 seconds')),
+  ).pipe(
+    Effect.provide([NodeServices.layer, NodeCrypto.layerSecureRandom, NodeCrypto.layerDigest]),
+    Effect.timeout('10 seconds'),
+  ),
 );

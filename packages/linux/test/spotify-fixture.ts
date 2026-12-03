@@ -87,21 +87,15 @@ export const spotify = Effect.gen(function* () {
               loop: args[10] as Mpris.State['loop'],
             }));
         } else if (args[8] === 'PlayPause')
-          yield* Ref.update(
-            state,
-            (before): Mpris.State => ({
-              ...before,
-              status: before.status === 'Playing' ? 'Paused' : 'Playing',
-            }),
-          );
+          yield* Ref.update(state, (before): Mpris.State => ({
+            ...before,
+            status: before.status === 'Playing' ? 'Paused' : 'Playing',
+          }));
         else if (args[8] === 'Play' || args[8] === 'Pause' || args[8] === 'Stop')
-          yield* Ref.update(
-            state,
-            (before): Mpris.State => ({
-              ...before,
-              status: args[8] === 'Play' ? 'Playing' : args[8] === 'Pause' ? 'Paused' : 'Stopped',
-            }),
-          );
+          yield* Ref.update(state, (before): Mpris.State => ({
+            ...before,
+            status: args[8] === 'Play' ? 'Playing' : args[8] === 'Pause' ? 'Paused' : 'Stopped',
+          }));
         return '';
       }),
   });

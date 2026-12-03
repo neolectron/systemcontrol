@@ -1,5 +1,5 @@
 import { assert, it } from '@effect/vitest';
-import { NodeServices } from '@effect/platform-node';
+import { NodeCrypto, NodeServices } from '@effect/platform-node';
 import { ConfigProvider, Effect, FileSystem, Ref, Result } from 'effect';
 import { TestClock } from 'effect/testing';
 import { DesktopBackend, discover, make, type Window } from '../src/desktop.ts';
@@ -155,7 +155,9 @@ it.live('Desktop discovery respects XDG overrides, hidden entries and stable IDs
         },
       ]);
     }),
-  ).pipe(Effect.provide(NodeServices.layer)),
+  ).pipe(
+    Effect.provide([NodeServices.layer, NodeCrypto.layerSecureRandom, NodeCrypto.layerDigest]),
+  ),
 );
 
 it.live('desktop icons resolve XDG SVG/PNG and absolute files with bounded, cached reads', () =>
@@ -194,5 +196,7 @@ it.live('desktop icons resolve XDG SVG/PNG and absolute files with bounded, cach
       assert.strictEqual(yield* api.resolve('../test'), undefined);
       assert.strictEqual(yield* api.resolve(`${directory}/missing.png`), undefined);
     }),
-  ).pipe(Effect.provide(NodeServices.layer)),
+  ).pipe(
+    Effect.provide([NodeServices.layer, NodeCrypto.layerSecureRandom, NodeCrypto.layerDigest]),
+  ),
 );

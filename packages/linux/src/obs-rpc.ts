@@ -1,4 +1,5 @@
-import { Crypto, Deferred, Effect, Redacted, Schema } from 'effect';
+import { Digest, SecureRandom } from 'effect/crypto';
+import { Deferred, Effect, Redacted, Schema } from 'effect';
 import { Base64 } from 'effect/encoding';
 import { IntegrationError } from './errors.ts';
 import { JsonSocket, requests, type Message } from './json-socket.ts';
@@ -16,9 +17,9 @@ export const authentication = (
   challenge: string,
 ) =>
   Effect.gen(function* () {
-    const crypto = yield* Crypto.Crypto;
+    const digest = yield* Digest.Digest;
     const hash = (text: string) =>
-      crypto.digest('SHA-256', new TextEncoder().encode(text)).pipe(Effect.map(Base64.encode));
+      digest.digest(Digest.sha256, new TextEncoder().encode(text)).pipe(Effect.map(Base64.encode));
     return yield* hash((yield* hash(Redacted.value(password) + salt)) + challenge);
   });
 export const make = (options: {
@@ -28,7 +29,7 @@ export const make = (options: {
 }) =>
   Effect.gen(function* () {
     const transport = yield* JsonSocket;
-    const crypto = yield* Crypto.Crypto;
+    const crypto = yield* SecureRandom.SecureRandom;
     const replies = yield* requests;
     const hello = yield* Deferred.make<Message, IntegrationError>();
     const ready = yield* Deferred.make<void, IntegrationError>();
@@ -82,7 +83,7 @@ export const make = (options: {
     );
     const request = (requestType: string, requestData: Message = {}) =>
       Effect.gen(function* () {
-        const requestId = yield* crypto.randomUUIDv4();
+        const requestId = yield* crypto.uuidV4();
         return yield* replies.call(
           requestId,
           connection.send({ op: 6, d: { requestType, requestId, requestData } }),

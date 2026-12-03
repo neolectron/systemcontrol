@@ -1,5 +1,5 @@
 import { assert, it } from '@effect/vitest';
-import { NodeServices } from '@effect/platform-node';
+import { NodeCrypto, NodeServices } from '@effect/platform-node';
 import { ConfigProvider, Effect, FileSystem, Layer, Result } from 'effect';
 import * as Audio from '@systemcontrol/linux/audio.ts';
 import * as Desktop from '@systemcontrol/linux/desktop.ts';
@@ -69,7 +69,9 @@ it.live(
           assert.notInclude(yield* fs.readFileString(file), 'dot-voice');
         }).pipe(Effect.provide(Mock.make().layer()));
       }),
-    ).pipe(Effect.provide(NodeServices.layer)),
+    ).pipe(
+      Effect.provide([NodeServices.layer, NodeCrypto.layerSecureRandom, NodeCrypto.layerDigest]),
+    ),
 );
 
 it.live(
@@ -100,7 +102,9 @@ it.live(
         });
         assert.notInclude(yield* fs.readFileString(file), 'dot-voice');
       }),
-    ).pipe(Effect.provide(NodeServices.layer)),
+    ).pipe(
+      Effect.provide([NodeServices.layer, NodeCrypto.layerSecureRandom, NodeCrypto.layerDigest]),
+    ),
 );
 
 it.live(
@@ -136,7 +140,15 @@ it.live(
           assert.deepStrictEqual(talk?.tile?.surfaces, ['key']);
           // Installation and activation never execute configured microphone commands.
           const host = yield* Host.make;
-          yield* host.install(OpenAI.plugin).pipe(Effect.provide(NodeServices.layer));
+          yield* host
+            .install(OpenAI.plugin)
+            .pipe(
+              Effect.provide([
+                NodeServices.layer,
+                NodeCrypto.layerSecureRandom,
+                NodeCrypto.layerDigest,
+              ]),
+            );
           yield* host.setEnabled('openai-apps', true);
           assert.strictEqual(
             (yield* host.feedback('openai-apps', 'talk', {}))?.text,
@@ -164,7 +176,7 @@ it.live(
         );
       }),
     ).pipe(
-      Effect.provide(NodeServices.layer),
+      Effect.provide([NodeServices.layer, NodeCrypto.layerSecureRandom, NodeCrypto.layerDigest]),
       Effect.provideService(ConfigProvider.ConfigProvider, ConfigProvider.fromEnvRecord({})),
     ),
 );

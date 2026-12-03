@@ -1,5 +1,5 @@
 import { assert, it } from '@effect/vitest';
-import { NodeServices } from '@effect/platform-node';
+import { NodeCrypto, NodeServices } from '@effect/platform-node';
 import { Clock, Effect, Ref, Result, Schema } from 'effect';
 import { renderToStaticMarkup } from 'react-dom/server';
 import * as Dot from '@systemcontrol/linux/dot-call.ts';
@@ -119,5 +119,8 @@ it.live(
           Effect.provideService(Desktop.Desktop, desktop),
         );
       }),
-    ).pipe(Effect.provide(NodeServices.layer), Effect.provide(Mock.make().layer())),
+    ).pipe(
+      Effect.provide([NodeServices.layer, NodeCrypto.layerSecureRandom, NodeCrypto.layerDigest]),
+      Effect.provide(Mock.make().layer()),
+    ),
 );

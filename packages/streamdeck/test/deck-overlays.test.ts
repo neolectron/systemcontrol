@@ -6,7 +6,7 @@ import {
   make as makeDesktop,
   type Window,
 } from '@systemcontrol/linux/desktop.ts';
-import { NodeServices } from '@effect/platform-node';
+import { NodeCrypto, NodeServices } from '@effect/platform-node';
 import {
   Deferred,
   Effect,
@@ -443,5 +443,7 @@ it.live(
           yield* studio.setPlugin({ id: 'context', enabled: false, expected: true });
         }).pipe(Effect.provide(Layer.mergeAll(mock.layer(), demoLayer)));
       }),
-    ).pipe(Effect.provide(NodeServices.layer)),
+    ).pipe(
+      Effect.provide([NodeServices.layer, NodeCrypto.layerSecureRandom, NodeCrypto.layerDigest]),
+    ),
 );

@@ -1,5 +1,5 @@
 import { assert, it } from '@effect/vitest';
-import { NodeHttpServer, NodeServices } from '@effect/platform-node';
+import { NodeHttpServer, NodeCrypto, NodeServices } from '@effect/platform-node';
 import { Deferred, Effect, Fiber, FileSystem, Layer, Schedule } from 'effect';
 import { TestClock } from 'effect/testing';
 import { HttpClient, HttpClientRequest, HttpServer } from 'effect/http';
@@ -138,7 +138,10 @@ it.live(
           ),
         );
       }),
-    ).pipe(Effect.provide(NodeServices.layer), Effect.timeout('5 seconds')),
+    ).pipe(
+      Effect.provide([NodeServices.layer, NodeCrypto.layerSecureRandom, NodeCrypto.layerDigest]),
+      Effect.timeout('5 seconds'),
+    ),
 );
 
 const base = { id: 'ideas', title: 'Idées', body: 'Saved', revision: 1 };
@@ -260,5 +263,8 @@ it.live(
           ),
         );
       }),
-    ).pipe(Effect.provide(NodeServices.layer), Effect.timeout('5 seconds')),
+    ).pipe(
+      Effect.provide([NodeServices.layer, NodeCrypto.layerSecureRandom, NodeCrypto.layerDigest]),
+      Effect.timeout('5 seconds'),
+    ),
 );

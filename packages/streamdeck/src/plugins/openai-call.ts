@@ -37,30 +37,27 @@ const action = (id: 'dot-call' | 'dot-hangup' | 'dot-call-status', name: string,
         return text(yield* api.dot.view);
       }),
     feedback: (api: CallActions) =>
-      Effect.map(
-        api.dot.view,
-        (view): KeyFeedback => ({
-          icon:
-            id === 'dot-hangup' || (id === 'dot-call' && view.phase !== 'idle')
-              ? 'phone-end'
-              : 'phone',
-          label:
-            id === 'dot-call'
-              ? view.phase === 'idle'
-                ? 'Appeler le dot'
-                : view.phase === 'ending'
-                  ? 'Raccrochage…'
-                  : 'Raccrocher le dot'
-              : label,
-          text: id === 'dot-call' && view.phase === 'idle' ? 'APPELER' : text(view),
-          tone:
-            view.phase === 'active' || view.phase === 'connecting'
-              ? id === 'dot-call-status'
-                ? 'positive'
-                : 'danger'
-              : 'neutral',
-        }),
-      ),
+      Effect.map(api.dot.view, (view): KeyFeedback => ({
+        icon:
+          id === 'dot-hangup' || (id === 'dot-call' && view.phase !== 'idle')
+            ? 'phone-end'
+            : 'phone',
+        label:
+          id === 'dot-call'
+            ? view.phase === 'idle'
+              ? 'Appeler le dot'
+              : view.phase === 'ending'
+                ? 'Raccrochage…'
+                : 'Raccrocher le dot'
+            : label,
+        text: id === 'dot-call' && view.phase === 'idle' ? 'APPELER' : text(view),
+        tone:
+          view.phase === 'active' || view.phase === 'connecting'
+            ? id === 'dot-call-status'
+              ? 'positive'
+              : 'danger'
+            : 'neutral',
+      })),
     unavailable: {
       icon: id === 'dot-hangup' ? 'phone-end' : 'phone',
       text: 'À CONNECTER',

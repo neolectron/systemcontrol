@@ -1,5 +1,5 @@
 import { assert, it } from '@effect/vitest';
-import { NodeServices } from '@effect/platform-node';
+import { NodeCrypto, NodeServices } from '@effect/platform-node';
 import { Context, Effect, Layer, Ref, Result, Schema, Stream } from 'effect';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { Desktop, DesktopBackend, type Window } from '@systemcontrol/linux/desktop.ts';
@@ -368,7 +368,9 @@ it.live(
           }).pipe(Effect.provide(Layer.mergeAll(Mock.make().layer(), desktopLayer, obsLayer))),
         );
       }),
-    ).pipe(Effect.provide(NodeServices.layer)),
+    ).pipe(
+      Effect.provide([NodeServices.layer, NodeCrypto.layerSecureRandom, NodeCrypto.layerDigest]),
+    ),
 );
 
 it.live(

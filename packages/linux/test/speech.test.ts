@@ -1,5 +1,5 @@
 import { assert, it } from '@effect/vitest';
-import { NodeServices } from '@effect/platform-node';
+import { NodeCrypto, NodeServices } from '@effect/platform-node';
 import {
   ConfigProvider,
   Context,
@@ -134,7 +134,10 @@ it.live(
           'literal $(not-a-command)',
         ]);
       }),
-    ).pipe(Effect.provide(NodeServices.layer), Effect.timeout('10 seconds')),
+    ).pipe(
+      Effect.provide([NodeServices.layer, NodeCrypto.layerSecureRandom, NodeCrypto.layerDigest]),
+      Effect.timeout('10 seconds'),
+    ),
 );
 
 it.live(
@@ -150,5 +153,8 @@ it.live(
         assert.strictEqual(yield* fs.exists(wav), false);
         assert.strictEqual(yield* fs.exists(`${root}/args`), false);
       }),
-    ).pipe(Effect.provide(NodeServices.layer), Effect.timeout('10 seconds')),
+    ).pipe(
+      Effect.provide([NodeServices.layer, NodeCrypto.layerSecureRandom, NodeCrypto.layerDigest]),
+      Effect.timeout('10 seconds'),
+    ),
 );

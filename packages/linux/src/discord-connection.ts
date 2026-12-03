@@ -1,8 +1,8 @@
+import { SecureRandom } from 'effect/crypto';
 import { invariant, IntegrationError } from './errors.ts';
 import {
   Clock,
   Context,
-  Crypto,
   Deferred,
   Effect,
   FileSystem,
@@ -78,7 +78,7 @@ export const authorize = (clientId: string) =>
   Effect.scoped(
     Effect.gen(function* () {
       const socket = yield* DiscordTransport;
-      const crypto = yield* Crypto.Crypto;
+      const crypto = yield* SecureRandom.SecureRandom;
       const replies = yield* requests;
       const ready = yield* Deferred.make<void, IntegrationError>();
       const connection = yield* socket.connect(clientId, (frame) =>
@@ -98,7 +98,7 @@ export const authorize = (clientId: string) =>
       yield* Effect.raceFirst(Deferred.await(ready), connection.failure).pipe(
         Effect.timeout('5 seconds'),
       );
-      const nonce = yield* crypto.randomUUIDv4();
+      const nonce = yield* crypto.uuidV4();
       // RPC authorization differs from browser OAuth: explicit redirect_uri is rejected.
       const result = yield* replies.call(
         nonce,
@@ -126,7 +126,7 @@ export const make = (file: string) =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
-    const crypto = yield* Crypto.Crypto;
+    const crypto = yield* SecureRandom.SecureRandom;
     const lock = yield* Semaphore.make(1);
     let stored: Stored | undefined = (yield* fs.exists(file))
       ? yield* fs.readFileString(file).pipe(
@@ -137,7 +137,7 @@ export const make = (file: string) =>
     const save = (next: Stored) =>
       Effect.gen(function* () {
         yield* fs.makeDirectory(path.dirname(file), { recursive: true });
-        const tmp = `${file}.${yield* crypto.randomUUIDv4()}.tmp`;
+        const tmp = `${file}.${yield* crypto.uuidV4()}.tmp`;
         yield* fs
           .writeFileString(tmp, JSON.stringify(next), { mode: 0o600 })
           .pipe(

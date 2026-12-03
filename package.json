@@ -16,8 +16,8 @@
     "check": "pnpm lint && pnpm format && pnpm typecheck && pnpm test"
   },
   "devDependencies": {
-    "oxfmt": "0.61.0",
-    "oxlint": "1.74.0"
+    "oxfmt": "0.81.0",
+    "oxlint": "1.96.0"
   },
   "engines": {
     "node": ">=24 <25"

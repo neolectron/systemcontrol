@@ -1,5 +1,5 @@
 import { assert, expect, it, test } from '@effect/vitest';
-import { NodeServices } from '@effect/platform-node';
+import { NodeCrypto, NodeServices } from '@effect/platform-node';
 import { Effect, FileSystem, Path } from 'effect';
 import { StreamDeckError } from '../src/errors.ts';
 import * as Display from '../src/mixer-display.ts';
@@ -100,5 +100,7 @@ it.live(
         assert.strictEqual(header.getUint32(16), 1200);
         assert.strictEqual(header.getUint32(20), 316);
       }
-    }).pipe(Effect.provide(NodeServices.layer)),
+    }).pipe(
+      Effect.provide([NodeServices.layer, NodeCrypto.layerSecureRandom, NodeCrypto.layerDigest]),
+    ),
 );

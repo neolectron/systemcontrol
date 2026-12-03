@@ -1,4 +1,5 @@
-import { Crypto, Effect, FileSystem, Layer, Path } from 'effect';
+import { SecureRandom } from 'effect/crypto';
+import { Effect, FileSystem, Layer, Path } from 'effect';
 import { KeyValueStoreError } from 'effect/persistence/KeyValueStore';
 import { StateStorage, type Adapter } from './state-storage.ts';
 
@@ -23,7 +24,7 @@ export const layer = (directory: string) =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
-      const crypto = yield* Crypto.Crypto;
+      const crypto = yield* SecureRandom.SecureRandom;
       const target = (key: string) =>
         !key ||
         key
@@ -63,7 +64,7 @@ export const layer = (directory: string) =>
             Effect.gen(function* () {
               const file = yield* target(key);
               yield* fs.makeDirectory(path.dirname(file), { recursive: true, mode: 0o700 });
-              const temporary = `${file}.${yield* crypto.randomUUIDv4()}.tmp`;
+              const temporary = `${file}.${yield* crypto.uuidV4()}.tmp`;
               yield* Effect.uninterruptible(
                 (typeof value === 'string'
                   ? fs.writeFileString(temporary, value, { mode: 0o600 })

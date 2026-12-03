@@ -1,5 +1,5 @@
 import { assert, it } from '@effect/vitest';
-import { NodeHttpServer, NodeServices } from '@effect/platform-node';
+import { NodeHttpServer, NodeCrypto, NodeServices } from '@effect/platform-node';
 import { Config, Effect, Fiber, FileSystem, Layer, Schedule, Stream } from 'effect';
 import { HttpClient, HttpClientRequest, HttpServer } from 'effect/http';
 import { decode } from 'fast-png';
@@ -95,7 +95,9 @@ it.live(
           assert.strictEqual((yield* restored.states).get(0)?.count, 6);
         }).pipe(Effect.provide(second.layer()));
       }),
-    ).pipe(Effect.provide(NodeServices.layer)),
+    ).pipe(
+      Effect.provide([NodeServices.layer, NodeCrypto.layerSecureRandom, NodeCrypto.layerDigest]),
+    ),
 );
 
 it.live(
@@ -141,7 +143,9 @@ it.live(
         }).pipe(Effect.provide(mock.layer()), Effect.timeout('5 seconds'));
         assert.strictEqual(mock.closes, 1);
       }),
-    ).pipe(Effect.provide(NodeServices.layer)),
+    ).pipe(
+      Effect.provide([NodeServices.layer, NodeCrypto.layerSecureRandom, NodeCrypto.layerDigest]),
+    ),
 );
 
 it.live(
@@ -273,7 +277,16 @@ it.live(
           assert.strictEqual(decode(new Uint8Array(yield* image.arrayBuffer)).width, 112);
         }).pipe(Effect.provide(Layer.mergeAll(mock.layer(), demoLayer)));
       }),
-    ).pipe(Effect.provide(Layer.mergeAll(NodeHttpServer.layerTest, NodeServices.layer))),
+    ).pipe(
+      Effect.provide(
+        Layer.mergeAll(
+          NodeHttpServer.layerTest,
+          NodeServices.layer,
+          NodeCrypto.layerSecureRandom,
+          NodeCrypto.layerDigest,
+        ),
+      ),
+    ),
 );
 
 it.live('long-running commands are guarded, cancellable and released with the owner scope', () =>
@@ -317,5 +330,8 @@ it.live('long-running commands are guarded, cancellable and released with the ow
       assert.strictEqual(yield* fs.exists(`/proc/${child}`), false);
       assert.strictEqual(mock.closes, 1);
     }),
-  ).pipe(Effect.provide(NodeServices.layer), Effect.timeout('5 seconds')),
+  ).pipe(
+    Effect.provide([NodeServices.layer, NodeCrypto.layerSecureRandom, NodeCrypto.layerDigest]),
+    Effect.timeout('5 seconds'),
+  ),
 );

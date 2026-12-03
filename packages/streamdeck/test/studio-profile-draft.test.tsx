@@ -1,5 +1,5 @@
 import { assert, it } from '@effect/vitest';
-import { NodeServices, NodeHttpServer } from '@effect/platform-node';
+import { NodeCrypto, NodeServices, NodeHttpServer } from '@effect/platform-node';
 import { Effect, FileSystem, Layer, Schedule } from 'effect';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { HttpClient, HttpClientRequest, HttpServer } from 'effect/http';
@@ -39,7 +39,9 @@ const withStudio = (
         yield* run(studio, mock, file);
       }).pipe(Effect.provide(Layer.mergeAll(mock.layer(), demoLayer)));
     }),
-  ).pipe(Effect.provide(NodeServices.layer));
+  ).pipe(
+    Effect.provide([NodeServices.layer, NodeCrypto.layerSecureRandom, NodeCrypto.layerDigest]),
+  );
 
 it.live(
   'only edited and moved slots lock while unchanged keys retain live state and execute the saved action',
@@ -579,5 +581,8 @@ it.live('HTTP profile saves reject foreign origins and stale engine sessions bef
         assert.strictEqual(key(yield* studio.snapshot, 0).count, 3);
       }).pipe(Effect.provide(Layer.mergeAll(mock.layer(), demoLayer)));
     }),
-  ).pipe(Effect.provide(NodeServices.layer), Effect.provide(NodeHttpServer.layerTest)),
+  ).pipe(
+    Effect.provide([NodeServices.layer, NodeCrypto.layerSecureRandom, NodeCrypto.layerDigest]),
+    Effect.provide(NodeHttpServer.layerTest),
+  ),
 );

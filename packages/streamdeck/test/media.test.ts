@@ -1,6 +1,6 @@
 import { MediaPlayers } from '@systemcontrol/linux/media.ts';
 import { assert, it } from '@effect/vitest';
-import { NodeServices } from '@effect/platform-node';
+import { NodeCrypto, NodeServices } from '@effect/platform-node';
 import { Effect, FileSystem, Layer, Ref, Schedule } from 'effect';
 import * as Media from '@systemcontrol/linux/media.ts';
 import * as Mpris from '@systemcontrol/linux/mpris.ts';
@@ -119,7 +119,9 @@ it.effect(
           ),
         );
       }),
-    ).pipe(Effect.provide(NodeServices.layer)),
+    ).pipe(
+      Effect.provide([NodeServices.layer, NodeCrypto.layerSecureRandom, NodeCrypto.layerDigest]),
+    ),
 );
 
 it.live(
@@ -257,5 +259,8 @@ it.live(
           }).pipe(Effect.provide(Layer.mergeAll(mock.layer(), Audio.demoLayer))),
         );
       }),
-    ).pipe(Effect.provide(NodeServices.layer), Effect.timeout('10 seconds')),
+    ).pipe(
+      Effect.provide([NodeServices.layer, NodeCrypto.layerSecureRandom, NodeCrypto.layerDigest]),
+      Effect.timeout('10 seconds'),
+    ),
 );

@@ -1,6 +1,6 @@
 import { Spotify as SpotifyService } from '@systemcontrol/linux/spotify.ts';
 import { assert, it } from '@effect/vitest';
-import { NodeServices } from '@effect/platform-node';
+import { NodeCrypto, NodeServices } from '@effect/platform-node';
 import {
   Clock,
   Deferred,
@@ -204,7 +204,9 @@ it.live(
           ),
         );
       }),
-    ).pipe(Effect.provide(NodeServices.layer)),
+    ).pipe(
+      Effect.provide([NodeServices.layer, NodeCrypto.layerSecureRandom, NodeCrypto.layerDigest]),
+    ),
 );
 
 it.live(
@@ -257,7 +259,9 @@ it.live(
         assert.strictEqual(yield* frame.draw, undefined);
         assert.strictEqual(yield* cards.tap(spotifyApp), false);
       }),
-    ).pipe(Effect.provide(NodeServices.layer)),
+    ).pipe(
+      Effect.provide([NodeServices.layer, NodeCrypto.layerSecureRandom, NodeCrypto.layerDigest]),
+    ),
 );
 
 it.effect(
@@ -322,7 +326,9 @@ it.effect(
         assert.strictEqual(yield* overlay, false);
         assert.ok(source.requests.every((args) => args[8] === 'GetAll'));
       }),
-    ).pipe(Effect.provide(NodeServices.layer)),
+    ).pipe(
+      Effect.provide([NodeServices.layer, NodeCrypto.layerSecureRandom, NodeCrypto.layerDigest]),
+    ),
 );
 
 it.effect('external audio updates display the actual volume and mute in the Spotify overlay', () =>
@@ -354,7 +360,9 @@ it.effect('external audio updates display the actual volume and mute in the Spot
       );
       assert.ok(source.requests.every((args) => args[8] === 'GetAll'));
     }),
-  ).pipe(Effect.provide(NodeServices.layer)),
+  ).pipe(
+    Effect.provide([NodeServices.layer, NodeCrypto.layerSecureRandom, NodeCrypto.layerDigest]),
+  ),
 );
 
 it.live(
@@ -463,7 +471,10 @@ it.live(
           }).pipe(Effect.provide(Layer.mergeAll(mock.layer(), audio))),
         );
       }),
-    ).pipe(Effect.provide(NodeServices.layer), Effect.timeout('10 seconds')),
+    ).pipe(
+      Effect.provide([NodeServices.layer, NodeCrypto.layerSecureRandom, NodeCrypto.layerDigest]),
+      Effect.timeout('10 seconds'),
+    ),
 );
 
 it.live(

@@ -1,20 +1,10 @@
+import { SecureRandom } from 'effect/crypto';
 import type * as Overlays from './deck-overlays.ts';
 import { PersistentState } from '@systemcontrol/linux/persistent-state.ts';
 import { StateStorage } from '@systemcontrol/linux/state-storage.ts';
 import * as FileStorage from '@systemcontrol/linux/state-storage-file.ts';
 import { invariant } from './errors.ts';
-import {
-  Crypto,
-  Deferred,
-  Effect,
-  Equal,
-  Fiber,
-  Layer,
-  Path,
-  Ref,
-  Schema,
-  Semaphore,
-} from 'effect';
+import { Deferred, Effect, Equal, Fiber, Layer, Path, Ref, Schema, Semaphore } from 'effect';
 import * as Commands from './plugins/commands.ts';
 import { StudioError } from './studio-errors.ts';
 import {
@@ -176,7 +166,7 @@ export const makeWithState = (
     const profileKey = path.basename(profileFile);
     const profileDocument = (yield* PersistentState).document(profileKey, Profile);
     const commands = pluginActions ? undefined : yield* Commands.make(applications);
-    const crypto = yield* Crypto.Crypto;
+    const crypto = yield* SecureRandom.SecureRandom;
     const renderer = yield* Takumi.current;
     const lock = yield* Semaphore.make(1);
     const deviceKeys = deck.buttons.filter((key) => key.pixelSize).map((key) => key.index);
@@ -267,7 +257,7 @@ export const makeWithState = (
           binding.action === 'plugin' &&
           (yield* (
             pluginActions?.interaction?.(binding.parameters.plugin, binding.parameters.command) ??
-              Effect.succeed('press')
+            Effect.succeed('press')
           )) === 'hold'
         )
           return yield* Effect.fail(
@@ -289,7 +279,7 @@ export const makeWithState = (
       const feedback = yield* Ref.get(feedbacks);
       const overlay = yield* (
         overlays?.snapshot ??
-          Effect.succeed({ revision: 0, keys: new Map<number, Overlays.Claim>() })
+        Effect.succeed({ revision: 0, keys: new Map<number, Overlays.Claim>() })
       );
       const projection = Layout.project(
         current.profile,
@@ -435,7 +425,7 @@ export const makeWithState = (
               (before?.binding.action !== 'counter' ||
                 before.binding.parameters.start !== entry.binding.parameters.start);
             const version = reset
-              ? yield* crypto.randomUUIDv4()
+              ? yield* crypto.uuidV4()
               : (before?.stateVersion ?? entry.stateVersion);
             return { ...entry, ...(version ? { stateVersion: version } : {}) };
           });
@@ -532,7 +522,7 @@ export const makeWithState = (
           const before = yield* Ref.get(model);
           const next = Layout.copy(before.profile);
           const entry = binding
-            ? { ...slot.entry, id: slot.entry?.id ?? (yield* crypto.randomUUIDv4()), binding }
+            ? { ...slot.entry, id: slot.entry?.id ?? (yield* crypto.uuidV4()), binding }
             : null;
           yield* checked(() => Layout.replace(next, before.navigation, key, entry));
           yield* commit(next, before.navigation);
@@ -651,9 +641,9 @@ export const makeWithState = (
           }
           const next = Layout.copy(before.profile);
           const ids = {
-            entry: yield* crypto.randomUUIDv4(),
-            folder: yield* crypto.randomUUIDv4(),
-            zone: yield* crypto.randomUUIDv4(),
+            entry: yield* crypto.uuidV4(),
+            folder: yield* crypto.uuidV4(),
+            zone: yield* crypto.uuidV4(),
           };
           const navigation = yield* checked(() =>
             Layout.organize(next, before.navigation, command, ids),
@@ -710,7 +700,7 @@ export const makeWithState = (
             if (binding.parameters.target === 'audio')
               return yield* (
                 audioPage?.(direction) ??
-                  Effect.fail(invalid('Le mixer audio n’est pas disponible.'))
+                Effect.fail(invalid('Le mixer audio n’est pas disponible.'))
               );
             return yield* navigateUnlocked({
               zone: binding.parameters.target === 'current' ? slot.zone : binding.parameters.target,

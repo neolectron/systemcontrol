@@ -1,15 +1,5 @@
-import {
-  Config,
-  Context,
-  Crypto,
-  Deferred,
-  Effect,
-  Layer,
-  Option,
-  Redacted,
-  Result,
-  Stream,
-} from 'effect';
+import { SecureRandom } from 'effect/crypto';
+import { Config, Context, Deferred, Effect, Layer, Option, Redacted, Result, Stream } from 'effect';
 import { IntegrationError } from './errors.ts';
 import { DiscordTransport } from './discord-ipc.ts';
 import { DiscordConnection, DiscordOAuth } from './discord-connection.ts';
@@ -25,7 +15,7 @@ const offline = () => new IntegrationError({ message: 'Discord RPC hors ligne.' 
 /** A stable service object across reconnects; only operation/state errors cross the boundary. */
 export const make = <R>(options: Effect.Effect<Options, IntegrationError, R>) =>
   Effect.gen(function* () {
-    const context = yield* Effect.context<R | Crypto.Crypto | DiscordTransport>();
+    const context = yield* Effect.context<R | SecureRandom.SecureRandom | DiscordTransport>();
     const store = yield* StateStore.make<VoiceState, IntegrationError>(offline(), 'discord');
     let active: Effect.Success<ReturnType<typeof Rpc.make>> | undefined;
     let restart: Deferred.Deferred<void> | undefined;

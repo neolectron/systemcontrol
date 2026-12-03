@@ -1,5 +1,5 @@
 import { assert, it } from '@effect/vitest';
-import { NodeServices } from '@effect/platform-node';
+import { NodeCrypto, NodeServices } from '@effect/platform-node';
 import { Effect, FileSystem } from 'effect';
 import * as Mock from '../src/mock.ts';
 import * as Actions from '../src/studio-actions.tsx';
@@ -26,7 +26,9 @@ const setup = (
         yield* run(yield* Actions.make(yield* StreamDeck, file, []), file);
       }).pipe(Effect.provide(mock.layer()));
     }),
-  ).pipe(Effect.provide(NodeServices.layer));
+  ).pipe(
+    Effect.provide([NodeServices.layer, NodeCrypto.layerSecureRandom, NodeCrypto.layerDigest]),
+  );
 const exchange = (
   actions: Effect.Success<ReturnType<typeof Actions.make>>,
   source: number,

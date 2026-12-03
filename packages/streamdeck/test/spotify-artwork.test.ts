@@ -1,5 +1,5 @@
 import { assert, it } from '@effect/vitest';
-import { NodeServices } from '@effect/platform-node';
+import { NodeCrypto, NodeServices } from '@effect/platform-node';
 import { Deferred, Effect, FileSystem, Layer, Ref, Scope } from 'effect';
 import { FetchHttpClient } from 'effect/http';
 import { Base64 } from 'effect/encoding';
@@ -108,5 +108,8 @@ it.live(
         assert.strictEqual(requests, 1);
         if (result._tag === 'Failure') assert.strictEqual(result.failure._tag, 'IntegrationError');
       }),
-    ).pipe(Effect.provide(NodeServices.layer), Effect.provide(FetchHttpClient.layer)),
+    ).pipe(
+      Effect.provide([NodeServices.layer, NodeCrypto.layerSecureRandom, NodeCrypto.layerDigest]),
+      Effect.provide(FetchHttpClient.layer),
+    ),
 );

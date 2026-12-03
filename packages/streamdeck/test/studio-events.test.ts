@@ -1,5 +1,5 @@
 import { assert, it } from '@effect/vitest';
-import { NodeServices, NodeHttpServer } from '@effect/platform-node';
+import { NodeCrypto, NodeServices, NodeHttpServer } from '@effect/platform-node';
 import { Effect, FileSystem, Layer, Ref, Schedule } from 'effect';
 import { HttpClient, HttpClientRequest, HttpServer } from 'effect/http';
 import { TestClock } from 'effect/testing';
@@ -91,7 +91,10 @@ it.live(
           Effect.provide(Layer.mergeAll(mock.layer(), Audio.demoLayer, NodeHttpServer.layerTest)),
         );
       }),
-    ).pipe(Effect.provide(NodeServices.layer), Effect.timeout('5 seconds')),
+    ).pipe(
+      Effect.provide([NodeServices.layer, NodeCrypto.layerSecureRandom, NodeCrypto.layerDigest]),
+      Effect.timeout('5 seconds'),
+    ),
 );
 
 it.effect(
@@ -131,7 +134,9 @@ it.effect(
           assert.strictEqual((yield* studio.snapshot).dials[0]?.pressed, false);
         }).pipe(Effect.scoped, Effect.provide(Layer.mergeAll(mock.layer(), Audio.demoLayer)));
       }),
-    ).pipe(Effect.provide(NodeServices.layer)),
+    ).pipe(
+      Effect.provide([NodeServices.layer, NodeCrypto.layerSecureRandom, NodeCrypto.layerDigest]),
+    ),
 );
 
 it.effect(
@@ -220,5 +225,7 @@ it.effect(
           assert.strictEqual((yield* studio.snapshot).keys[0]!.pressed, false);
         }).pipe(Effect.provide(Layer.mergeAll(Mock.make().layer(), Audio.demoLayer)));
       }),
-    ).pipe(Effect.provide(NodeServices.layer)),
+    ).pipe(
+      Effect.provide([NodeServices.layer, NodeCrypto.layerSecureRandom, NodeCrypto.layerDigest]),
+    ),
 );

@@ -95,7 +95,9 @@ it.live(
         yield* fake.disconnect;
         assert.strictEqual((yield* Effect.result(api.failure))._tag, 'Failure');
       }),
-    ).pipe(Effect.provide(NodeServices.layer)),
+    ).pipe(
+      Effect.provide([NodeServices.layer, NodeCrypto.layerSecureRandom, NodeCrypto.layerDigest]),
+    ),
 );
 
 it.live(
@@ -179,5 +181,8 @@ it.live(
           yield* read('HORS LIGNE');
         }).pipe(Effect.scoped, Effect.provide(Layer.mergeAll(mock.layer(), Audio.demoLayer)));
       }),
-    ).pipe(Effect.provide(NodeServices.layer), Effect.timeout('8 seconds')),
+    ).pipe(
+      Effect.provide([NodeServices.layer, NodeCrypto.layerSecureRandom, NodeCrypto.layerDigest]),
+      Effect.timeout('8 seconds'),
+    ),
 );

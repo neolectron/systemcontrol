@@ -1,5 +1,5 @@
 import { assert, expect, it, test } from '@effect/vitest';
-import { NodeServices } from '@effect/platform-node';
+import { NodeCrypto, NodeServices } from '@effect/platform-node';
 import { Deferred, Effect, Fiber, Ref, Stream } from 'effect';
 import * as Bindings from '../src/bindings.ts';
 import * as Image from '../src/image.ts';
@@ -593,7 +593,9 @@ it.live('CLI mock hello/events run without native HID and preserve the finite de
       if (args[0] === 'hello') assert.match(result.stdout, /"frames":5,"lcdFrames":5,"level":51/);
       else assert.match(result.stdout, /"frames":0,"lcdFrames":0/);
     }
-  }).pipe(Effect.provide(NodeServices.layer)),
+  }).pipe(
+    Effect.provide([NodeServices.layer, NodeCrypto.layerSecureRandom, NodeCrypto.layerDigest]),
+  ),
 );
 it.live('CLI guards run before HID import and bounded listening finalizes', () =>
   Effect.gen(function* () {
@@ -608,7 +610,9 @@ it.live('CLI guards run before HID import and bounded listening finalizes', () =
     }
     const timed = yield* cli(['events', '--mock', '--duration', '0.02']);
     assert.strictEqual(timed.status, 0, timed.stderr);
-  }).pipe(Effect.provide(NodeServices.layer)),
+  }).pipe(
+    Effect.provide([NodeServices.layer, NodeCrypto.layerSecureRandom, NodeCrypto.layerDigest]),
+  ),
 );
 
 it.live(
@@ -628,5 +632,7 @@ it.live(
         assert.strictEqual(invalid.status, 1, invalid.stderr);
         assert.notMatch(invalid.stderr, /libudev|open HID/);
       }
-    }).pipe(Effect.provide(NodeServices.layer)),
+    }).pipe(
+      Effect.provide([NodeServices.layer, NodeCrypto.layerSecureRandom, NodeCrypto.layerDigest]),
+    ),
 );

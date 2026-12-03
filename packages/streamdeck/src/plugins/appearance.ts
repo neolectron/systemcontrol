@@ -24,14 +24,11 @@ const action = (
         id === 'toggle' ? api.toggle : api.set(id),
       ),
     feedback: (api: Controller) =>
-      Effect.map(
-        api.state,
-        (state): KeyFeedback => ({
-          icon: state.mode === 'dark' ? 'moon' : 'sun',
-          text: state.mode === 'dark' ? 'SOMBRE' : 'CLAIR',
-          tone: id !== 'toggle' && id === state.mode ? 'positive' : 'neutral',
-        }),
-      ),
+      Effect.map(api.state, (state): KeyFeedback => ({
+        icon: state.mode === 'dark' ? 'moon' : 'sun',
+        text: state.mode === 'dark' ? 'SOMBRE' : 'CLAIR',
+        tone: id !== 'toggle' && id === state.mode ? 'positive' : 'neutral',
+      })),
     unavailable: { icon, text: 'INDISPONIBLE', tone: 'neutral' },
   });
 export const plugin = Plugin.fromLayer({

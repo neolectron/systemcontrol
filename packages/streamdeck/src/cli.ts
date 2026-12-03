@@ -1,4 +1,4 @@
-import { NodeRuntime, NodeServices } from '@effect/platform-node';
+import { NodeRuntime, NodeCrypto, NodeServices } from '@effect/platform-node';
 import { Console, Deferred, Effect, Fiber, Layer, Option, Path, Ref, Schema, Stream } from 'effect';
 import { CliError, Command, Flag } from 'effect/cli';
 import * as Audio from '@systemcontrol/linux/audio.ts';
@@ -314,5 +314,7 @@ const command = Command.make('streamdeck').pipe(
 );
 
 NodeRuntime.runMain(
-  Command.run(command, { version: '0.1.0' }).pipe(Effect.provide(NodeServices.layer)),
+  Command.run(command, { version: '0.1.0' }).pipe(
+    Effect.provide([NodeServices.layer, NodeCrypto.layerSecureRandom, NodeCrypto.layerDigest]),
+  ),
 );
