@@ -1,0 +1,29 @@
+{
+  "name": "@systemcontrol/core",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./*.ts": "./src/*.ts"
+  },
+  "scripts": {
+    "typecheck": "effect-tsgo tsc",
+    "test": "vitest run",
+    "lint": "oxlint -c ../../.oxlintrc.json src vitest.config.ts",
+    "lint:fix": "pnpm lint --fix",
+    "format": "oxfmt --check -c ../../.oxfmtrc.json .",
+    "format:fix": "oxfmt -c ../../.oxfmtrc.json ."
+  },
+  "dependencies": {
+    "effect": "4.2.0"
+  },
+  "devDependencies": {
+    "@effect/platform-node": "4.2.0",
+    "@effect/vitest": "4.2.0",
+    "typescript": "7.0.2",
+    "vitest": "5.1.2"
+  },
+  "engines": {
+    "node": ">=24 <25"
+  }
+}

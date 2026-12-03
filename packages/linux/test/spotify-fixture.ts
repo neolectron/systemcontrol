@@ -1,6 +1,6 @@
 import { assert } from '@effect/vitest';
 import { Effect, Layer, Ref } from 'effect';
-import * as Mpris from '../src/mpris.ts';
+import * as Mpris from '../src/media/mpris.ts';
 import { IntegrationError } from '../src/errors.ts';
 export const spotify = Effect.gen(function* () {
   const state = yield* Ref.make<Mpris.State>({
@@ -25,7 +25,6 @@ export const spotify = Effect.gen(function* () {
   const mode = yield* Ref.make<'online' | 'offline' | 'malformed'>('online');
   const requests: ReadonlyArray<string>[] = [];
   const layer = Layer.succeed(Mpris.MprisTransport, {
-    ready: Effect.void,
     run: (args) =>
       Effect.gen(function* () {
         requests.push(args);

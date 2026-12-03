@@ -12,21 +12,25 @@
   noto-fonts-cjk-sans,
 }:
 stdenv.mkDerivation (finalAttrs: {
-  pname = "streamdeck-studio";
-  version = "0.1.0";
+  pname = "systemcontrol";
+  version = "0.2.0";
   src = lib.fileset.toSource {
     root = ../..;
     fileset = lib.fileset.unions [
       ../../package.json
       ../../pnpm-lock.yaml
       ../../pnpm-workspace.yaml
+      ../../tsconfig.base.json
       ./package.json
       ./tsconfig.json
       ./src
       ./web
       ./assets
-      ./test/fonts.test.tsx
+      ./test
       ./vitest.config.ts
+      ../core/package.json
+      ../core/tsconfig.json
+      ../core/src
       ../linux/package.json
       ../linux/tsconfig.json
       ../linux/src
@@ -36,7 +40,7 @@ stdenv.mkDerivation (finalAttrs: {
     inherit (finalAttrs) pname src;
     pnpm = pnpm_12;
     fetcherVersion = 4;
-    hash = "sha256-zQiisXRMOw+iCs1yvrqHOfc9NlfvOeLxbkI/cEvrmMs=";
+    hash = "sha256-+X4ZD5Co1Pb3XpyImU+pU/73lQfBuOZ976zQOEqnI3s=";
   };
   nativeBuildInputs = [
     nodejs_24
@@ -60,18 +64,18 @@ stdenv.mkDerivation (finalAttrs: {
       find "$directory" -mindepth 1 -maxdepth 1 -type d \
         ! -name "*-linux-${stdenv.hostPlatform.node.arch}" -exec rm -r {} +
     done < <(find node_modules/.pnpm -type d -name prebuilds -print0)
-    pnpm --filter @systemcontrol/streamdeck exec vite build web --outDir ../web-dist
+    pnpm --filter @systemcontrol/streamdeck build
     runHook postBuild
   '';
   installPhase = ''
     runHook preInstall
-    directory="$out/lib/streamdeck-studio"
+    directory="$out/lib/systemcontrol"
     mkdir -p "$directory" "$out/bin"
     cp -r node_modules packages package.json "$directory/"
-    makeWrapper ${lib.getExe nodejs_24} "$out/bin/streamdeck" \
+    # Node 24 runs the TypeScript sources directly (type stripping); there is no build step.
+    makeWrapper ${lib.getExe nodejs_24} "$out/bin/systemcontrol" \
       --set STREAMDECK_CJK_FONT "${noto-fonts-cjk-sans}/share/fonts/opentype/noto-cjk/NotoSansCJK-VF.otf.ttc" \
-      --set TSX_TSCONFIG_PATH "$directory/packages/streamdeck/tsconfig.json" \
-      --add-flags "--import $directory/packages/streamdeck/node_modules/tsx/dist/loader.mjs $directory/packages/streamdeck/src/cli.ts" \
+      --add-flags "$directory/packages/streamdeck/src/main.ts" \
       --prefix LD_LIBRARY_PATH : ${
         lib.makeLibraryPath [
           udev
@@ -84,21 +88,19 @@ stdenv.mkDerivation (finalAttrs: {
   doCheck = true;
   checkPhase = ''
     runHook preCheck
-    STREAMDECK_CJK_FONT="${noto-fonts-cjk-sans}/share/fonts/opentype/noto-cjk/NotoSansCJK-VF.otf.ttc" \
-      pnpm --filter @systemcontrol/streamdeck exec vitest run test/fonts.test.tsx
+    # The deck tests are hermetic: an in-memory device, store and plugins.
+    pnpm --filter @systemcontrol/streamdeck exec vitest run
     runHook postCheck
   '';
-  # Run outside the source tree: the packaged loader must find its JSX config.
   doInstallCheck = true;
   installCheckPhase = ''
     runHook preInstallCheck
-    (cd "$TMPDIR"; "$out/bin/streamdeck" preview --renderer react --output "$TMPDIR/streamdeck-preview.png")
-    test -s "$TMPDIR/streamdeck-preview.png"
+    (cd "$TMPDIR"; HOME="$TMPDIR" "$out/bin/systemcontrol" studio --help > /dev/null)
     runHook postInstallCheck
   '';
   meta = {
-    description = "Local Stream Deck Studio, shared system controls and MCP";
-    mainProgram = "streamdeck";
+    description = "Control a Linux desktop from a Stream Deck, a web Studio, a CLI and MCP";
+    mainProgram = "systemcontrol";
     platforms = lib.platforms.linux;
   };
 })

@@ -1,7 +1,15 @@
 import { assert, it } from '@effect/vitest';
-import { Effect, Ref, Result } from 'effect';
+import { Effect, Layer, Ref, Result } from 'effect';
 import { TestClock } from 'effect/testing';
-import { AppearanceBackend, decodePreference, make, type Appearance } from '../src/appearance.ts';
+import {
+  AppearanceBackend,
+  SystemAppearance,
+  decodePreference,
+  make,
+  type Appearance,
+} from '../src/appearance/appearance.ts';
+import * as AppearancePlugin from '../src/appearance/plugin.ts';
+import { first, ready, registryOf } from './registry-fixture.ts';
 import { IntegrationError } from '../src/errors.ts';
 
 const fixture = Effect.gen(function* () {
@@ -124,4 +132,27 @@ it.effect(
         assert.strictEqual((yield* ignored.state).mode, 'light');
       }),
     ),
+);
+
+it.effect('appearance plugin toggles the theme and shows it through the Registry', () =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      const test = yield* fixture;
+      const registry = yield* registryOf(
+        AppearancePlugin.layer.pipe(
+          Layer.provide(SystemAppearance.serviceLayer),
+          Layer.provide(Layer.succeed(AppearanceBackend, test.backend)),
+        ),
+      );
+      assert.deepStrictEqual(yield* first(registry.face('appearance.toggle-theme', {})), [
+        ready({ icon: 'sun', title: 'Theme', value: 'Light' }),
+      ]);
+      assert.strictEqual(yield* registry.invoke('appearance.toggle-theme', {}), 'dark');
+      assert.deepStrictEqual(yield* first(registry.watch('appearance.theme', {})), [ready('dark')]);
+      yield* registry.invoke('appearance.set-theme', { mode: 'light' });
+      assert.deepStrictEqual(test.writes, ['dark', 'light']);
+      const invalid = yield* Effect.flip(registry.invoke('appearance.set-theme', { mode: 'blue' }));
+      assert.strictEqual(invalid.reason, 'InvalidInput');
+    }),
+  ),
 );

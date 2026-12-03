@@ -3,10 +3,10 @@
   "private": true,
   "scripts": {
     "dev": "pnpm --filter @systemcontrol/streamdeck dev",
-    "studio:dev": "pnpm --filter @systemcontrol/streamdeck studio:dev",
-    "system": "pnpm --filter @systemcontrol/linux cli",
-    "streamdeck": "pnpm --filter @systemcontrol/streamdeck cli",
-    "streamdeck:demo": "pnpm streamdeck hello --mock --demo",
+    "dev:web": "pnpm --filter @systemcontrol/streamdeck dev:web",
+    "studio": "pnpm --filter @systemcontrol/streamdeck studio",
+    "systemcontrol": "node packages/streamdeck/src/main.ts",
+    "build": "pnpm --filter @systemcontrol/streamdeck build",
     "typecheck": "pnpm -r typecheck",
     "test": "pnpm -r test",
     "lint": "pnpm -r lint",
@@ -16,8 +16,11 @@
     "check": "pnpm lint && pnpm format && pnpm typecheck && pnpm test"
   },
   "devDependencies": {
+    "@effect/tsgo": "0.74.4",
     "oxfmt": "0.81.0",
-    "oxlint": "1.96.0"
+    "oxlint": "1.96.0",
+    "oxlint-plugin-effect": "0.32.4",
+    "typescript": "7.0.2"
   },
   "engines": {
     "node": ">=24 <25"

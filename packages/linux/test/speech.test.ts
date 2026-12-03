@@ -12,7 +12,7 @@ import {
   Result,
   Schedule,
 } from 'effect';
-import { SpeechBackend, make } from '../src/speech.ts';
+import { SpeechBackend, make } from '../src/notes/speech.ts';
 
 it.effect(
   'dictation owns one capture, exposes its phases and stops on release or cancellation',

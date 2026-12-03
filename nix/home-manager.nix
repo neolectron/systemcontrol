@@ -9,9 +9,9 @@ let
 in
 {
   home.packages = [ package ];
-  systemd.user.services.streamdeck-studio = {
+  systemd.user.services.systemcontrol = {
     Unit = {
-      Description = "Stream Deck Studio";
+      Description = "systemcontrol: Stream Deck, Studio and MCP";
       After = [
         "graphical-session.target"
         "pipewire-pulse.service"
@@ -22,9 +22,9 @@ in
     Service = {
       Type = "simple";
       WorkingDirectory = "%h";
-      StateDirectory = "streamdeck-studio";
+      StateDirectory = "systemcontrol";
       StateDirectoryMode = "0700";
-      ExecStart = lib.mkDefault "${lib.getExe package} studio --production --profile %S/streamdeck-studio/profile.json";
+      ExecStart = lib.mkDefault "${lib.getExe package} studio --production --state %S/systemcontrol";
       # Effect reports graceful interruption as 130 (SIGINT) or 143 (SIGTERM).
       SuccessExitStatus = [
         130

@@ -2,11 +2,11 @@ import { assert, it } from '@effect/vitest';
 import { NodeCrypto } from '@effect/platform-node';
 import { Context, Effect, Fiber, Layer, Ref, Redacted, Result, Schedule, Stream } from 'effect';
 import { TestClock } from 'effect/testing';
-import { Audio } from '../src/audio.ts';
-import { Spotify } from '../src/spotify.ts';
-import { MediaPlayers } from '../src/media.ts';
-import { MprisPlayer } from '../src/mpris.ts';
-import { Discord } from '../src/discord.ts';
+import { Audio } from '../src/audio/audio.ts';
+import { Spotify } from '../src/media/spotify.ts';
+import { MediaPlayers } from '../src/media/media.ts';
+import { MprisPlayer } from '../src/media/mpris.ts';
+import { Discord } from '../src/discord/discord.ts';
 import { audio, input } from './audio-fixture.ts';
 import { spotify } from './spotify-fixture.ts';
 import { discord } from './discord-fixture.ts';
@@ -240,8 +240,7 @@ it.live(
         return service;
       }).pipe(
         Effect.scoped,
-        Effect.provide(discordLayer.pipe(Layer.provide(fake.layer))),
-        Effect.provide(NodeCrypto.layer),
+        Effect.provide(discordLayer.pipe(Layer.provide(Layer.merge(fake.layer, NodeCrypto.layer)))),
       );
       assert.deepStrictEqual(fake.counts(), { opens: 1, closes: 1 });
       assert.strictEqual((yield* Effect.result(api.toggle('mute')))._tag, 'Failure');
@@ -267,8 +266,7 @@ it.live('Discord reconnects with the same API and releases each failed socket', 
       yield* api.set('deaf', true);
       assert.strictEqual((yield* api.state).deaf, true);
     }).pipe(
-      Effect.provide(discordLayer.pipe(Layer.provide(fake.layer))),
-      Effect.provide(NodeCrypto.layer),
+      Effect.provide(discordLayer.pipe(Layer.provide(Layer.merge(fake.layer, NodeCrypto.layer)))),
     );
     assert.deepStrictEqual(fake.counts(), { opens: 2, closes: 2 });
   }),

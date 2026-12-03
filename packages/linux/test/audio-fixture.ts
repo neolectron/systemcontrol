@@ -1,5 +1,5 @@
 import { Effect, Layer } from 'effect';
-import { Pactl, serviceLayer } from '../src/audio.ts';
+import { Pactl, serviceLayer } from '../src/audio/audio.ts';
 export const input = (
   index: number,
   binary: string,

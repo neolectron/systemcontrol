@@ -1,9 +1,19 @@
 # systemcontrol
 
-Linux system controls (`@systemcontrol/linux`, `packages/linux`) and the
-Stream Deck Studio front end built on them (`@systemcontrol/streamdeck`,
-`packages/streamdeck`). The NixOS host configuration lives in `~/dev/nixfiles`
-and consumes this flake as the `systemcontrol` input.
+Control a Linux desktop from a Stream Deck, a web Studio, a CLI and MCP. Read
+[docs/architecture.md](docs/architecture.md) first.
+
+- `@systemcontrol/core` (`packages/core`): the plugin contract (`Action`,
+  `Source`, `Face`, `Plugin`), the `Registry`, the `Store` and the CLI, MCP
+  and HTTP adapters. Knows no plugin.
+- `@systemcontrol/linux` (`packages/linux`): one folder per domain, each with
+  its Effect service and its `plugin.ts`; `src/plugins.ts` composes them all.
+- `@systemcontrol/streamdeck` (`packages/streamdeck`): the device, the deck
+  engine and views (effect/ui), the Studio web app and the `systemcontrol`
+  executable (`src/main.ts`).
+
+The NixOS host configuration lives in `~/dev/nixfiles` and consumes this flake
+as the `systemcontrol` input.
 
 ## Git workflow
 
@@ -12,22 +22,34 @@ Work directly on `main`. Commit subjects use Conventional Commits:
 
 ## TypeScript standards
 
-Use the shared Oxlint/Oxfmt configuration. Run `pnpm lint`, `pnpm format`,
-`pnpm typecheck` and `pnpm test` before committing; `pnpm check` runs all four.
-Use `pnpm format:fix` to apply formatting. Vitest and `@effect/vitest` cover the
-library; retain meaningful regression tests.
+Run `pnpm check` (lint, format, typecheck, test) before committing;
+`pnpm format:fix` applies formatting. `typecheck` runs the Effect language
+service (`effect-tsgo tsc`, configured in `tsconfig.base.json`); its
+diagnostics are errors. Editors get the same diagnostics with
+`effect-tsgo tsc --lsp --stdio` as the TypeScript server.
 
-Write React views with JSX in `.tsx` files. Execute scripts with
-`node --import tsx`; development uses Node's `--watch`. Keep `noEmit`, explicit
-`.ts`/`.tsx` import extensions and direct module imports, without a build script
-or barrel files. Platform I/O uses Effect platform services, not Node built-ins.
-Keep plugin metadata, effects and presentation inside their existing boundaries.
+- Node 24 runs the `.ts` sources directly: no build step for code, `noEmit`,
+  erasable syntax only, explicit `.ts` import extensions, no barrel files.
+- Platform I/O goes through Effect services. `oxlint-plugin-effect` bans
+  `node:` imports and globals Effect replaces (`JSON`, `process.env`, timers,
+  `fetch`, `console`); use `@systemcontrol/core/Json.ts`, `Config`, `Clock`,
+  `HttpClient`, `Console`. Only `src/main.ts` touches Node directly.
+- Everything a user can do is a plugin operation with Schemas; adapters derive
+  forms, flags and tools from them. Sources that a key shows define `present`;
+  toggles link `feedback` to the source that shows their state.
+- UI is effect/ui: components are the state machines (Schema'd Model and
+  messages, pure `update`, Commands and Subscriptions for effects). Deck views
+  use the `Html` vocabulary with inline styles so the device (Takumi) and the
+  browser draw them alike.
+- Test with `@effect/vitest`: fake transports for services, `Story`/`Scene`
+  for components, and the mock deck for end-to-end flows.
 
 ## Nix
 
 Enter the toolchain with `nix develop`. After changing `pnpm-lock.yaml`, update
 the `pnpmDeps` hash in `packages/streamdeck/default.nix` and run `nix build`.
-Never put host hardware values (udev rules, device paths) in this repository.
+Never put host values (udev rules, device paths, units, URLs) in this
+repository: they are plugin inputs or host configuration.
 
 To ship a change to the host: push `main`, then in nixfiles run
 `nix flake update systemcontrol` and follow its rebuild workflow.

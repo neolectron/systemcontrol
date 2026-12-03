@@ -13,7 +13,7 @@ uses Effect's process, socket, HTTP, filesystem, clock and crypto services.
 ```ts
 import { NodeRuntime, NodeServices } from '@effect/platform-node';
 import { Console, Effect } from 'effect';
-import { Audio, layer } from '@systemcontrol/linux/audio.ts';
+import { Audio, layer } from '@systemcontrol/linux/audio/audio.ts';
 
 const program = Effect.gen(function* () {
   const audio = yield* Audio;
@@ -33,15 +33,15 @@ Do not return a service from a finished scope and then use it elsewhere.
 
 ## Current API
 
-| Service / module            | Operations                                                                                                                                     | State                                                                                         |
-| --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
-| `Audio` / `audio.ts`        | `setVolume(key, percent)`, `setMuted(key, boolean)`, `setMasterVolume(percent)`, `setMasterMuted(boolean)`, relative `change` / `changeMaster` | `state`, `snapshot`, `observe`, `refresh`; fresh compatibility reads `list`, `master`         |
-| `MprisPlayer` / `mpris.ts`  | `command`, `seek`, `toggleShuffle`, `cycleLoop`; Layer takes a D-Bus name                                                                      | `state`, `snapshot`, `observe`, fresh `current`                                               |
-| `Spotify` / `spotify.ts`    | Same playback operations; discovers Spotify / Spotifast, `forApplication(key)`, `applications`                                                 | `state`, `snapshot`, `observe`, fresh `current`                                               |
-| `MediaPlayers` / `media.ts` | `command` selects the active controllable MPRIS player                                                                                         | `state`, `snapshot`, `observe`, fresh `current`                                               |
-| `Discord` / `discord.ts`    | `set('mute' \| 'deaf', boolean)`, `toggle`, `reconnect`                                                                                        | `state` / `voice`, `snapshot`, `observe`, fresh `current`                                     |
-| `Desktop` / `desktop.ts`    | `open(target)` launches an installed desktop ID or focuses its existing window; `status(target)`, `refresh`                                    | `snapshot`, `observe`, `focused`, `focusChanges`, installed `applications`; niri window state |
-| `Obs` / `obs.ts`            | `request(requestType, requestData)` via obs-websocket 5                                                                                        | `state`, `snapshot`, `observe`; connected or typed unavailability                             |
+| Service / module                  | Operations                                                                                                                                     | State                                                                                         |
+| --------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| `Audio` / `audio/audio.ts`        | `setVolume(key, percent)`, `setMuted(key, boolean)`, `setMasterVolume(percent)`, `setMasterMuted(boolean)`, relative `change` / `changeMaster` | `state`, `snapshot`, `observe`, `refresh`; fresh compatibility reads `list`, `master`         |
+| `MprisPlayer` / `mpris.ts`        | `command`, `seek`, `toggleShuffle`, `cycleLoop`; Layer takes a D-Bus name                                                                      | `state`, `snapshot`, `observe`, fresh `current`                                               |
+| `Spotify` / `media/spotify.ts`    | Same playback operations; discovers Spotify / Spotifast, `forApplication(key)`, `applications`                                                 | `state`, `snapshot`, `observe`, fresh `current`                                               |
+| `MediaPlayers` / `media/media.ts` | `command` selects the active controllable MPRIS player                                                                                         | `state`, `snapshot`, `observe`, fresh `current`                                               |
+| `Discord` / `discord/discord.ts`  | `set('mute' \| 'deaf', boolean)`, `toggle`, `reconnect`                                                                                        | `state` / `voice`, `snapshot`, `observe`, fresh `current`                                     |
+| `Desktop` / `desktop/desktop.ts`  | `open(target)` launches an installed desktop ID or focuses its existing window; `status(target)`, `refresh`                                    | `snapshot`, `observe`, `focused`, `focusChanges`, installed `applications`; niri window state |
+| `Obs` / `obs/obs.ts`              | `request(requestType, requestData)` via obs-websocket 5                                                                                        | `state`, `snapshot`, `observe`; connected or typed unavailability                             |
 
 `state` fails with a typed `AudioError` or `IntegrationError` when unavailable.
 `snapshot` returns an Effect `Result`, and `observe` emits the current Result
@@ -62,10 +62,78 @@ The primary APIs are the service classes and their Layers. The lower-level
 protocol factories remain available for transport tests and advanced composition;
 they are not the managed service API.
 
+## System plugins
+
+One folder per domain. `<domain>/<domain>.ts` holds the Effect service, its
+Schemas and errors; `<domain>/plugin.ts` exports the `@systemcontrol/core`
+`plugin` definition and its `layer` (requires the domain service and `Registry`).
+Each service has `layer` (live) and, when it has collaborators,
+`layerWithoutDependencies` for tests. Live layers need `NodeServices.layer`.
+Research and candidates: [system integrations catalog](../../docs/system-integrations-catalog.md).
+
+| Plugin          | Mechanism                                                               | Actions (⚠ = `danger: 'confirm'`)                                                                                 | Sources                                                    |
+| --------------- | ----------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
+| `power`         | logind, power-profiles-daemon (D-Bus), Noctalia lock                    | `lock`, `suspend`⚠, `hibernate`⚠, `reboot`⚠, `poweroff`⚠, `set-profile`, `cycle-profile`                          | `profiles`, `session`, `capabilities`, `inhibitors`        |
+| `systemd`       | systemd1 on the system and user buses, journalctl                       | `start`, `stop`⚠, `restart`⚠, `reload`, `toggle`⚠ (`{ scope, unit }`)                                             | `unit`, `units`, `logs`                                    |
+| `notifications` | freedesktop Notifications + Noctalia `GetNotifications`, `noctalia msg` | `notify`, `dismiss`, `invoke`, `dismiss-all`, `clear-history`⚠, `set-dnd`, `toggle-dnd`                           | `active`, `dnd`                                            |
+| `tailscale`     | `tailscale` CLI                                                         | `up`, `down`⚠, `toggle`⚠, `set-exit-node`                                                                         | `status`, `peer`                                           |
+| `noctalia`      | `noctalia msg`                                                          | caffeine, night light, `change-wallpaper`, `toggle-panel`, `toggle-bar`, `screenshot`, `screens`, keyboard layout | `nightlight`, `status`, `wallpaper`                        |
+| `niri`          | `niri msg --json event-stream`, `niri msg action`                       | focus workspace/window, `close-window`⚠, fullscreen, floating, overview, `screenshot`, monitors off, `action`     | `workspaces`, `workspace`, `windows`, `focused-window`     |
+| `launcher`      | `xdg-open`                                                              | `open-url` (any scheme: web UIs, `steam://`…)                                                                     |                                                            |
+| `steam`         | Steam manifests (VDF), `steam://` links, niri `steam_app_<id>` windows  | `launch`, `open`                                                                                                  | `library`, `running`, `game`                               |
+| `network`       | NetworkManager D-Bus signals, `nmcli`                                   | `up`, `down`⚠, `toggle`⚠, `set-wifi`                                                                              | `status`, `connections`, `connection`                      |
+| `docker`        | `docker ps`, `docker events`                                            | `start`, `stop`⚠, `restart`⚠, `toggle`⚠                                                                           | `containers` (per compose project), `container`            |
+| `monitor`       | `/proc`, `/sys/class/hwmon`, amdgpu sysfs                               |                                                                                                                   | `usage`, `cpu`, `memory`, `gpu`, `temperature`, `network`  |
+| `pipewire`      | `pactl` (PipeWire's PulseAudio server), `pactl subscribe`               | `set-default`, `cycle-default`, `set-muted`, `toggle-muted` (`{ kind: 'sink' \| 'source' }`)                      | `devices`, `default`                                       |
+| `clipboard`     | `wl-paste --watch`, Noctalia clipboard IPC                              | `copy`, `clear-history`⚠                                                                                          | `text`                                                     |
+| `http`          | Effect `HttpClient`                                                     | `get`, `request`⚠ (POST/PUT/PATCH/DELETE, text or JSON body)                                                      | `json` (`{ url, path?, title?, headers?, everySeconds? }`) |
+| `script`        | `Command.exec`, literal argv, no shell                                  | `run`⚠ → `{ exitCode, stdout, stderr }`                                                                           |                                                            |
+| `audio`         | `pactl` (PipeWire-Pulse), polled every 500 ms                           | `set-volume`, `adjust-volume`, `set-mute`, `toggle-mute` (`{ target }`: `master` or an app key)                   | `streams` (per-app mixer), `output`, `volume`              |
+| `media`         | MPRIS over `busctl`; `{ player }`: `active`, `spotify` or a bus name    | `play-pause`, `play`, `pause`, `stop`, `next`, `previous`, `seek`, `toggle-shuffle`, `cycle-loop`                 | `now-playing` (album art), `players`, `shuffle`, `loop`    |
+| `discord`       | Discord local RPC (IPC socket, OAuth)                                   | `toggle-mute`, `toggle-deafen`, `set-mute`, `set-deafen`, `reconnect`, `share-screen`, `configure`, `authorize`   | `voice`, `mute`, `deafen`, `connection`                    |
+| `obs`           | obs-websocket 5                                                         | record/stream/virtual camera/replay start, stop, toggle (`stop-stream`⚠, `toggle-stream`⚠), `set-scene`, …        | `status`, `recording`, `streaming`, `scene`, `scenes`, …   |
+| `desktop`       | XDG desktop entries and icons, `niri msg`, `gio launch`                 | `open-app` (focus or launch)                                                                                      | `app`, `apps`, `windows`, `active-window`                  |
+| `appearance`    | `noctalia msg theme-mode-set`, `gsettings` color-scheme                 | `toggle-theme`, `set-theme`                                                                                       | `theme`                                                    |
+| `notes`         | core `Store` documents, Handy dictation                                 | `read`, `create`, `save`, `append`, `start-dictation`, `stop-dictation`                                           | `note`, `dictation`                                        |
+| `counter`       | core `Store` document                                                   | `increment`                                                                                                       | `value`                                                    |
+| `openai`        | Codex CLI, dot call and talk bridges                                    | `run-prompt`, `transform-text`, `transform-selection` (+ translate/correct/rewrite), dot call/hang up/talk        | `codex-busy`, `dot-call-status`                            |
+
+`plugins.ts` composes every plugin of this package (including the application
+plugins from `runtime.ts`) as `layer({ discordConnectionFile })`, and lists their
+definitions as `plugins`. It needs the platform services (`NodeServices.layer`,
+`SecureRandom`, `Digest`), the core `Registry` and `Store`, the only persistence:
+notes and counters are `Store.document`s. Missing tools do not fail the build: `test/plugins.test.ts` builds it on fake
+platform services where every spawn fails, and sources report `Unavailable`.
+
+Shared building blocks:
+
+- `process/command.ts`: `Command`, the only process boundary (`run` with timeout, `lines`
+  for long-running processes killed when the stream stops). Tests replace it with
+  `test/command-fixture.ts`.
+- `dbus/dbus.ts`: `Dbus` over `busctl --json`: `call`, `get`, `getAll`, `set` (with
+  polkit `interactive`), `signals` and `properties`. Signals use
+  `busctl wait --limit-messages=infinity`, which registers a plain match and works
+  unprivileged on the system bus, unlike `busctl monitor`; one process per match is
+  shared by every subscriber. `properties` reads `GetAll` and folds `PropertiesChanged`,
+  re-reading invalidated properties. `monitor` observes session-bus method calls
+  such as `Notify`, which have no signal.
+
+Sources emit their current value, then changes; the core `Registry` shares, dedupes
+and retries them. Where a backend has no change feed the source polls while observed:
+Noctalia state and Do Not Disturb every 2 s, Tailscale every 5 s (one poll shared by
+`status` and `peer`), the system monitor every 2 s, systemd units every 15 s as a
+backstop because systemd only broadcasts unit changes while some client subscribed.
+Host-specific values (units, URLs, peers, containers, games) are inputs, never code.
+Tailscale mutations require the user to be the tailscaled operator
+(`tailscale set --operator=$USER`, or `services.tailscale.extraSetFlags` on NixOS).
+
 ## Compose once
 
-`runtime.ts` exports `integrationsLayer` (Spotify, media, Discord, Desktop) and `layer`
-(also Audio). These are compositions, not re-exports. The live implementation
+`runtime.ts` exports the live services behind each plugin of the table above that
+has collaborators: `audio`, `media`, `discord(connectionFile)`, `obs`, `desktop`,
+`appearance`, `notes`, `counters`, `openai`, e.g.
+`AudioPlugin.layer.pipe(Layer.provide(Runtime.audio))`. Together they need the Node
+platform services, `Command` and the core `Store`. The live implementation
 needs `pactl`, `busctl`, the desktop session bus and the usual Node platform services.
 Desktop additionally uses `niri` and `gio`; `DesktopBackend` is replaceable on another
 desktop or in tests. `Desktop.serviceLayer` consumes that boundary. Desktop state
@@ -105,21 +173,6 @@ read-only poll recovers missed events. Failed sessions release their socket and
 retry after one second. Currently configuration and protocol failures share the
 typed `IntegrationError`; finer failure categories belong to the next phase.
 
-## Inspect without USB
-
-From the repository root:
-
-```sh
-nix develop
-pnpm system inspect
-pnpm system inspect --discord-connection /absolute/path/to/existing-oauth.json
-```
-
-This Effect CLI prints public state or a short availability error for each
-service. It does not import HID, acquire USB, change volume, send playback
-commands or launch interactive authorization. The optional connection file may
-refresh an already authorized OAuth token. No credentials are printed.
-
 ## Tests and next phases
 
 `pnpm check` includes this package's Oxlint/Oxfmt, TypeScript and Vitest checks.
@@ -128,11 +181,10 @@ account is needed. They cover external state changes, exact setters, concurrent
 writes, reconnects, shared Layers, cancellation and scope cleanup, plus existing
 OAuth/IPC tests.
 
-The shared schema action catalogue, HTTP/MCP adapters, OBS/Desktop/Voice services
-and SurfaceHost are subsequent stages of the
-[architecture plan](../../docs/system-control-streamdeck-plan.md).
-LCD tiles, artwork, gestures and navigation remain in Stream Deck presentation
-code for this first migration stage.
+Plugin tests go through the core `Registry` (`invoke`, `watch`, `face`) and use
+`Store.layerMemory` for persistence. This package has no executable: the
+`systemcontrol` command (`systemcontrol audio streams`, …) is the core CLI adapter
+over these plugins.
 
 ## Text transformation and selection
 
@@ -157,7 +209,7 @@ cancels pending work and revokes the retained API.
 
 ## System appearance
 
-`SystemAppearance.layer` in `appearance.ts` exposes `set('dark' | 'light')`,
+`SystemAppearance.layer` in `appearance/appearance.ts` exposes `set('dark' | 'light')`,
 `toggle`, `state`, `snapshot`, `observe` and `refresh`, independently of USB.
 Commands serialize against a fresh desktop read. The scoped one-second monitor
 follows external preference changes, publishes typed unavailability/recovery and
@@ -179,7 +231,7 @@ appearance plugin only when enabled, unless explicitly shared by its caller.
 
 ## Saved Codex prompts
 
-`CodexPrompt.layer` in `codex-prompt.ts` provides `run({ prompt, directory, access })`
+`CodexPrompt.layer` in `openai/codex-prompt.ts` provides `run({ prompt, directory, access })`
 and a read-only `busy` Effect, without a Stream Deck or selection dependency.
 Inject `CodexBackend` into `CodexPrompt.serviceLayer` for another transport or tests.
 Acquisition never executes a prompt. The service rejects overlapping requests;
@@ -194,102 +246,16 @@ overrides. Jobs are ephemeral, bounded to ten minutes, with no detached process;
 output/temp files belong to the job scope. MCP/app/plugin integrations are disabled
 per invocation using the same configuration boundary as the selection adapter.
 
-## Application state and storage adapters
-
-`PersistentState` in `persistent-state.ts` is the shared, scoped state service.
-It opens schema-validated documents by logical key, with `get` (`Option`), `set`,
-`remove` and `modify`. A document has no knowledge of files, Redis or SQL:
-
-```ts
-import { Effect, Option, Schema } from 'effect';
-import { PersistentState } from '@systemcontrol/linux/persistent-state.ts';
-
-const increment = Effect.gen(function* () {
-  const state = yield* PersistentState;
-  const counter = state.document('plugins/my-plugin/counter.v1.json', Schema.Int);
-  return yield* counter.modify((before) => Effect.succeed(Option.getOrElse(before, () => 0) + 1));
-});
-```
-
-Use stable, plugin-owned keys and versioned Schemas. JSON serialization uses
-`Schema.toCodecJson`, so encoding/decoding services and errors remain typed.
-Reads always consult storage; invalid saved values fail rather than silently
-resetting to defaults. A failed validation, business rule or adapter write does
-not publish a successful mutation. The scope interrupts pending operations and
-revokes retained document APIs when it closes.
-
-The adapter boundary is `StateStorage` in `state-storage.ts`. Its `Adapter` type
-is the `get`/`set`/`remove` subset of Effect's own `KeyValueStore` interface, with
-its existing `KeyValueStoreError`. It deliberately omits backend-wide `clear` and
-`size`, since a directory/database may contain credentials or unrelated data.
-There is no second vendor-specific repository interface to implement.
-
-```ts
-import { Layer } from 'effect';
-import { PersistentState } from '@systemcontrol/linux/persistent-state.ts';
-import { StateStorage } from '@systemcontrol/linux/state-storage.ts';
-import * as Files from '@systemcontrol/linux/state-storage-file.ts';
-
-const MemoryState = PersistentState.layer.pipe(Layer.provide(StateStorage.layerMemory));
-const FileState = PersistentState.layer.pipe(Layer.provide(Files.layer('./data')));
-```
-
-`layerMemory` reuses Effect's `KeyValueStore.layerMemory`; it has no custom memory
-implementation. The file adapter is application-specific because existing JSON
-paths and atomic temp-file/rename writes must survive this refactor. It creates
-0700 directories and 0600 files on mutation, without rewriting existing data on
-startup. Its keys are safe relative paths; `/`, `..`, empty segments, backslashes
-and NUL cannot escape the configured root. `remove` affects exactly one key.
-
-Any existing `KeyValueStore` Layer can be used through the bridge:
-
-```ts
-import * as KeyValueStore from 'effect/persistence/KeyValueStore';
-
-const Storage = StateStorage.layerKeyValueStore.pipe(
-  Layer.provide(KeyValueStore.layerSql({ table: 'streamdeck_state' })),
-);
-// Supply a SqlClient driver Layer to Storage, then use it at the app root.
-```
-
-For Redis or another SDK, provide `Layer.effect(StateStorage, ...)` returning
-those three effectful operations. Acquire clients with `Effect.acquireRelease`
-inside the Layer, translate transport errors to `KeyValueStoreError`, and bound
-network calls using the client's timeout settings. Supply `undefined` for a
-missing key and make removal idempotent. No Redis/Postgres client is installed
-or connected by this change. SQL above is an upstream integration point.
-
-`modify` serializes read/validate/write across **one shared PersistentState
-instance**. This protects notes and preferences across local consumers, including
-separate service instances. It is not a cross-process CAS or SQL transaction;
-shared Redis/Postgres deployment with concurrent application writers would need
-a transactional/CAS extension. Do not nest document mutations inside a `modify`
-callback, since they share the same lock. Individual backend writes must be atomic.
-
-Research: Effect v4 already provides
-[KeyValueStore](https://effect.website/docs/v4/api/effect/persistence/KeyValueStore)
-and memory/file/SQL/Web Storage Layers. Its
-[Persistence](https://effect.website/docs/v4/api/effect/persistence/Persistence)
-stores request results with expiry, which fits caches rather than editable app
-documents. `Atom.kvs` is also present in the pinned Effect source, but its automatic
-UI writes do not match Studio's explicit Save flow. The implementation is checked
-against our pinned Effect **4.0.4**; these upstream APIs are marked unstable.
-
 ## Local notes and speech
 
-`Notes.layer(directory)` from `notes.ts` provides `read(id)`, `ensure(id, title)`,
-`save({ id, title, body, expectedRevision })` and `append(id, text)`. Notes use
-validated IDs, atomic JSON writes (0600 files, 0700 directory) and serialized
-mutations. A stale save returns `NoteError` with status 409. Retained APIs return
-503 after their scope closes. Studio stores them in `notes/` beside its profile;
-they are independent of layout saves and plugin activation. Pure schemas live in
-`notes-contract.ts` for UI/API reuse without platform dependencies.
+`Notes.layer(namespace = 'notes')` from `notes/notes.ts` provides `read(id)`,
+`ensure(id, title)`, `save({ id, title, body, expectedRevision })`, `append(id, text)`
+and `changes(id)`. Each note is the core `Store` document `notes/<id>`, so the
+Store's backend (memory, files, any `KeyValueStore`) decides where it lives. IDs are
+validated and mutations serialize per note; a stale save returns `NoteError` with
+status 409. Pure schemas live in `notes/contract.ts`.
 
-Studio uses `Notes.layerWithState()` / `makeWithState()` with its shared
-`PersistentState`. The directory-based constructors remain standalone convenience
-wrappers around the same service and file adapter.
-
-`Speech.layer` from `speech.ts` provides `capture(target, released)` and `activity`.
+`Speech.layer` from `notes/speech.ts` provides `capture(target, released)` and `activity`.
 The release Effect stops capture and starts transcription. Activity identifies the
 target note and phase (`idle`, `recording`, `transcribing`); overlapping jobs fail
 instead of queuing microphone access. The owning scope or caller can interrupt
@@ -307,7 +273,7 @@ processes; the real Handy command was smoke-tested with synthetic silent audio.
 
 ## Dot call control
 
-`DotCall.layer` in `dot-call.ts` offers `call`, `hangup`, `toggle`, `state`,
+`DotCall.layer` in `openai/dot-call.ts` offers `call`, `hangup`, `toggle`, `state`,
 `snapshot`, `observe`, `refresh` and `view` (status plus `elapsedSeconds`). Inject
 `DotCallBackend` into `DotCall.serviceLayer` to bind a real client API. Every read
 and command response is validated. Acquisition, observation and refreshing never
@@ -343,62 +309,10 @@ explicit hangup changes that lifecycle. This differs from hold-to-talk's tempora
 capture session. No audio processing, microphone permissions, credentials or
 private OpenAI app storage are managed by this service.
 
-## Shared action catalogue and transports
+## Counters
 
-`actions.ts` defines an Effect `ActionCatalog` with input/output Schemas,
-capabilities, dynamic field choices and an error contract. `system-actions.ts`
-registers adapters without executing commands. Capture services at the application
-root, then reuse the catalogue for plugins, scripts and transports:
-
-```ts
-const actions = yield * Actions.make;
-yield * SystemActions.install(actions); // Provide the system services to this Effect.
-const descriptors = yield * actions.catalogue;
-const capability = yield * actions.capability('obs.scene');
-const scenes = yield * actions.choices('obs.scene', 'sceneName');
-// Explicit operation, only in response to the caller's request:
-// yield* actions.invoke('obs.scene', { sceneName: 'Desktop' });
-```
-
-`define` registers custom actions with Schemas, `run`, optional `available` and
-`choices`. Calls reject excess/invalid input and validate encoded output. Each
-invocation has its own resource scope and is also owned by the catalogue scope.
-Diagnostics retain the last 256 action identifiers, timing, outcome and error
-codes, without prompts, arguments, tokens or results.
-
-Studio mounts this same catalogue on its loopback server:
-
-| Endpoint                                                   | Contract                                                               |
-| ---------------------------------------------------------- | ---------------------------------------------------------------------- |
-| `GET /api/system/actions`                                  | Action descriptors and input/output/error JSON Schemas                 |
-| `GET /api/system/choices?action=obs.scene&field=sceneName` | Dynamic choices; free text remains possible offline                    |
-| `POST /api/system/invoke`                                  | `{ action, input }` → `{ result }`; typed error code on failure        |
-| `GET /api/system/diagnostics`                              | Bounded operation diagnostics                                          |
-| `GET/POST /api/system/integrations`                        | Independent persisted integration activation                           |
-| `/mcp`                                                     | Effect's Streamable HTTP MCP adapter over these exact action instances |
-
-Browser mutations require the allowed `Origin` and `x-streamdeck-studio: 1`.
-MCP validates browser origins and uses its standard client negotiation/headers;
-non-browser MCP clients can use `http://127.0.0.1:3900/mcp`. Nothing edits a client
-configuration automatically. Tools wrap their declared output in `{ result }`.
-No second audio, desktop or media runtime is started by connecting a client.
-
-## Integration activation and reference state
-
-`IntegrationControl` stores audio/media/desktop/discord/obs/appearance/dot/codex/text
-activation through `PersistentState`. Supply it before constructing system Layers.
-Disabling a presentation only closes that presentation; disabling an integration
-suspends polls, closes sessions and interrupts in-flight operations. Re-enabling
-uses the same stable service API and resumes recovery. The Diagnostic tab exposes
-these controls separately from the plugin toggles.
-
-`runtime.integrationsLayer` now composes Spotify, media, Discord, Desktop, OBS,
-appearance, Dot calls, Codex prompts and text transforms. Its `MprisRegistry`
-shares one managed controller per D-Bus player. OBS follows output, scene and
-input mute events rather than deriving recording state from connection state.
-
-`Counters.make(key)` is the reference stateful system service. `initial(id, start,
-version?)` reads the hydrated cache; `increment` atomically persists before
-publishing its new count. Studio injects the same instance into native shortcuts,
-the counter plugin and the action catalogue. Configuration epochs prevent a reset
-from reviving an older value, without requiring a multi-document transaction.
+`Counters.layer(key)` keeps every counter in one core `Store` document
+(`plugins/counter/state.v1`, shape `{ [id]: { start, count, version? } }`).
+`increment(id, start, version?)` persists before publishing the new count, and
+`changes` streams it. A counter restarts from `start` when its start or version
+changes, so a reconfigured tile never revives an older value.

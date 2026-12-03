@@ -1,24 +1,8 @@
-import {
-  Effect,
-  Fiber,
-  Option,
-  PubSub,
-  Ref,
-  Result,
-  Semaphore,
-  Stream,
-  type Duration,
-} from 'effect';
-import { IntegrationControl } from './integration-control.ts';
+import { Effect, Fiber, PubSub, Ref, Result, Semaphore, Stream, type Duration } from 'effect';
 
 /** A scoped snapshot plus a broadcast stream. Subscribe before reading the initial value. */
-export const make = <A, E>(initial: E, integration?: string) =>
+export const make = <A, E>(initial: E) =>
   Effect.gen(function* () {
-    const control = yield* Effect.serviceOption(IntegrationControl);
-    const enabled =
-      integration && Option.isSome(control)
-        ? control.value.enabled(integration)
-        : Effect.succeed(true);
     const owner = yield* Effect.scope;
     const current = yield* Ref.make<Result.Result<A, E>>(Result.fail(initial));
     const events = yield* Effect.acquireRelease(
@@ -32,22 +16,12 @@ export const make = <A, E>(initial: E, integration?: string) =>
       }).pipe(Effect.andThen(Ref.set(current, Result.fail(initial)))),
     );
     // An operation belongs both to its caller and to the service's lifetime.
-    const guard = <B>(operationInput: Effect.Effect<B, E>) =>
-      Effect.gen(function* () {
-        if (closed || !(yield* enabled)) return yield* Effect.fail(initial);
-        const operation =
-          integration && Option.isSome(control)
-            ? Effect.raceFirst(
-                operationInput,
-                control.value.until(integration, false).pipe(Effect.andThen(Effect.fail(initial))),
-              )
-            : operationInput;
-        return yield* Effect.acquireUseRelease(
-          Effect.forkIn(operation, owner),
-          Fiber.join,
-          Fiber.interrupt,
-        );
-      });
+    const guard = <B>(operation: Effect.Effect<B, E>) =>
+      Effect.suspend(() =>
+        closed
+          ? Effect.fail(initial)
+          : Effect.acquireUseRelease(Effect.forkIn(operation, owner), Fiber.join, Fiber.interrupt),
+      );
     const publish = (value: Result.Result<A, E>) =>
       Effect.suspend(() =>
         closed
@@ -60,54 +34,26 @@ export const make = <A, E>(initial: E, integration?: string) =>
     const observe = Stream.unwrap(
       Effect.gen(function* () {
         const subscription = yield* PubSub.subscribe(events);
-        const snapshot = Effect.flatMap(enabled, (active) =>
-          active ? Ref.get(current) : Effect.succeed(Result.fail(initial)),
+        const first = yield* Ref.get(current);
+        return Stream.concat(
+          Stream.succeed(first),
+          Stream.fromEffectRepeat(PubSub.take(subscription)),
         );
-        const first = yield* snapshot;
-        const updates = Stream.fromEffectRepeat(PubSub.take(subscription)).pipe(
-          Stream.mapEffect((value) =>
-            Effect.map(enabled, (active) => (active ? value : Result.fail(initial))),
-          ),
-        );
-        const changes =
-          integration && Option.isSome(control)
-            ? control.value.changes.pipe(Stream.mapEffect(() => snapshot))
-            : Stream.empty;
-        return Stream.concat(Stream.succeed(first), Stream.merge(updates, changes));
       }),
     );
     return {
-      snapshot: Effect.flatMap(enabled, (active) =>
-        active ? Ref.get(current) : Effect.succeed(Result.fail(initial)),
-      ),
+      snapshot: Ref.get(current),
       state: guard(Effect.flatMap(Ref.get(current), Effect.fromResult)),
       observe,
       publish,
       guard,
-      session: <B, E2, R>(operation: Effect.Effect<B, E2, R>) =>
-        integration && Option.isSome(control)
-          ? Effect.andThen(
-              control.value.until(integration, true),
-              Effect.raceFirst(
-                operation,
-                control.value
-                  .until(integration, false)
-                  .pipe(Effect.andThen(publish(Result.fail(initial)))),
-              ),
-            )
-          : operation,
     };
   });
 
 /** The Layer's scope owns the sole polling fiber, including its final interruption. */
-export const polling = <A, E>(
-  read: Effect.Effect<A, E>,
-  interval: Duration.Input,
-  initial: E,
-  integration?: string,
-) =>
+export const polling = <A, E>(read: Effect.Effect<A, E>, interval: Duration.Input, initial: E) =>
   Effect.gen(function* () {
-    const store = yield* make<A, E>(initial, integration);
+    const store = yield* make<A, E>(initial);
     const reads = yield* Semaphore.make(1);
     const refresh = store.guard(
       Semaphore.withPermits(
@@ -127,3 +73,7 @@ export const polling = <A, E>(
     );
     return { ...store, refresh };
   });
+
+/** A service's observed Results as a source: values, failing on the first unavailability so the Registry retries. */
+export const values = <A, E>(observe: Stream.Stream<Result.Result<A, E>>) =>
+  Stream.mapEffect(observe, Effect.fromResult);

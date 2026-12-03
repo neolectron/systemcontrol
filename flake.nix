@@ -13,9 +13,9 @@
     {
       packages.${system} = {
         default = package;
-        streamdeck-studio = package;
+        systemcontrol = package;
       };
-      checks.${system}.streamdeck-studio = package;
+      checks.${system}.systemcontrol = package;
 
       # Builds with the importing configuration's packages, so a host that sets
       # `inputs.nixpkgs.follows` gets the same glibc and native libraries.

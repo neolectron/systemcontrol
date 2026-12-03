@@ -1,0 +1,127 @@
+import * as Action from '@systemcontrol/core/Action.ts';
+import * as Plugin from '@systemcontrol/core/Plugin.ts';
+import * as Source from '@systemcontrol/core/Source.ts';
+import { Store } from '@systemcontrol/core/Store.ts';
+import { Effect, Schema, Stream, SubscriptionRef } from 'effect';
+import { Deck, Status } from '../device/Deck.ts';
+import { DeckState } from '../deck/DeckState.ts';
+import { page } from '../deck/Profile.ts';
+
+const Percent = Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 100 }));
+const Settings = Schema.Struct({ brightness: Percent });
+
+const CurrentPage = Source.make('deck.page', {
+  title: 'Current page',
+  description: 'The page the deck shows.',
+  icon: 'layout-grid',
+  value: Schema.Struct({ id: Schema.String, name: Schema.String, depth: Schema.Int }),
+  present: (current) => ({ icon: 'layout-grid', title: 'Page', value: current.name }),
+});
+const Connection = Source.make('deck.status', {
+  title: 'Deck connection',
+  description: 'Whether the Stream Deck is plugged in, and which model it is.',
+  icon: 'usb',
+  value: Status,
+  present: (status) =>
+    status._tag === 'Connected'
+      ? { icon: 'usb', title: status.model, value: 'Connected', tone: 'positive' }
+      : { icon: 'unplug', title: 'Stream Deck', value: 'Unplugged', tone: 'warning' },
+});
+const Brightness = Source.make('deck.brightness', {
+  title: 'Brightness',
+  description: 'The deck backlight, in percent.',
+  icon: 'sun',
+  value: Percent,
+  present: (percent) => ({
+    icon: 'sun',
+    title: 'Brightness',
+    value: `${percent} %`,
+    progress: percent / 100,
+  }),
+});
+
+export const plugin = Plugin.make('deck', {
+  title: 'Stream Deck',
+  description: 'Pages, folders and backlight of the Stream Deck.',
+  icon: 'layout-grid',
+  actions: [
+    Action.make('deck.open-page', {
+      title: 'Open page',
+      description: 'Shows a page; Back returns to the page before it.',
+      icon: 'folder-open',
+      input: Schema.Struct({ page: Schema.String }),
+    }),
+    Action.make('deck.back', {
+      title: 'Back',
+      description: 'Returns to the previous page.',
+      icon: 'arrow-left',
+      feedback: () => Source.ref(CurrentPage, {}),
+    }),
+    Action.make('deck.home', {
+      title: 'Home',
+      description: 'Returns to the home page.',
+      icon: 'house',
+    }),
+    Action.make('deck.set-brightness', {
+      title: 'Set brightness',
+      description: 'Sets the backlight, in percent.',
+      icon: 'sun',
+      input: Schema.Struct({ percent: Percent }),
+      feedback: () => Source.ref(Brightness, {}),
+    }),
+    Action.make('deck.adjust-brightness', {
+      title: 'Adjust brightness',
+      description: 'Changes the backlight by a number of percent; made for a dial.',
+      icon: 'sun',
+      input: Schema.Struct({ delta: Schema.Int }),
+      feedback: () => Source.ref(Brightness, {}),
+    }),
+  ],
+  sources: [CurrentPage, Connection, Brightness],
+});
+
+export const layer = plugin.toLayer(
+  Effect.gen(function* () {
+    const deck = yield* Deck;
+    const state = yield* DeckState;
+    const store = yield* Store;
+    const settings = store.document('deck/settings', Settings, { default: { brightness: 70 } });
+    const setBrightness = (percent: number) =>
+      settings.set({ brightness: Math.max(0, Math.min(100, percent)) }).pipe(Effect.orDie);
+    // Apply the saved backlight now and after every replug.
+    yield* SubscriptionRef.changes(deck.status).pipe(
+      Stream.filter((status) => status._tag === 'Connected'),
+      Stream.runForEach(() =>
+        Effect.flatMap(settings.get, (saved) => deck.brightness(saved.brightness)),
+      ),
+      Effect.orDie,
+      Effect.forkScoped,
+    );
+    yield* settings.changes.pipe(
+      Stream.runForEach((saved) => deck.brightness(saved.brightness)),
+      Effect.orDie,
+      Effect.forkScoped,
+    );
+    const navigate = (to: Parameters<typeof state.navigate>[0]) =>
+      state.navigate(to).pipe(Effect.orDie);
+    return {
+      'deck.open-page': (input) => navigate({ _tag: 'Open', page: input.page }),
+      'deck.back': () => navigate({ _tag: 'Back' }),
+      'deck.home': () => navigate({ _tag: 'Home' }),
+      'deck.set-brightness': ({ percent }) => setBrightness(percent),
+      'deck.adjust-brightness': ({ delta }) =>
+        Effect.flatMap(settings.get.pipe(Effect.orDie), (current) =>
+          setBrightness(current.brightness + delta),
+        ),
+      'deck.page': () =>
+        Stream.zipLatest(state.profile.changes, state.navigation.changes).pipe(
+          Stream.map(([profile, navigation]) => {
+            const current = page(profile, navigation);
+            return { id: current.id, name: current.name, depth: navigation.stack.length };
+          }),
+        ),
+      'deck.status': () => SubscriptionRef.changes(deck.status),
+      'deck.brightness': () => settings.changes.pipe(Stream.map((saved) => saved.brightness)),
+    };
+  }),
+);

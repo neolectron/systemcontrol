@@ -3,7 +3,7 @@ import { NodeCrypto } from '@effect/platform-node';
 import { Deferred, Effect, Ref, Redacted, Result, Schedule } from 'effect';
 import { JsonSocket, type Message } from '../src/json-socket.ts';
 import { IntegrationError } from '../src/errors.ts';
-import { make } from '../src/obs.ts';
+import { make } from '../src/obs/obs.ts';
 
 it.live(
   'OBS stays available offline, reconnects, correlates requests and cleans up on scope close',

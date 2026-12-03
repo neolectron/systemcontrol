@@ -1,0 +1,233 @@
+import * as Action from '@systemcontrol/core/Action.ts';
+import type { Face } from '@systemcontrol/core/Face.ts';
+import * as Plugin from '@systemcontrol/core/Plugin.ts';
+import * as Source from '@systemcontrol/core/Source.ts';
+import { Effect, Ref, Schema, Stream } from 'effect';
+import { keyForApplication } from '../media/spotify.ts';
+import * as State from '../state.ts';
+import { Audio, AudioError, type Application, type AudioState } from './audio.ts';
+import { MAX_MASTER_VOLUME_PERCENT, MAX_VOLUME_PERCENT } from './limits.ts';
+
+const Percent = Schema.Number.check(Schema.isFinite());
+const Target = Schema.String.annotate({
+  description:
+    '"master" for the default output, an application key listed by audio.streams, or "slot:<n>" for its n-th entry (from 0).',
+});
+const slotOf = (target: string) => {
+  const match = /^slot:(\d+)$/.exec(target);
+  return match ? Number(match[1]) : undefined;
+};
+
+/**
+ * Mixer order, as the old deck mixer: apps keep the slot they were first given,
+ * gaps close up, new apps join at the end and music players stay last.
+ */
+const last = (key: string) => keyForApplication(key) !== undefined;
+const resolve = (target: string, keys: ReadonlyArray<string>) => {
+  const slot = slotOf(target);
+  return slot === undefined ? target : (keys[slot] ?? target);
+};
+export const assign = (
+  previous: ReadonlyArray<string>,
+  applications: ReadonlyArray<Application>,
+): ReadonlyArray<string> => {
+  const present = new Set(applications.map(({ key }) => key));
+  const keys = previous.filter((key) => present.has(key));
+  for (const { key } of applications) if (!keys.includes(key)) keys.push(key);
+  return [...keys.filter((key) => !last(key)), ...keys.filter(last)];
+};
+const TargetInput = Schema.Struct({ target: Target });
+
+const AppStream = Schema.Struct({
+  key: Schema.String,
+  name: Schema.String,
+  volume: Percent,
+  muted: Schema.Boolean,
+  mixedMute: Schema.Boolean,
+  paused: Schema.Boolean,
+});
+const Output = Schema.Struct({ name: Schema.String, volume: Percent, muted: Schema.Boolean });
+const Level = Schema.Struct({
+  name: Schema.String,
+  volume: Percent,
+  muted: Schema.Boolean,
+  max: Percent,
+});
+type Level = typeof Level.Type;
+
+const levelFace = (level: Level): Face => ({
+  icon: level.muted ? 'volume-x' : level.volume === 0 ? 'volume' : 'volume-2',
+  title: level.name,
+  value: level.muted ? 'Muted' : `${Math.round(level.volume)} %`,
+  progress: Math.min(1, Math.max(0, level.volume / level.max)),
+  tone: level.muted ? 'danger' : 'neutral',
+});
+const levelOf = (state: AudioState, target: string): Level | null => {
+  if (target === 'master')
+    return state.master
+      ? {
+          name: 'Master',
+          volume: state.master.volume,
+          muted: state.master.muted,
+          max: MAX_MASTER_VOLUME_PERCENT,
+        }
+      : null;
+  const app = state.applications.find((candidate) => candidate.key === target);
+  return app
+    ? { name: app.name, volume: app.volume, muted: app.muted, max: MAX_VOLUME_PERCENT }
+    : null;
+};
+
+const Streams = Source.make('audio.streams', {
+  title: 'Audio streams',
+  description:
+    'Applications playing audio in mixer order (the order of "slot:<n>" targets), with their volume and mute state.',
+  value: Schema.Array(AppStream),
+  icon: 'audio-lines',
+  present: (streams) => ({
+    icon: 'audio-lines',
+    title: 'Audio',
+    value: streams.length === 1 ? '1 app' : `${streams.length} apps`,
+  }),
+});
+const OutputSource = Source.make('audio.output', {
+  title: 'Audio output',
+  description: 'The default output device with its volume and mute state.',
+  value: Schema.NullOr(Output),
+  icon: 'speaker',
+  present: (output) =>
+    output
+      ? levelFace({
+          name: 'Master',
+          volume: output.volume,
+          muted: output.muted,
+          max: MAX_MASTER_VOLUME_PERCENT,
+        })
+      : { icon: 'speaker', title: 'Master', value: 'No output', tone: 'warning' },
+});
+const Volume = Source.make('audio.volume', {
+  title: 'Volume',
+  description: 'Volume and mute state of the master output, of an application or of a mixer slot.',
+  input: TargetInput,
+  value: Schema.NullOr(Level),
+  icon: 'volume-2',
+  present: (level, { target }) =>
+    level
+      ? levelFace(level)
+      : slotOf(target) === undefined
+        ? { icon: 'volume-x', title: target, value: 'Silent', tone: 'neutral' }
+        : { title: 'No app', tone: 'neutral' },
+});
+
+const feedback = ({ target }: { readonly target: string }) => Source.ref(Volume, { target });
+const SetVolume = Action.make('audio.set-volume', {
+  title: 'Set volume',
+  description: `Sets the volume of the master output (0-${MAX_MASTER_VOLUME_PERCENT} %) or of an application (0-${MAX_VOLUME_PERCENT} %).`,
+  input: Schema.Struct({
+    target: Target,
+    volume: Percent.check(Schema.isBetween({ minimum: 0, maximum: MAX_VOLUME_PERCENT })),
+  }),
+  error: AudioError,
+  icon: 'volume-2',
+  feedback,
+});
+const AdjustVolume = Action.make('audio.adjust-volume', {
+  title: 'Adjust volume',
+  description:
+    'Changes the volume of the master output or of an application by a relative amount in percent.',
+  input: Schema.Struct({ target: Target, delta: Percent }),
+  error: AudioError,
+  icon: 'volume-2',
+  feedback,
+});
+const SetMute = Action.make('audio.set-mute', {
+  title: 'Set mute',
+  description: 'Mutes or unmutes the master output or every stream of an application.',
+  input: Schema.Struct({ target: Target, muted: Schema.Boolean }),
+  error: AudioError,
+  icon: 'volume-x',
+  feedback,
+});
+const ToggleMute = Action.make('audio.toggle-mute', {
+  title: 'Toggle mute',
+  description: 'Mutes or unmutes the master output or an application.',
+  input: TargetInput,
+  error: AudioError,
+  icon: 'volume-x',
+  feedback,
+});
+
+export const plugin = Plugin.make('audio', {
+  title: 'Audio',
+  description: 'Master and per-application volume through PipeWire.',
+  icon: 'volume-2',
+  actions: [SetVolume, AdjustVolume, SetMute, ToggleMute],
+  sources: [Streams, OutputSource, Volume],
+});
+
+export const layer = plugin.toLayer(
+  Effect.gen(function* () {
+    const audio = yield* Audio;
+    const order = yield* Ref.make<ReadonlyArray<string>>([]);
+    const ordered = (state: AudioState) =>
+      Ref.updateAndGet(order, (previous) => assign(previous, state.applications));
+    const states = State.values(audio.observe).pipe(
+      Stream.mapEffect((state) => Effect.map(ordered(state), (keys) => ({ state, keys }))),
+    );
+    const appKey = (target: string) =>
+      slotOf(target) === undefined
+        ? Effect.succeed(target)
+        : Effect.map(Effect.flatMap(audio.state, ordered), (keys) => resolve(target, keys));
+    const master = (change: { readonly delta: number; readonly toggles: number }) =>
+      Effect.flatMap(audio.master, (target) =>
+        target
+          ? audio.changeMaster(target, change)
+          : Effect.fail(
+              new AudioError({ operation: 'master', message: 'Default audio output unavailable.' }),
+            ),
+      );
+    const change = (target: string, delta: number, toggles: number) =>
+      target === 'master'
+        ? master({ delta, toggles })
+        : Effect.flatMap(appKey(target), (app) => audio.change(app, { delta, toggles }));
+    return {
+      'audio.set-volume': ({ target, volume }) =>
+        target === 'master'
+          ? audio.setMasterVolume(volume)
+          : Effect.flatMap(appKey(target), (app) => audio.setVolume(app, volume)),
+      'audio.adjust-volume': ({ target, delta }) => change(target, delta, 0),
+      'audio.set-mute': ({ target, muted }) =>
+        target === 'master'
+          ? audio.setMasterMuted(muted)
+          : Effect.flatMap(appKey(target), (app) => audio.setMuted(app, muted)),
+      'audio.toggle-mute': ({ target }) => change(target, 0, 1),
+      'audio.streams': () =>
+        states.pipe(
+          Stream.map(({ state, keys }) =>
+            keys.flatMap((app) =>
+              state.applications
+                .filter((candidate) => candidate.key === app)
+                .map(({ key, name, volume, muted, mixedMute, paused }) => ({
+                  key,
+                  name,
+                  volume,
+                  muted,
+                  mixedMute,
+                  paused,
+                })),
+            ),
+          ),
+        ),
+      'audio.output': () =>
+        states.pipe(
+          Stream.map(({ state }) =>
+            state.master
+              ? { name: state.master.name, volume: state.master.volume, muted: state.master.muted }
+              : null,
+          ),
+        ),
+      'audio.volume': ({ target }) =>
+        states.pipe(Stream.map(({ state, keys }) => levelOf(state, resolve(target, keys)))),
+    };
+  }),
+);

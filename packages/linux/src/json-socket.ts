@@ -2,6 +2,7 @@ import { NodeSocket } from '@effect/platform-node';
 import { Context, Deferred, Effect, Layer, Scope, Schema, type Duration } from 'effect';
 import { Socket } from 'effect/socket';
 
+import * as Json from '@systemcontrol/core/Json.ts';
 import { IntegrationError } from './errors.ts';
 export type Message = Readonly<Record<string, unknown>>;
 const decode = Schema.decodeUnknownEffect(Schema.Record(Schema.String, Schema.Unknown));
@@ -33,16 +34,17 @@ export class JsonSocket extends Context.Service<
           Effect.forever(
             Effect.gen(function* () {
               for (const frame of yield* reader.pull) {
-                const value = yield* Effect.try({
-                  try: () =>
-                    JSON.parse(typeof frame === 'string' ? frame : new TextDecoder().decode(frame)),
-                  catch: () =>
-                    new IntegrationError({ message: 'Message WebSocket JSON invalide.' }),
-                });
+                const value = yield* Json.parse(
+                  typeof frame === 'string' ? frame : new TextDecoder().decode(frame),
+                ).pipe(
+                  Effect.mapError(
+                    () => new IntegrationError({ message: 'Invalid WebSocket JSON.' }),
+                  ),
+                );
                 yield* receive(
                   yield* decode(value).pipe(
                     Effect.mapError(
-                      () => new IntegrationError({ message: 'Message WebSocket invalide.' }),
+                      () => new IntegrationError({ message: 'Invalid WebSocket message.' }),
                     ),
                   ),
                 );
@@ -53,7 +55,7 @@ export class JsonSocket extends Context.Service<
               Deferred.fail(
                 failed,
                 new IntegrationError({
-                  message: 'Connexion WebSocket fermée ou protocole invalide.',
+                  message: 'WebSocket closed or sent invalid data.',
                 }),
               ),
             ),
@@ -62,10 +64,10 @@ export class JsonSocket extends Context.Service<
         return {
           send: (message: Message) =>
             writer
-              .write(JSON.stringify(message))
+              .write(Json.stringify(message))
               .pipe(
                 Effect.mapError(
-                  () => new IntegrationError({ message: 'Écriture WebSocket impossible.' }),
+                  () => new IntegrationError({ message: 'Could not write to the WebSocket.' }),
                 ),
               ),
           failure: Deferred.await(failed),
@@ -74,8 +76,7 @@ export class JsonSocket extends Context.Service<
         Effect.mapError(
           () =>
             new IntegrationError({
-              message:
-                'Connexion WebSocket impossible. Vérifie que l’application et son serveur sont démarrés.',
+              message: 'Could not connect: is the app and its WebSocket server running?',
             }),
         ),
         Effect.provide(NodeSocket.layerWebSocketConstructor),
@@ -105,7 +106,7 @@ export const requests = Effect.sync(() => {
       Effect.gen(function* () {
         if (pending.size >= 64)
           return yield* Effect.fail(
-            new IntegrationError({ message: 'Trop de requêtes en attente.' }),
+            new IntegrationError({ message: 'Too many pending requests.' }),
           );
         const waiter = yield* Deferred.make<Message, IntegrationError>();
         pending.set(id, waiter);
@@ -116,7 +117,7 @@ export const requests = Effect.sync(() => {
             error instanceof IntegrationError
               ? error
               : new IntegrationError({
-                  message: 'Requête refusée, connexion perdue ou délai dépassé.',
+                  message: 'Request refused, connection lost or timed out.',
                 }),
           ),
           Effect.ensuring(

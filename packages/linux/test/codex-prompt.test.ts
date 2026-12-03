@@ -12,7 +12,7 @@ import {
   Result,
   Scope,
 } from 'effect';
-import { CodexBackend, CodexPrompt, codex, make } from '../src/codex-prompt.ts';
+import { CodexBackend, CodexPrompt, codex, make } from '../src/openai/codex-prompt.ts';
 import { IntegrationError } from '../src/errors.ts';
 
 const request = {

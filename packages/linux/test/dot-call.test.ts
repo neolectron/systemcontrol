@@ -12,7 +12,7 @@ import {
   Schema,
 } from 'effect';
 import { TestClock } from 'effect/testing';
-import { DotCallBackend, Status, idle, make } from '../src/dot-call.ts';
+import { DotCallBackend, Status, idle, make } from '../src/openai/dot-call.ts';
 import { IntegrationError } from '../src/errors.ts';
 
 const fixture = Effect.gen(function* () {

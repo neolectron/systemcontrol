@@ -1,8 +1,8 @@
-import { Data } from 'effect';
+import { Schema } from 'effect';
 
-export class IntegrationError extends Data.TaggedError('IntegrationError')<{
-  readonly message: string;
-}> {}
+export class IntegrationError extends Schema.TaggedError<IntegrationError>()('IntegrationError', {
+  message: Schema.String,
+}) {}
 
 export const invariant = <A>(value: A, operation: string): NonNullable<A> => {
   if (value === undefined || value === null)

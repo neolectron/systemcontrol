@@ -1,8 +1,8 @@
 import { Deferred, Effect, Layer, Ref } from 'effect';
 import { IntegrationError } from '../src/errors.ts';
 import { type Message } from '../src/json-socket.ts';
-import { DiscordTransport } from '../src/discord-ipc.ts';
-import type { VoiceState } from '../src/discord-rpc.ts';
+import { DiscordTransport } from '../src/discord/ipc.ts';
+import type { VoiceState } from '../src/discord/rpc.ts';
 export const discord = Effect.gen(function* () {
   const state = yield* Ref.make({ mute: true, deaf: false });
   const sent: Array<Message> = [];

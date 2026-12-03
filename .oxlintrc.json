@@ -10,7 +10,7 @@
     "**/dist/**",
     "**/node_modules/**"
   ],
-  "plugins": ["oxc", "typescript", "unicorn", "import", "promise", "react", "jsx-a11y"],
+  "plugins": ["oxc", "typescript", "unicorn", "import", "promise"],
   "categories": {
     "correctness": "error",
     "suspicious": "error",
@@ -30,21 +30,11 @@
         "argsIgnorePattern": "^_"
       }
     ],
-    "jsx-a11y/prefer-tag-over-role": "off",
     "typescript/no-explicit-any": "error",
     "typescript/no-import-type-side-effects": "error",
     "typescript/no-non-null-assertion": "error",
     "typescript/no-unsafe-function-type": "error",
     "typescript/prefer-ts-expect-error": "error",
-    "react/react-in-jsx-scope": "off",
-    "react/rules-of-hooks": "error",
-    "react/exhaustive-effect-dependencies": "off",
-    "react/static-components": "off",
-    "react/refs": "off",
-    "react/set-state-in-effect": "off",
-    "react/jsx-no-useless-fragment": "error",
-    "react/no-unescaped-entities": "error",
-    "react/jsx-no-constructed-context-values": "warn",
     "import/no-default-export": "warn",
     "import/no-duplicates": "error",
     "import/no-unassigned-import": [
@@ -59,16 +49,31 @@
     "unicorn/prefer-modern-math-apis": "error",
     "unicorn/prefer-query-selector": "error",
     "unicorn/prefer-event-target": "error",
-    "no-restricted-imports": [
-      "error",
-      {
-        "patterns": [
-          {
-            "regex": "^(?:node:|(?:fs(?:/.*)?|path|child_process|os|http|https|net|tls|crypto|worker_threads)$)",
-            "message": "Use Effect platform services for platform I/O."
-          }
-        ]
+    "effect/noNodeBuiltinImport": "error",
+    "effect/noGlobals": "error",
+    "effect/noModulePathFacts": "error",
+    "effect/noEffectDo": "error",
+    "effect/noEffectBind": "error",
+    "effect/noNewPromise": "error",
+    "effect/noManagedRuntimeInEffect": "error",
+    "effect/noModuleMocks": "error",
+    "effect/noEffectRunInTests": "error",
+    "effect/noRunCollectOnUnboundedStream": "error",
+    "oxc/no-map-spread": "off"
+  },
+  "jsPlugins": ["oxlint-plugin-effect/plugin"],
+  "overrides": [
+    {
+      "files": ["**/web/main.ts"],
+      "rules": {
+        "effect/noGlobals": "off"
       }
-    ]
-  }
+    },
+    {
+      "files": ["**/streamdeck/src/main.ts"],
+      "rules": {
+        "effect/noNodeBuiltinImport": "off"
+      }
+    }
+  ]
 }

@@ -12,8 +12,8 @@ import {
   Scope,
   Exit,
 } from 'effect';
-import { TextTransform, TextModel, codex } from '../src/text-transform.ts';
-import { SelectionBackend, make, wayland, type Selection } from '../src/text-selection.ts';
+import { TextTransform, TextModel, codex } from '../src/openai/text-transform.ts';
+import { SelectionBackend, make, wayland, type Selection } from '../src/openai/text-selection.ts';
 import { IntegrationError } from '../src/errors.ts';
 
 const original = { window: 7, text: '  Bonjour 👋\nLe monde.  ' };
@@ -64,11 +64,11 @@ it.effect(
               messages.push(message);
             }),
           ),
-          'Texte remplacé.',
+          'Text replaced.',
         );
         assert.deepStrictEqual(calls, [[original.text, 'Translate to English.']]);
         assert.deepStrictEqual(pasted, [{ selection: original, text: 'Hello 👋\nWorld.' }]);
-        assert.deepStrictEqual(messages, ['Transformation en cours…']);
+        assert.deepStrictEqual(messages, ['Transforming…']);
       }),
     ),
 );

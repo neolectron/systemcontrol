@@ -1,12 +1,12 @@
 import { assert, it } from '@effect/vitest';
 import { NodeCrypto, NodeServices, NodeSocketServer } from '@effect/platform-node';
 import { ConfigProvider, Deferred, Effect, Fiber, FileSystem, Layer, Redacted } from 'effect';
-import { authorize, DiscordOAuth, make, makeOAuth } from '../src/discord-connection.ts';
+import { authorize, DiscordOAuth, make, makeOAuth } from '../src/discord/connection.ts';
 import { HttpClient, HttpClientResponse, type HttpClientRequest } from 'effect/http';
-import { Decoder, DiscordTransport, encode } from '../src/discord-ipc.ts';
+import { Decoder, DiscordTransport, encode } from '../src/discord/ipc.ts';
 import { IntegrationError } from '../src/errors.ts';
 import { type Message } from '../src/json-socket.ts';
-import { rpcError } from '../src/discord-rpc-error.ts';
+import { rpcError } from '../src/discord/rpc-error.ts';
 
 const transport = (denied = false) => {
   const sent: Array<Message> = [];
@@ -91,30 +91,30 @@ it.effect(
         message: 'OAuth2 Error: invalid_request: Missing "redirect_uri" in request.',
       });
       assert.ok(missing.message.includes('(5000)'));
-      assert.ok(missing.message.includes('URI de redirection'));
+      assert.ok(missing.message.includes('missing redirect URI'));
       assert.ok(!missing.message.includes('testeur'));
       assert.ok(
         rpcError('AUTHORIZE', {
           code: 5000,
           message: 'Redirect URI cannot be used in the RPC OAuth2 Authorization flow',
-        }).message.includes('interdit un redirect_uri explicite'),
+        }).message.includes('rejects an explicit redirect_uri'),
       );
       assert.ok(
         rpcError('AUTHORIZE', {
           code: 5000,
           message: 'OAuth2 Error: invalid_scope: private-secret',
-        }).message.includes('Scopes OAuth refusés'),
+        }).message.includes('OAuth scopes refused'),
       );
       assert.ok(
         rpcError('AUTHENTICATE', { code: 4009, message: 'private-access-token' }).message.includes(
-          'Jeton OAuth invalide',
+          'token invalid or revoked',
         ),
       );
-      assert.ok(rpcError('AUTHORIZE', { code: 4007 }).message.includes('Application ID invalide'));
+      assert.ok(rpcError('AUTHORIZE', { code: 4007 }).message.includes('invalid application ID'));
       assert.strictEqual(
         rpcError('AUTHORIZE', { code: 9999, message: 'DO NOT EXPOSE', token: 'private-token' })
           .message,
-        'Discord RPC AUTHORIZE (9999) : Commande refusée par Discord.',
+        'Discord RPC AUTHORIZE (9999): command refused.',
       );
     }),
 );
@@ -188,7 +188,7 @@ it.live(
               const reader = yield* socket.reader;
               const writer = yield* socket.writer;
               const decoder = new Decoder();
-              yield* Effect.forever(
+              return yield* Effect.forever(
                 Effect.gen(function* () {
                   for (const chunk of yield* reader.pull)
                     for (const frame of decoder.push(
@@ -294,7 +294,7 @@ it.live('IPC discovery fails clearly without dialing unrelated sockets', () =>
       const result = yield* Effect.result(api.connect('123456', () => Effect.void));
       assert.strictEqual(result._tag, 'Failure');
       if (result._tag === 'Failure')
-        assert.ok(result.failure.message.includes('Socket Discord introuvable'));
+        assert.ok(result.failure.message.includes('Discord is not running'));
     }),
   ).pipe(
     Effect.provide(DiscordTransport.layer),

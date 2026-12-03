@@ -1,10 +1,12 @@
 import { assert, it } from '@effect/vitest';
 import { NodeCrypto, NodeServices } from '@effect/platform-node';
-import { ConfigProvider, Effect, FileSystem, Ref, Result } from 'effect';
+import { ConfigProvider, Effect, FileSystem, Layer, Ref, Result } from 'effect';
 import { TestClock } from 'effect/testing';
-import { DesktopBackend, discover, make, type Window } from '../src/desktop.ts';
+import { Desktop, DesktopBackend, discover, make, type Window } from '../src/desktop/desktop.ts';
+import * as DesktopPlugin from '../src/desktop/plugin.ts';
 import { IntegrationError } from '../src/errors.ts';
-import { make as makeIcons } from '../src/desktop-icons.ts';
+import { DesktopIcons, make as makeIcons } from '../src/desktop/icons.ts';
+import { first, ready, registryOf } from './registry-fixture.ts';
 
 const application = {
   id: 'discord.desktop',
@@ -199,4 +201,67 @@ it.live('desktop icons resolve XDG SVG/PNG and absolute files with bounded, cach
   ).pipe(
     Effect.provide([NodeServices.layer, NodeCrypto.layerSecureRandom, NodeCrypto.layerDigest]),
   ),
+);
+
+it.effect(
+  'desktop plugin opens apps and shows app state and the active window through the Registry',
+  () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const windows = yield* Ref.make<ReadonlyArray<Window>>([
+          { id: 4, app_id: 'kitty', title: 'shell', is_focused: true },
+        ]);
+        const backend = Layer.succeed(DesktopBackend, {
+          applications: Effect.succeed([{ ...application, icon: 'discord' }]),
+          windows: Ref.get(windows),
+          launch: () =>
+            Ref.set(windows, [
+              { id: 4, app_id: 'kitty', title: 'shell' },
+              { id: 9, app_id: 'discord', title: 'Friends', is_focused: true },
+            ]),
+          focus: () => Effect.die('Unexpected focus'),
+        });
+        const icons = Layer.succeed(DesktopIcons, {
+          resolve: (name) =>
+            Effect.succeed(
+              name === 'discord'
+                ? { bytes: new TextEncoder().encode('<svg/>'), contentType: 'image/svg+xml' }
+                : undefined,
+            ),
+        });
+        const registry = yield* registryOf(
+          DesktopPlugin.layer.pipe(
+            Layer.provide(Desktop.serviceLayer),
+            Layer.provide(Layer.mergeAll(backend, icons)),
+          ),
+        );
+        assert.deepStrictEqual(yield* first(registry.face('desktop.open-app', target)), [
+          ready({
+            title: 'Discord',
+            value: 'Closed',
+            tone: 'neutral' as const,
+            image: 'data:image/svg+xml;base64,PHN2Zy8+',
+          }),
+        ]);
+        assert.strictEqual(yield* registry.invoke('desktop.open-app', target), 'launched');
+        yield* TestClock.adjust('1 second');
+        assert.deepStrictEqual(yield* first(registry.watch('desktop.active-window', {})), [
+          ready({
+            id: 9,
+            appId: 'discord',
+            title: 'Friends',
+            focused: true,
+            application: 'Discord',
+            icon: 'data:image/svg+xml;base64,PHN2Zy8+',
+          }),
+        ]);
+        assert.deepStrictEqual(yield* first(registry.watch('desktop.apps', {})), [
+          ready([{ id: 'discord.desktop', name: 'Discord', icon: 'discord' }]),
+        ]);
+        const invalid = yield* Effect.flip(
+          registry.invoke('desktop.open-app', { applications: [] }),
+        );
+        assert.strictEqual(invalid.reason, 'InvalidInput');
+      }),
+    ),
 );

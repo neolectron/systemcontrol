@@ -1,0 +1,80 @@
+import { Schema } from 'effect';
+
+/** A plugin action and its JSON input, as every adapter receives it. */
+export const Binding = Schema.Struct({
+  action: Schema.String,
+  input: Schema.Json,
+});
+export type Binding = typeof Binding.Type;
+
+/** An action or source whose face a tile shows. */
+export const Show = Schema.Struct({
+  operation: Schema.String,
+  input: Schema.Json,
+});
+export type Show = typeof Show.Type;
+
+/**
+ * One key. Each gesture runs its own action; `release` runs whenever the key
+ * comes back up (or the press is cancelled), so hold + release make a
+ * push-to-talk. The key shows `show`, or the face of its tap action (a toggle
+ * shows the state it toggles).
+ */
+export const Tile = Schema.Struct({
+  label: Schema.optional(Schema.String),
+  icon: Schema.optional(Schema.String),
+  tap: Schema.optional(Binding),
+  hold: Schema.optional(Binding),
+  double: Schema.optional(Binding),
+  release: Schema.optional(Binding),
+  show: Schema.optional(Show),
+});
+export type Tile = typeof Tile.Type;
+
+/**
+ * One dial and its touch-strip segment. Turning runs `turn` with the
+ * rotation merged into its input as `delta`; pressing the dial or tapping
+ * its segment runs `press`.
+ */
+export const Dial = Schema.Struct({
+  label: Schema.optional(Schema.String),
+  icon: Schema.optional(Schema.String),
+  turn: Schema.optional(Binding),
+  press: Schema.optional(Binding),
+  show: Schema.optional(Show),
+});
+export type Dial = typeof Dial.Type;
+
+export const PageId = Schema.String.check(Schema.isMinLength(1));
+
+/** A screenful of keys and dials. Folders are pages opened by `deck.open-page`. */
+export const Page = Schema.Struct({
+  id: PageId,
+  name: Schema.String,
+  /** Keys by index; a missing index is an empty key. */
+  keys: Schema.Record(Schema.String, Tile),
+  dials: Schema.Record(Schema.String, Dial),
+});
+export type Page = typeof Page.Type;
+
+export const Profile = Schema.Struct({
+  home: PageId,
+  pages: Schema.Array(Page),
+});
+export type Profile = typeof Profile.Type;
+
+const blank: Page = { id: 'home', name: 'Home', keys: {}, dials: {} };
+export const empty: Profile = { home: 'home', pages: [blank] };
+
+/** Where the deck is: the page stack, home first. Persisted, so a restart lands on the same page. */
+export const Navigation = Schema.Struct({ stack: Schema.Array(PageId) });
+export type Navigation = typeof Navigation.Type;
+
+export const page = (profile: Profile, navigation: Navigation): Page => {
+  const id = navigation.stack.at(-1) ?? profile.home;
+  return (
+    profile.pages.find((candidate) => candidate.id === id) ??
+    profile.pages.find((candidate) => candidate.id === profile.home) ??
+    blank
+  );
+};

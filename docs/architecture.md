@@ -1,0 +1,95 @@
+# Architecture
+
+systemcontrol is one Effect process that owns the Linux integrations, the
+Stream Deck and every way to drive them. Everything a user can do is a plugin
+operation; every surface (deck, web, CLI, MCP, HTTP) is an adapter over the
+same `Registry`.
+
+```
+            ┌──────────── adapters ────────────┐
+ Stream Deck   Web Studio    CLI     MCP    HTTP
+ (DeckHost)   (BrowserHost)  (effect/cli) (McpServer) (HttpRouter)
+      │            │ RPC/ws    │        │      │
+      └──── Deck engine ───────┴────────┴──────┘
+                      │
+                 core Registry  ◄── Plugin layers (linux/*, deck, …)
+                      │
+                 core Store  ◄── memory | files | any KeyValueStore
+```
+
+## Packages
+
+| package                     | owns                                                                                                                                                         |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `@systemcontrol/core`       | `Action`, `Source`, `Plugin`, `Registry`, `Face`, `Store`, adapters `Cli`, `Mcp`, `Http`. No platform code beyond Effect.                                    |
+| `@systemcontrol/linux`      | Domain services (one folder per domain: `dbus/`, `systemd/`, `power/`, `audio/`, …) and their plugins (`<domain>/plugin.ts`).                                |
+| `@systemcontrol/streamdeck` | Device drivers and hot-plug, the deck engine, `DeckHost` (effect/ui → Takumi), the shared deck views, the Studio web app and the `systemcontrol` executable. |
+
+## Plugins
+
+A plugin is a contract plus a Layer (see `packages/core/src/Plugin.ts`):
+
+- **Action**: an operation with Schemas for input, output and typed error,
+  `danger: 'confirm'` when adapters must ask first.
+- **Source**: live data as a Stream of Schema values for an input. The Registry
+  shares one subscription per (source, input), dedupes, reports
+  `Unavailable` on failure and retries.
+- **Face**: a source may `present` its value as a `Face` (icon, title, value
+  text, tone, progress). Faces are plain data, so a deck key, the web preview
+  and a terminal show the same thing. An action may name the source that
+  reflects it (`feedback`), so a toggle tile shows its state without setup.
+
+Adapters list the catalogue and call `Registry.invoke` / `Registry.watch` with
+JSON; Schemas validate at the edge. Nothing in an adapter knows a plugin.
+
+## Persistence
+
+`Store.document(key, schema)` gives a typed document with `get`, `set`,
+`modify` and `changes`. The backend is one Layer: memory (tests), atomic JSON
+files (default, `$XDG_STATE_HOME/systemcontrol`), or any Effect
+`KeyValueStore`. The profile, the navigation stack, plugin settings and
+counters all live there, so a restart or a replug restores the deck as it was.
+
+## Deck engine and rendering
+
+The deck is an effect/ui application. Components are the state machines:
+Schema'd Model, messages and a pure `update`; side effects are Commands
+(`RunAction`, `OpenPage`) and Subscriptions (device input, faces).
+
+- `DeckController` (server) owns navigation and gesture recognition
+  (press / hold / double press, with timers as Commands). Its view is
+  `DeckView`.
+- `DeckView` is a pure view function over a `DeckFrame` (resolved faces of
+  the current page's keys, dials and LCD segments), written with the `Html`
+  vocabulary and inline styles.
+- On the server it is mounted on `DeckHost`, an effect/ui `Renderer.Host`
+  that keeps a node tree, serialises each key's subtree to HTML on commit and
+  rasterises only the keys that changed with Takumi. Hardware input is
+  dispatched to the key elements' handlers, like a click in a browser.
+- In the browser the Studio mounts the same `DeckView` with `BrowserHost`
+  from the frame the engine streams over RPC, and sends clicks back as the
+  same input events. The preview and the device are two projections of one
+  state, so they cannot drift.
+
+Hot-plug: the device connection is a source. Unplugging keeps the engine
+running; replugging redraws every key from the host's current tree. The
+navigation stack is persisted, so a restart lands on the same page.
+
+## Studio (web)
+
+An effect/ui `Html` app served by Vite, talking to the engine over an
+`RpcGroup` on a websocket (`StudioRpcs`): catalogue, frame, profile load/save,
+input, invoke, watch. Sections: **Deck** (live preview, page list, key
+inspector with a searchable action palette), **Plugins** (every plugin, its
+actions and sources, run an action from its generated form), **Activity**
+(invocations and failures), **Settings** (device, storage).
+
+## Testing
+
+- core and linux: `@effect/vitest` with fake transports.
+- components: `Story` for update rules (`Story.explore` for orderings),
+  `Scene` for views, `Play` on `TestHost` for wired behaviour.
+- end to end: the engine with the mock deck and an in-memory Store, driven
+  through the RPC client exactly as the browser does, asserting what the
+  device received; plus a Playwright-free browser run of the Studio bundle
+  against that engine.

@@ -25,3 +25,12 @@ minimumReleaseAgeExclude:
   - '@takumi-rs/core-win32-x64-msvc@2.15.2'
   - '@takumi-rs/core@2.15.2'
   - '@takumi-rs/helpers@2.15.2'
+  - lucide@1.87.0
+  - '@effect/tsgo-darwin-arm64@0.74.4'
+  - '@effect/tsgo-darwin-x64@0.74.4'
+  - '@effect/tsgo-linux-arm64@0.74.4'
+  - '@effect/tsgo-linux-arm@0.74.4'
+  - '@effect/tsgo-linux-x64@0.74.4'
+  - '@effect/tsgo-win32-arm64@0.74.4'
+  - '@effect/tsgo-win32-x64@0.74.4'
+  - '@effect/tsgo@0.74.4'
