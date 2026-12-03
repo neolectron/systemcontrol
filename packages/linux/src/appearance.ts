@@ -78,13 +78,7 @@ export class AppearanceBackend extends Context.Service<
         set: (mode: Mode) =>
           Effect.gen(function* () {
             // The desktop owns its palette and app templates; no settings-file rewriting here.
-            if (backend === 'noctalia')
-              yield* run('noctalia-shell', [
-                'ipc',
-                'call',
-                'darkMode',
-                mode === 'dark' ? 'setDark' : 'setLight',
-              ]);
+            if (backend === 'noctalia') yield* run('noctalia', ['msg', 'theme-mode-set', mode]);
             // Publish the standard preference even when Noctalia's optional sync is disabled.
             yield* run('gsettings', [
               'set',

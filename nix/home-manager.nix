@@ -44,6 +44,8 @@ in
             pkgs.wl-clipboard
           ]
         }:${config.home.profileDirectory}/bin:/run/current-system/sw/bin"
+        # gsettings reads and writes org.gnome.desktop.interface color-scheme.
+        "GSETTINGS_SCHEMA_DIR=${pkgs.glib.getSchemaPath pkgs.gsettings-desktop-schemas}"
       ];
     };
     Install.WantedBy = [ "graphical-session.target" ];

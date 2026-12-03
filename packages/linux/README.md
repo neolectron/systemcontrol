@@ -164,7 +164,7 @@ follows external preference changes, publishes typed unavailability/recovery and
 stops on scope close; retained operations are revoked. Acquiring or observing the
 service never changes the theme.
 
-The default backend calls Noctalia's `darkMode.setDark` / `setLight` IPC, allowing
+The default backend calls `noctalia msg theme-mode-set dark|light`, allowing
 the shell to manage its own palette/templates, then publishes
 `org.gnome.desktop.interface color-scheme` through `gsettings`. Desktop portals
 expose this as `org.freedesktop.appearance/color-scheme` for applications following
