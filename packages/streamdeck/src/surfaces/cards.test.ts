@@ -105,3 +105,16 @@ function describe() {
     operations: [],
   };
 }
+
+it.effect('a meter draws its level inside the ring, and its peak as a brighter tick', () =>
+  Effect.gen(function* () {
+    const quiet = yield* draw(slot);
+    const playing = yield* draw({
+      ...slot,
+      face: { ...slot.face, meter: { level: 0.5, peak: 0.7 } },
+    });
+    assert.notInclude(quiet.html, 'deck-ring-meter');
+    assert.include(playing.html, 'deck-ring-meter');
+    assert.include(playing.html, 'deck-ring-peak');
+  }),
+);

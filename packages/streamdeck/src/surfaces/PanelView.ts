@@ -33,7 +33,13 @@ export const panelView = <M>(
       .class('deck-panel-gauge')
       .attr('style', vars({ d: Math.round(picture * 0.86) }))
       .children(
-        ring(h, turning.gauge, Math.round(picture * 0.86), turning.tone === 'danger'),
+        ring(
+          h,
+          turning.gauge,
+          Math.round(picture * 0.86),
+          turning.tone === 'danger',
+          turning.meter,
+        ),
         turning.value !== undefined &&
           h.span
             .class('deck-panel-gauge-value')

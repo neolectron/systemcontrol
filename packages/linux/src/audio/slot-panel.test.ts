@@ -2,6 +2,7 @@ import { assert, it } from '@effect/vitest';
 import { Store } from '@systemcontrol/core/store/Store.ts';
 import { Effect, FileSystem, Layer, Path } from 'effect';
 import * as AudioPlugin from './plugin.ts';
+import { AudioMeter } from './meter.ts';
 import { DesktopIcons } from '../desktop/icons.ts';
 import { MediaPlayers } from '../media/media.ts';
 import { MprisRegistry, make as makeRegistry } from '../media/mpris-registry.ts';
@@ -35,7 +36,9 @@ it.effect('a Spotify or Spotifast mixer slot opens a now-playing panel that load
         const mixer = audio([input(1, 'Discord', [65536]), input(2, player, [19661])]);
         const registry = yield* registryOf(
           Layer.mergeAll(
-            AudioPlugin.layer.pipe(Layer.provide([mixer.layer, noIcons, Store.layerMemory])),
+            AudioPlugin.layer.pipe(
+              Layer.provide([mixer.layer, noIcons, Store.layerMemory, AudioMeter.none]),
+            ),
             media,
           ),
         );

@@ -194,6 +194,12 @@
 .deck-ring-track {
   stroke: #3a3c46;
 }
+.deck-ring-meter {
+  stroke: rgb(255 255 255 / 38%);
+}
+.deck-ring-peak {
+  stroke: rgb(255 255 255 / 85%);
+}
 .deck-ring-dim {
   stroke: #8a8d98;
 }

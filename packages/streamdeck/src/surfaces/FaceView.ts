@@ -131,6 +131,7 @@ export const ring = <M>(
   gauge: NonNullable<Face['gauge']>,
   diameter: number,
   dim: boolean,
+  meter?: Face['meter'],
 ) => {
   const c = diameter / 2;
   const stroke = Math.max(3, Math.round(diameter * 0.09));
@@ -167,6 +168,23 @@ export const ring = <M>(
             ? path(arc(c, r, from, to), 'dim')
             : path(arc(c, r, from, to), 'level', levelColor((from + to) / 2, mark));
         }),
+      // The live level, a thin arc just inside, and its peak as a floating tick.
+      meter !== undefined &&
+        meter.level > 0.005 &&
+        path(
+          arc(c, r - stroke * 1.5, 0, meter.level),
+          'meter',
+          undefined,
+          Math.max(1.5, stroke * 0.4),
+        ),
+      meter !== undefined &&
+        meter.peak > 0.005 &&
+        path(
+          arc(c, r - stroke * 1.5, Math.max(0, meter.peak - 0.012), meter.peak),
+          'peak',
+          undefined,
+          Math.max(2, stroke * 0.6),
+        ),
       mark < 1 &&
         path(
           `M ${point(c, r - stroke, mark)} L ${point(c, r + stroke * 0.6, mark)}`,
@@ -292,7 +310,7 @@ export const faceView = <M>(h: Html.H<M>, look: Look, size: Size) => {
                 .class('deck-face-ring')
                 .attr('style', vars({ d: ringSize }))
                 .children(
-                  ring(h, gauge, ringSize, face.tone === 'danger'),
+                  ring(h, gauge, ringSize, face.tone === 'danger', face.meter),
                   look.reveal === true && value !== undefined
                     ? h.span
                         .class('deck-face-ring-value')

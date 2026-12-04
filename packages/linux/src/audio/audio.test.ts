@@ -1,12 +1,13 @@
 import { assert, it } from '@effect/vitest';
 import { Store } from '@systemcontrol/core/store/Store.ts';
 import * as Expand from '@systemcontrol/core/contract/Expand.ts';
-import type { About } from '@systemcontrol/core/contract/Face.ts';
+import type { About, Face } from '@systemcontrol/core/contract/Face.ts';
 import * as Plugin from '@systemcontrol/core/contract/Plugin.ts';
 import * as Source from '@systemcontrol/core/contract/Source.ts';
-import { Effect, Layer, Option, Schema, Stream } from 'effect';
+import { Effect, Layer, Option, Result, Schema, Stream } from 'effect';
 import { TestClock } from 'effect/testing';
 import * as AudioPlugin from './plugin.ts';
+import { AudioMeter, type MeterSource } from './meter.ts';
 import { DesktopIcons } from '../desktop/icons.ts';
 
 /** The icon theme has only Discord's icon. */
@@ -26,7 +27,9 @@ it.effect('audio plugin lists streams and drives app and master volume through t
     Effect.gen(function* () {
       const fake = audio();
       const registry = yield* registryOf(
-        AudioPlugin.layer.pipe(Layer.provide([fake.layer, icons, Store.layerMemory])),
+        AudioPlugin.layer.pipe(
+          Layer.provide([fake.layer, icons, Store.layerMemory, AudioMeter.none]),
+        ),
       );
       const [streams] = yield* first(registry.watch('audio.streams', {}));
       assert.deepStrictEqual(
@@ -99,7 +102,9 @@ it.effect('audio slots keep the mixer order: stable slots, new apps appended, pl
       ]);
       const registry = yield* registryOf(
         Layer.mergeAll(
-          AudioPlugin.layer.pipe(Layer.provide([fake.layer, icons, Store.layerMemory])),
+          AudioPlugin.layer.pipe(
+            Layer.provide([fake.layer, icons, Store.layerMemory, AudioMeter.none]),
+          ),
           player,
         ),
       );
@@ -163,7 +168,9 @@ it.effect('a swipe moves an app in the mixer, the order is saved and an empty sl
       // One Store for both runs, as the file on disk across a restart.
       const store = yield* Layer.build(Store.layerMemory);
       const start = registryOf(
-        AudioPlugin.layer.pipe(Layer.provide([fake.layer, icons, Layer.succeedContext(store)])),
+        AudioPlugin.layer.pipe(
+          Layer.provide([fake.layer, icons, Layer.succeedContext(store), AudioMeter.none]),
+        ),
       );
       const order = (registry: Effect.Success<typeof start>) =>
         Effect.map(first(registry.watch('audio.streams', {})), ([state]) =>
@@ -187,6 +194,47 @@ it.effect('a swipe moves an app in the mixer, the order is saved and an empty sl
       const [empty] = yield* first(registry.face('audio.volume', { target: 'slot:4' }));
       assert.deepStrictEqual(empty?._tag === 'Ready' && empty.value.vacant, true);
       assert.isUndefined(slot0?._tag === 'Ready' ? slot0.value.vacant : 'none');
+    }),
+  ),
+);
+
+it.effect('a slot shows what its app plays as a meter, and a muted one doesn’t', () =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      const fake = audio([input(1, 'Spotify', [13107]), input(2, 'Discord', [65536])]);
+      const listened: Array<MeterSource> = [];
+      const meter = Layer.succeed(
+        AudioMeter,
+        AudioMeter.of({
+          levels: (source) => {
+            listened.push(source);
+            return Stream.make({ level: 0.6, peak: 0.8 });
+          },
+        }),
+      );
+      const registry = yield* registryOf(
+        AudioPlugin.layer.pipe(Layer.provide([fake.layer, icons, Store.layerMemory, meter])),
+      );
+      /** The first face of `target` that `ok` accepts. */
+      const face = (target: string, ok: (face: Face) => boolean) =>
+        registry.face('audio.volume', { target }).pipe(
+          Stream.filterMap((live) =>
+            live._tag === 'Ready' && ok(live.value) ? Result.succeed(live.value) : Result.failVoid,
+          ),
+          Stream.runHead,
+          Effect.map(Option.getOrUndefined),
+        );
+      const spotify = yield* face('spotify', (each) => each.meter !== undefined);
+      assert.deepStrictEqual(spotify?.meter, { level: 0.6, peak: 0.8 });
+      assert.deepInclude(listened, { _tag: 'Streams', indexes: [1] });
+      // The master listens to the output.
+      yield* face('master', (each) => each.meter !== undefined);
+      assert.deepInclude(listened, { _tag: 'Output' });
+      // Muted, nothing is listened to.
+      yield* registry.invoke('audio.set-mute', { target: 'discord', muted: true });
+      const muted = yield* face('discord', (each) => each.value === 'Muted');
+      assert.isUndefined(muted?.meter);
+      assert.notDeepInclude(listened, { _tag: 'Streams', indexes: [2] });
     }),
   ),
 );

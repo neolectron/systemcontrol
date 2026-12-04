@@ -11,6 +11,8 @@ import { DesktopIcons } from '../desktop/icons.ts';
 import * as State from '../state.ts';
 import { Audio, AudioError, type Application, type AudioState } from './audio.ts';
 import { MAX_MASTER_VOLUME_PERCENT, MAX_VOLUME_PERCENT } from './limits.ts';
+import { AudioMeter, Meter, type MeterSource } from './meter.ts';
+import * as Json from '@systemcontrol/core/contract/Json.ts';
 
 const Percent = Schema.Number.check(Schema.isFinite());
 const Target = Schema.String.annotate({
@@ -92,6 +94,8 @@ const Level = Schema.Struct({
   max: Percent,
   /** The app's icon from the icon theme, as a data: URL. */
   image: Schema.optional(Schema.String),
+  /** What it plays right now, as a VU meter. */
+  meter: Schema.optional(Meter),
 });
 type Level = typeof Level.Type;
 
@@ -105,6 +109,7 @@ const levelFace = (level: Level): Face => ({
   },
   tone: level.muted ? 'danger' : 'neutral',
   ...(level.image === undefined ? {} : { image: level.image }),
+  ...(level.meter === undefined ? {} : { meter: level.meter }),
   // Which app this is, so a plugin that knows it (a media player) can expand it.
   ...(level.key === 'master' ? {} : { about: { app: { key: level.key, name: level.name } } }),
 });
@@ -129,6 +134,17 @@ const levelOf = (state: AudioState, target: string): Level | null => {
         max: MAX_VOLUME_PERCENT,
       }
     : null;
+};
+
+/** What a target's meter listens to: the output, or the streams an app plays; nothing when muted or paused. */
+const meterSource = (state: AudioState, target: string): MeterSource | null => {
+  if (target === 'master') return state.master && !state.master.muted ? { _tag: 'Output' } : null;
+  const app = state.applications.find((candidate) => candidate.key === target);
+  if (app?.muted === true) return null;
+  const playing = app?.streams.filter((stream) => !stream.paused) ?? [];
+  return playing.length === 0
+    ? null
+    : { _tag: 'Streams', indexes: playing.map((stream) => stream.index).toSorted((a, b) => a - b) };
 };
 
 const Streams = Source.make('audio.streams', {
@@ -305,6 +321,7 @@ export const layer = plugin.toLayer(
     /** Order changes reach the faces at once, not at the next poll. */
     const reordered = yield* PubSub.unbounded<void>();
     const registry = yield* Registry;
+    const meter = yield* AudioMeter;
     /** The apps another plugin expands into a panel: they go last, by the free slots. */
     const expanding = (applications: ReadonlyArray<Application>) =>
       Effect.map(
@@ -398,8 +415,8 @@ export const layer = plugin.toLayer(
               : null,
           ),
         ),
-      'audio.volume': ({ target }) =>
-        states.pipe(
+      'audio.volume': ({ target }) => {
+        const levels = states.pipe(
           Stream.map(({ state, keys }) => levelOf(state, resolve(target, keys))),
           Stream.mapEffect((level) =>
             level === null || target === 'master'
@@ -408,7 +425,23 @@ export const layer = plugin.toLayer(
                   image === undefined ? level : { ...level, image },
                 ),
           ),
-        ),
+        );
+        // The live level follows the streams the target plays now; a new stream restarts it.
+        const meters = states.pipe(
+          Stream.map(({ state, keys }) => meterSource(state, resolve(target, keys))),
+          Stream.changesWith((a, b) => Json.stringify(a) === Json.stringify(b)),
+          Stream.switchMap((source) =>
+            source === null
+              ? Stream.succeed(undefined)
+              : Stream.concat(Stream.succeed(undefined), meter.levels(source)),
+          ),
+        );
+        return Stream.zipLatest(levels, meters).pipe(
+          Stream.map(([level, live]) =>
+            level === null || live === undefined ? level : { ...level, meter: live },
+          ),
+        );
+      },
     };
   }),
 );

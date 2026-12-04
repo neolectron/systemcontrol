@@ -44,6 +44,16 @@ export const Face = Schema.Struct({
       mark: Schema.optional(Schema.Number.check(Schema.isBetween({ minimum: 0, maximum: 1 }))),
     }),
   ),
+  /**
+   * A live level over the gauge, like a VU meter: `level` follows the sound,
+   * `peak` is a mark floating at the recent highest. Both 0–1.
+   */
+  meter: Schema.optional(
+    Schema.Struct({
+      level: Schema.Number.check(Schema.isBetween({ minimum: 0, maximum: 1 })),
+      peak: Schema.Number.check(Schema.isBetween({ minimum: 0, maximum: 1 })),
+    }),
+  ),
   /** A picture drawn in place of the icon, such as an app icon (data: or http: URL). */
   image: Schema.optional(Schema.String),
   /** Artwork filling the whole tile, such as album art; text sits on a dark band over it. */
