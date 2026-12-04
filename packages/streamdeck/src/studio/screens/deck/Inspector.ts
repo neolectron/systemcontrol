@@ -7,7 +7,7 @@ import { get } from '../../editor/Forms.ts';
 import { surfaceName } from '../../editor/Grid.ts';
 import { assign, meaningful, findPage, openPage } from '../../editor/ProfileOps.ts';
 import { IconPicker } from '../components/IconPicker.ts';
-import { Button, EmptyState, Icon } from '../components/ui.ts';
+import { Button, Icon } from '../components/ui.ts';
 import { BindingSection } from './BindingSection.ts';
 import { DeckDraft, DeckDraftMessage } from './DeckDraft.ts';
 import { PresetSetup } from './PresetSetup.ts';
@@ -116,16 +116,10 @@ export const Inspector = Html.component({
     const { draft, page: pageId, selection } = h.reads.draft;
     const page = draft === null ? undefined : findPage(draft, pageId);
     if (draft === null || page === undefined || selection === null)
-      return h.aside
-        .class('inspector')
-        .attr('aria-label', 'Inspector')
-        .children(
-          EmptyState(h, {
-            icon: 'mouse-pointer-click',
-            title: 'Select a key to configure its action.',
-            text: 'In Edit, click a key or dial, or drag an action onto it. In Use, right-click it.',
-          }),
-        );
+      // Nothing selected: one quiet line, no card.
+      return h.p
+        .class('inspector-hint')
+        .children('Select a key or dial to configure it. In Use, right-click it.');
     const isKey = selection._tag === 'Key';
     const surface: Surface | undefined = isKey
       ? page.keys[String(selection.index)]

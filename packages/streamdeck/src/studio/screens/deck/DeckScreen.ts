@@ -115,10 +115,15 @@ export const DeckScreenNoDeps = Html.component({
                       : EditorGrid(h, { props: { layout } }),
                   ),
               ),
-            PageDots(h, { props: { mode, saved: profile, onDeck } }),
+            // The pages, and in Edit the tools of the one being edited, in one slim row.
             h.div
-              .class('workspace-details')
-              .children(PageBar(h, {}), Inspector(h, { props: { layout } })),
+              .class('page-row')
+              .children(
+                h.span.children(),
+                PageDots(h, { props: { mode, saved: profile, onDeck } }),
+                mode === 'edit' ? PageBar(h, {}) : h.span.children(),
+              ),
+            Inspector(h, { props: { layout } }),
           ),
           SidePane(h, h.props.route),
         ];
