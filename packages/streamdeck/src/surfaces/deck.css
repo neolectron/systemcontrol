@@ -23,7 +23,35 @@
   --warning: #f0c36b;
   --danger: #ff8a80;
   --key-radius: 10px;
-  --panel-radius: 8px;
+  --card-radius: 7px;
+  /* The touch screen: each segment and panel is a card set into a dark strip. */
+  --strip: #0d0d10;
+  --card-inset: 4px;
+  --card: linear-gradient(#41414d, #35353f);
+}
+
+/* ── The touch screen: cards on the strip ──────────────────────────── */
+
+[data-surface^='dial'],
+[data-surface^='panel'] {
+  display: flex;
+  background-color: var(--strip);
+}
+[data-surface^='dial'] > .deck-face,
+[data-surface^='panel'] > .deck-panel {
+  width: calc(var(--w) - 2 * var(--card-inset));
+  height: calc(var(--h) - 2 * var(--card-inset));
+  margin: var(--card-inset);
+  border-radius: var(--card-radius);
+  background-image: var(--card);
+}
+[data-surface^='dial'] > .deck-face[data-activity='pressed'] {
+  background-image: linear-gradient(#4f4f5c, #42424d);
+}
+[data-surface^='panel'] .deck-panel-art,
+[data-surface^='panel'] .deck-panel-icon {
+  width: calc(var(--picture) - 2 * var(--card-inset));
+  height: calc(var(--picture) - 2 * var(--card-inset));
 }
 
 /* ── A key or a screen segment ─────────────────────────────────────── */
@@ -219,9 +247,7 @@
   gap: var(--pad);
   padding: var(--pad);
   box-sizing: border-box;
-  border-radius: var(--panel-radius);
   overflow: hidden;
-  background-image: linear-gradient(90deg, #2a2c35, #1d1e24);
   color: var(--text);
   font-family: 'Liberation Sans', sans-serif;
 }
