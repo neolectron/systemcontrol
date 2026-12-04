@@ -4,7 +4,9 @@ import {
   Context,
   Effect,
   Equal,
+  Exit,
   Layer,
+  Metric,
   Option,
   Schedule,
   Schema,
@@ -20,6 +22,7 @@ import * as Preset from '../contract/Preset.ts';
 import * as Suggest from '../contract/Suggest.ts';
 import type * as Source from '../contract/Source.ts';
 import * as Json from '../contract/Json.ts';
+import * as Telemetry from '../telemetry/Telemetry.ts';
 
 /** Why an untyped invocation did not produce a value. Typed failures carry the action's encoded error. */
 export class InvocationError extends Schema.TaggedError<InvocationError>()('InvocationError', {
@@ -357,10 +360,36 @@ export class Registry extends Context.Service<
           const key = `${source.id}\u0000${Json.stringify(encoded)}`;
           const existing = shared.get(key);
           if (existing) return existing;
+          const attributes = { operation: source.id };
+          // Logged once per outage: retries are counted, not logged.
+          let failing = false;
           const states: Stream.Stream<Live<unknown>> = watch(input).pipe(
+            Stream.tap(() =>
+              Effect.andThen(
+                Effect.sync(() => {
+                  failing = false;
+                }),
+                Metric.update(Metric.withAttributes(Telemetry.sourceUpdates, attributes), 1),
+              ),
+            ),
             Stream.map((value): Live<unknown> => ({ _tag: 'Ready', value })),
             Stream.catchCause((cause) =>
-              Stream.succeed<Live<unknown>>({ _tag: 'Unavailable', message: message(cause) }).pipe(
+              Stream.fromEffect(
+                Effect.all([
+                  Metric.update(Metric.withAttributes(Telemetry.sourceFailures, attributes), 1),
+                  failing
+                    ? Effect.void
+                    : Effect.logWarning(`Source ${source.id} failed: ${message(cause)}`).pipe(
+                        Effect.annotateLogs({ ...attributes, cause: Cause.pretty(cause) }),
+                        Effect.tap(() =>
+                          Effect.sync(() => {
+                            failing = true;
+                          }),
+                        ),
+                      ),
+                ]),
+              ).pipe(
+                Stream.as<Live<unknown>>({ _tag: 'Unavailable', message: message(cause) }),
                 Stream.concat(Stream.failCause(cause)),
               ),
             ),
@@ -374,6 +403,7 @@ export class Registry extends Context.Service<
             replay: 1,
           }).pipe(Scope.provide(scope));
           shared.set(key, stream);
+          yield* Metric.update(Telemetry.sourcesWatched, shared.size);
           return stream;
         });
 
@@ -508,6 +538,31 @@ export class Registry extends Context.Service<
               invocation.pipe(
                 Effect.tapError((error) => record(id, input, at, error)),
                 Effect.tap(() => record(id, input, at, undefined)),
+                Effect.onExit((exit) =>
+                  Effect.flatMap(Clock.currentTimeMillis, (ended) => {
+                    const outcome = Exit.isSuccess(exit)
+                      ? 'ok'
+                      : Cause.hasInterruptsOnly(exit.cause)
+                        ? 'interrupted'
+                        : Cause.findErrorOption(exit.cause).pipe(
+                            Option.match({
+                              onNone: () => 'defect',
+                              onSome: (error) => (error.reason === 'Defect' ? 'defect' : 'failed'),
+                            }),
+                          );
+                    return Effect.all([
+                      Metric.update(
+                        Metric.withAttributes(Telemetry.invocations, { operation: id, outcome }),
+                        1,
+                      ),
+                      Telemetry.time(Telemetry.invocationDuration, at, ended, { operation: id }),
+                    ]);
+                  }),
+                ),
+                // Every run is a trace, or a span in the one that asked for it.
+                Effect.withSpan(`invoke ${id}`, {
+                  attributes: { 'systemcontrol.operation': id },
+                }),
               ),
             ),
           ),

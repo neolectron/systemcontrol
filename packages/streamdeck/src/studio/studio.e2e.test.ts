@@ -8,7 +8,7 @@ import { Registry } from '@systemcontrol/core/registry/Registry.ts';
 import * as Source from '@systemcontrol/core/contract/Source.ts';
 import { Store } from '@systemcontrol/core/store/Store.ts';
 import { Context, Effect, Exit, Layer, Ref, Schema, SubscriptionRef } from 'effect';
-import { HttpRouter, HttpServer } from 'effect/http';
+import { HttpRouter, HttpServer, FetchHttpClient } from 'effect/http';
 import { RpcClient, RpcSerialization } from 'effect/rpc';
 import { Router } from 'effect/ui';
 import { HtmlLocator, HtmlPlay } from 'effect/ui/html/testing';
@@ -141,6 +141,7 @@ it.live(
       );
       const server = yield* Layer.build(
         HttpRouter.serve(Server.routes({ port: 0 })).pipe(
+          Layer.provide(FetchHttpClient.layer),
           Layer.provideMerge(engine),
           Layer.provideMerge(NodeHttpServer.layer(createServer, { port: 0, host: '127.0.0.1' })),
         ),

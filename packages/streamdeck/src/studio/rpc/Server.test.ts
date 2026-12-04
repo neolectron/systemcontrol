@@ -2,8 +2,15 @@ import { NodeHttpServer, NodeServices, NodeSocket } from '@effect/platform-node'
 import { assert, it } from '@effect/vitest';
 import { Registry } from '@systemcontrol/core/registry/Registry.ts';
 import { Store } from '@systemcontrol/core/store/Store.ts';
-import { Effect, Layer, Stream } from 'effect';
-import { HttpRouter, HttpServer } from 'effect/http';
+import { ConfigProvider, Context, Effect, Layer, Stream } from 'effect';
+import {
+  FetchHttpClient,
+  HttpBody,
+  HttpClient,
+  HttpRouter,
+  HttpServer,
+  HttpServerResponse,
+} from 'effect/http';
 import { RpcClient, RpcSerialization } from 'effect/rpc';
 import { createServer } from 'node:http';
 import * as Mock from '../../device/Mock.ts';
@@ -20,6 +27,7 @@ it.live('the Studio RPC serves the deck snapshot and the catalogue over a websoc
       Layer.provide([mock.layer, Store.layerMemory, NodeServices.layer]),
     );
     const http = HttpRouter.serve(Server.routes({ port: 0 })).pipe(
+      Layer.provide(FetchHttpClient.layer),
       Layer.provide(engine),
       Layer.provideMerge(NodeHttpServer.layer(createServer, { port: 0, host: '127.0.0.1' })),
     );
@@ -53,5 +61,59 @@ it.live('the Studio RPC serves the deck snapshot and the catalogue over a websoc
       catalogue._tag === 'Some' ? catalogue.value.map((plugin) => plugin.id) : [],
       'deck',
     );
+  }).pipe(Effect.scoped),
+);
+
+it.live('the Studio’s telemetry is relayed to the engine’s collector, or dropped without one', () =>
+  Effect.gen(function* () {
+    // A collector that keeps what it receives.
+    const received: Array<string> = [];
+    const collector = yield* Layer.build(
+      HttpRouter.serve(
+        HttpRouter.add('POST', '/v1/traces', (request) =>
+          Effect.map(request.text, (body) => {
+            received.push(body);
+            return HttpServerResponse.empty({ status: 200 });
+          }),
+        ),
+      ).pipe(
+        Layer.provideMerge(NodeHttpServer.layer(createServer, { port: 0, host: '127.0.0.1' })),
+      ),
+    );
+    const collectorAddress = Context.get(collector, HttpServer.HttpServer).address;
+    const collectorPort = 'port' in collectorAddress ? collectorAddress.port : 0;
+    const studio = (env: Record<string, string>) =>
+      Effect.gen(function* () {
+        const mock = Mock.make();
+        const context = yield* Layer.build(
+          HttpRouter.serve(Server.routes({ port: 0 })).pipe(
+            Layer.provide(FetchHttpClient.layer),
+            Layer.provide(
+              Engine.layer({ scan: '10 millis' }).pipe(
+                Layer.provideMerge(Registry.layer),
+                Layer.provide([mock.layer, Store.layerMemory, NodeServices.layer]),
+              ),
+            ),
+            Layer.provide(ConfigProvider.layer(ConfigProvider.fromUnknown(env))),
+            Layer.provideMerge(NodeHttpServer.layer(createServer, { port: 0, host: '127.0.0.1' })),
+          ),
+        );
+        const address = Context.get(context, HttpServer.HttpServer).address;
+        return `http://127.0.0.1:${'port' in address ? address.port : 0}`;
+      });
+    const post = (url: string) =>
+      HttpClient.post(`${url}/otlp/v1/traces`, {
+        body: HttpBody.text('{"resourceSpans":[]}', 'application/json'),
+      }).pipe(
+        Effect.map((response) => response.status),
+        Effect.provide(FetchHttpClient.layer),
+      );
+    assert.strictEqual(yield* post(yield* studio({})), 204);
+    assert.deepStrictEqual(received, []);
+    const relaying = yield* studio({
+      OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: `http://127.0.0.1:${collectorPort}/v1/traces`,
+    });
+    assert.strictEqual(yield* post(relaying), 200);
+    assert.deepStrictEqual(received, ['{"resourceSpans":[]}']);
   }).pipe(Effect.scoped),
 );

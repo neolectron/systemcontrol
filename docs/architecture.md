@@ -127,6 +127,33 @@ inspector with a searchable action palette), **Plugins** (every plugin, its
 actions and sources, run an action from its generated form), **Activity**
 (invocations and failures), **Settings** (device, storage).
 
+## Observability
+
+Traces, metrics and logs go out over OTLP/HTTP when the standard variables ask
+for them; otherwise nothing leaves the process. The host sets them, for
+example:
+
+```sh
+OTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:4319
+OTEL_TRACES_EXPORTER=otlp OTEL_METRICS_EXPORTER=otlp OTEL_LOGS_EXPORTER=otlp
+```
+
+- Service `systemcontrol` (every command; `systemcontrol.command` says which)
+  and `systemcontrol-studio` (the browser). The Studio posts to `/otlp/v1/*`
+  on the engine, which relays to the same collector and drops what it has
+  nowhere to send.
+- Traces: every action run is a span (`invoke <id>`), under the HTTP, MCP or
+  Studio RPC request that asked for it. Child processes (`pactl`, `busctl`…)
+  are spans of that run, but only inside one, so polls trace nothing
+  (`core/src/telemetry/Telemetry.ts`).
+- Metrics: actions run and how long they take (`systemcontrol.invocations`,
+  `systemcontrol.invocation.duration`), source updates and failures, sources
+  watched, processes started, the deck's render loop (`deck.frames`,
+  `deck.raster.duration`, `deck.write.duration`, `deck.inputs`) and the
+  process (memory, CPU, event-loop utilization).
+- Logs: Effect logs, correlated with their trace. A failing source logs once
+  per outage; its retries are counted.
+
 ## Testing
 
 - core and linux: `@effect/vitest` with fake transports.

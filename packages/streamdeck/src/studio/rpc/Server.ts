@@ -2,7 +2,8 @@ import * as Http from '@systemcontrol/core/adapters/Http.ts';
 import * as Mcp from '@systemcontrol/core/adapters/Mcp.ts';
 import { Registry } from '@systemcontrol/core/registry/Registry.ts';
 import { Effect, Layer, Stream } from 'effect';
-import { HttpRouter, HttpStaticServer } from 'effect/http';
+import { HttpMiddleware, HttpRouter, HttpServerResponse, HttpStaticServer } from 'effect/http';
+import { OtlpProxy } from 'effect/observability';
 import { RpcSerialization, RpcServer } from 'effect/rpc';
 import { DeckBackend } from '../../surfaces/DeckBackend.ts';
 import { DeckState } from '../../profile/DeckState.ts';
@@ -39,9 +40,24 @@ export const handlers = StudioRpcs.toLayer(
 const origins = (port: number) =>
   [port, port + 1].flatMap((at) => [`http://127.0.0.1:${at}`, `http://localhost:${at}`]);
 
-/** `/rpc` (websocket), `/api/*` and `/mcp` on one router. */
+const otlpSignals = ['traces', 'logs', 'metrics'] as const;
+
+/**
+ * `/otlp/v1/<signal>`: the Studio's telemetry, relayed to where the engine's
+ * goes (`OTEL_EXPORTER_OTLP_*`). A signal sent nowhere is accepted and dropped,
+ * so a browser without a collector behind it sees no errors. These requests
+ * aren't traced themselves.
+ */
+const otlpRelay = Layer.mergeAll(
+  OtlpProxy.layerFromConfig({ prefix: '/otlp' }),
+  HttpRouter.add('POST', '/otlp/*', Effect.succeed(HttpServerResponse.empty({ status: 204 }))),
+  HttpMiddleware.layerTracerDisabledForUrls(otlpSignals.map((signal) => `/otlp/v1/${signal}`)),
+);
+
+/** `/rpc` (websocket), `/api/*`, `/mcp` and `/otlp` on one router. */
 export const routes = (options: { readonly port: number }) =>
   Layer.mergeAll(
+    otlpRelay,
     RpcServer.layer(StudioRpcs).pipe(
       Layer.provide(RpcServer.layerProtocolWebsocket({ path: '/rpc' })),
       Layer.provide(handlers),

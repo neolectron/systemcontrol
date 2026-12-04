@@ -13,6 +13,7 @@ export default defineConfig({
     proxy: {
       '/api': engine,
       '/mcp': engine,
+      '/otlp': engine,
       '/rpc': { target: engine.replace('http', 'ws'), ws: true },
     },
   },

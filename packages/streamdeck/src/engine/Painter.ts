@@ -1,11 +1,12 @@
-import { Context, Effect, Layer, Queue, Stream, SubscriptionRef } from 'effect';
+import * as Telemetry from '@systemcontrol/core/telemetry/Telemetry.ts';
+import { Clock, Context, Effect, Layer, Metric, Queue, Stream, SubscriptionRef } from 'effect';
 import { Renderer } from 'effect/ui';
 import { Deck } from '../device/Deck.ts';
 import { keyCount, type Input, type Layout } from '../device/Device.ts';
 import type { SurfaceChange } from '../surfaces/Surface.ts';
 import { DeckView } from '../surfaces/DeckView.ts';
 import { DeckHost, type Frame } from './DeckHost.ts';
-import { Raster } from './Raster.ts';
+import { Raster, type RasterError } from './Raster.ts';
 import { DeckStyle } from './DeckStyle.ts';
 
 const pointer = (x = 0) =>
@@ -88,6 +89,39 @@ export const route = (host: DeckHost['Service'], layout: Layout, input: Input) =
   }
 };
 
+/** The deck's render loop: frames drawn, and the time to rasterise and to write each. */
+export const framesDrawn = Metric.counter('deck.frames', {
+  description: 'Surfaces drawn on the device, by kind (key, dial, panel).',
+  incremental: true,
+});
+export const rasterDuration = Metric.timer('deck.raster.duration', {
+  description: 'Time to rasterise a surface, by kind.',
+});
+export const writeDuration = Metric.timer('deck.write.duration', {
+  description: 'Time to write a surface to the device, by kind.',
+});
+export const inputs = Metric.counter('deck.inputs', {
+  description: 'Input from the device and the Studio, by kind (KeyDown, DialRotate…).',
+  incremental: true,
+});
+
+/** Rasterises a surface, then writes it, timing both for the render metrics. */
+const draw = <I>(
+  kind: string,
+  rasterise: Effect.Effect<I, RasterError>,
+  write: (image: I) => Effect.Effect<void, unknown>,
+) =>
+  Effect.gen(function* () {
+    const started = yield* Clock.currentTimeMillis;
+    const image = yield* rasterise;
+    const rasterised = yield* Clock.currentTimeMillis;
+    yield* write(image);
+    const written = yield* Clock.currentTimeMillis;
+    yield* Metric.update(Metric.withAttributes(framesDrawn, { kind }), 1);
+    yield* Telemetry.time(rasterDuration, started, rasterised, { kind });
+    yield* Telemetry.time(writeDuration, rasterised, written, { kind });
+  });
+
 /**
  * The deck's single interaction state: one deck view, mounted on DeckHost.
  * It drives the device (each changed surface rasterised, everything repainted
@@ -121,13 +155,14 @@ export class Painter extends Context.Service<
           const [kind, index] = frame.surface.split(':');
           const at = Number(index);
           if (kind === 'key')
-            return yield* Effect.flatMap(raster.rgb(frame.html, layout.key, css), (image) =>
+            return yield* draw('key', raster.rgb(frame.html, layout.key, css), (image) =>
               deck.key(at, image),
             );
           if ((kind === 'dial' || kind === 'panel') && layout.lcd) {
             const width = segmentWidth(layout);
             const span = kind === 'panel' ? Number(frame.surface.split(':')[2]) : 1;
-            return yield* Effect.flatMap(
+            return yield* draw(
+              kind,
               raster.rgb(frame.html, { width: span * width, height: layout.lcd.height }, css),
               (image) => deck.lcd(at * width, image),
             );
@@ -171,7 +206,10 @@ export class Painter extends Context.Service<
       yield* Stream.merge(deck.input, Stream.fromQueue(elsewhere)).pipe(
         Stream.runForEach((input) =>
           Effect.flatMap(SubscriptionRef.get(deck.layout), (layout) =>
-            Effect.sync(() => route(host, layout, input)),
+            Effect.andThen(
+              Metric.update(Metric.withAttributes(inputs, { kind: input._tag }), 1),
+              Effect.sync(() => route(host, layout, input)),
+            ),
           ),
         ),
         Effect.forkScoped,
