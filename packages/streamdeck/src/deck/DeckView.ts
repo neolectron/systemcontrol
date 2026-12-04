@@ -8,7 +8,7 @@ import { DeckKey, RunKeyAction } from './DeckKey.ts';
 import { ClosePanel, DeckPanel } from './DeckPanel.ts';
 import { bezelStyle, casing, geometry, trayStyle } from './Geometry.ts';
 import { page } from './Profile.ts';
-import { DeckSnapshot, PanelView, TextWidths, TileFace } from './Queries.ts';
+import { DeckSnapshot, HardwareKnobs, PanelView, TextWidths, TileFace } from './Queries.ts';
 
 /**
  * The whole deck: the current page's keys and the dial strip. The server
@@ -114,6 +114,7 @@ export const DeckView = DeckViewNoDeps.pipe(
       TileFace.layer,
       PanelView.layer,
       TextWidths.layer,
+      HardwareKnobs.layer,
       RunKeyAction.layer,
       RunDialAction.layer,
       ClosePanel.layer,

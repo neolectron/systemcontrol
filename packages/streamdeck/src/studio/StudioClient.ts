@@ -28,6 +28,7 @@ export const backend = Layer.effect(
     const client = yield* StudioClient;
     return {
       snapshot: client.Snapshot().pipe(Stream.mapError(lost)),
+      knobs: client.Knobs().pipe(Stream.mapError(lost)),
       face: (operation, input) => client.Face({ operation, input }).pipe(Stream.mapError(lost)),
       textWidths: (lines) => client.TextWidths({ lines }).pipe(Effect.mapError(lost)),
       panel: (operation, input) => client.Panel({ operation, input }).pipe(Stream.mapError(lost)),

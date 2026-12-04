@@ -349,7 +349,10 @@ it.live(
       assert.deepStrictEqual([opened.operation, opened.from, opened.span], ['demo.lamp', 2, 4]);
       yield* registry.invoke('deck.hide-panel', {});
       // The same tap from the browser's deck view opens it too.
-      const browser = yield* Layer.build(DeckHost.layer);
+      const browser = yield* (
+        // fresh: its own host, not the engine's (Layer.build reuses built layers).
+        Layer.build(Layer.fresh(DeckHost.layer))
+      );
       const host = Context.get(browser, DeckHost);
       yield* Renderer.mount(DeckView, {}, host.root).pipe(
         Effect.provideService(DeckBackend, Context.get(context, DeckBackend)),
@@ -407,7 +410,10 @@ it.live('works with the deck unplugged: the views, presses from the browser and 
     const backend = Context.get(context, DeckBackend);
     yield* state.save(profile);
     // A second deck view over the same backend, as the browser mounts it.
-    const browser = yield* Layer.build(DeckHost.layer);
+    const browser = yield* (
+      // fresh: its own host, not the engine's (Layer.build reuses built layers).
+      Layer.build(Layer.fresh(DeckHost.layer))
+    );
     const host = Context.get(browser, DeckHost);
     yield* Renderer.mount(DeckView, {}, host.root).pipe(
       Effect.provideService(DeckBackend, backend),
@@ -457,5 +463,65 @@ it.live('works with the deck unplugged: the views, presses from the browser and 
       Option.getOrUndefined(yield* backend.snapshot.pipe(Stream.runHead))?.navigation.stack.at(-1),
       'music',
     );
+  }).pipe(Effect.scoped),
+);
+
+it.live('the browser’s knobs turn and press with the physical ones', () =>
+  Effect.gen(function* () {
+    const mock = Mock.make();
+    const { layer: plugins } = yield* demo;
+    const context = yield* Layer.build(
+      Engine.layer({ scan: '10 millis' }).pipe(
+        Layer.provideMerge(plugins),
+        Layer.provideMerge(Registry.layer),
+        Layer.provide([mock.layer, Store.layerMemory, NodeServices.layer]),
+      ),
+    );
+    yield* Context.get(context, DeckState).save(profile);
+    yield* eventually(
+      'the deck is drawn',
+      Effect.sync(() => (keyWrites(mock, 35) > 0 ? true : undefined)),
+    );
+    // The deck view as the browser mounts it, over the engine's backend.
+    const browser = yield* (
+      // fresh: its own host, not the engine's (Layer.build reuses built layers).
+      Layer.build(Layer.fresh(DeckHost.layer))
+    );
+    const host = Context.get(browser, DeckHost);
+    yield* Renderer.mount(DeckView, {}, host.root).pipe(
+      Effect.provideService(DeckBackend, Context.get(context, DeckBackend)),
+      Effect.provide(browser),
+    );
+    /** The knob's angle and whether it is drawn held down, read from the browser view. */
+    const knob = (index: number) =>
+      Effect.map(host.current, (frames) => {
+        const html = frames.find((frame) => frame.surface === `knob:${index}`)?.html ?? '';
+        const angle = /<g[^>]*transform="rotate\((-?\d+) 32 32\)"/.exec(html)?.[1];
+        return {
+          angle: angle === undefined ? undefined : Number(angle),
+          down: html.includes('scale(0.95)'),
+        };
+      });
+    const until = (
+      what: string,
+      index: number,
+      check: (state: { angle: number | undefined; down: boolean }) => boolean,
+    ) =>
+      eventually(
+        what,
+        Effect.map(knob(index), (state) => (check(state) ? true : undefined)),
+      );
+    yield* until('knob 1 is drawn at rest', 1, ({ angle, down }) => angle === 0 && !down);
+    // 15° a step, as on the hardware.
+    yield* mock.input({ _tag: 'DialRotate', dial: 1, delta: 3 });
+    yield* until('knob 1 turned 45°', 1, ({ angle }) => angle === 45);
+    yield* mock.input({ _tag: 'DialRotate', dial: 1, delta: -1 });
+    yield* until('knob 1 turned back to 30°', 1, ({ angle }) => angle === 30);
+    yield* mock.input({ _tag: 'DialDown', dial: 1 });
+    yield* until('knob 1 is held down', 1, ({ down }) => down);
+    yield* mock.input({ _tag: 'DialUp', dial: 1 });
+    yield* until('knob 1 is released', 1, ({ down, angle }) => !down && angle === 30);
+    // Other knobs stay where they were.
+    assert.deepStrictEqual(yield* knob(0), { angle: 0, down: false });
   }).pipe(Effect.scoped),
 );

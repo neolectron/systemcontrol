@@ -32,6 +32,7 @@ export const layer = Layer.effect(
       SubscriptionRef.changes(state.panel),
     );
     return {
+      knobs: SubscriptionRef.changes(state.knobs),
       snapshot: Stream.zipLatest(persisted, device).pipe(
         Stream.map(([[profile, navigation], [[layout, status], panel]]) => ({
           profile,

@@ -10,6 +10,7 @@ const start = (dial: Dial) =>
   Effect.gen(function* () {
     const s = yield* Story.make(DeckDial, props(dial));
     if (shown(dial) !== undefined) s.keepPending('face');
+    s.keepPending('hardware');
     return s;
   });
 const ran = (s: {
@@ -171,6 +172,7 @@ describe('DeckDial mixer slot', () => {
     Effect.gen(function* () {
       const s = yield* Story.make(DeckDial, { ...props(slot), index: 1, dials: 6 });
       s.loaded('face', spotify);
+      s.keepPending('hardware');
       s.keepPending('widths');
       s.send(DialMessage.PressedScreen({ button: 0, x: 10 }))
         .send(DialMessage.ReleasedScreen({ x: 10 }))
@@ -195,6 +197,7 @@ describe('DeckDial mixer slot', () => {
     Effect.gen(function* () {
       const s = yield* Story.make(DeckDial, { ...props(slot), index: 1, dials: 6 });
       s.loaded('face', spotify);
+      s.keepPending('hardware');
       s.keepPending('widths');
       assert.isFalse(s.model.revealed);
       s.send(DialMessage.TurnedDial({ delta: 1 }));
@@ -210,6 +213,7 @@ describe('DeckDial mixer slot', () => {
     Effect.gen(function* () {
       const s = yield* Story.make(DeckDial, { ...props(slot), index: 1, dials: 6 });
       s.loaded('face', spotify);
+      s.keepPending('hardware');
       // The lines a gauge face draws: the name, then the value inside the ring.
       assert.deepStrictEqual(s.queryInfo.find((query) => query.name === 'widths')?.args, {
         lines: [

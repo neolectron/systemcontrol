@@ -1,5 +1,6 @@
 import { Effect, Schema, Stream } from 'effect';
 import { TextLine } from '../ui/Text.ts';
+import { Knob } from './DeckState.ts';
 import { Query } from 'effect/ui';
 import { BackendError, DeckBackend, LiveFace, LivePanel, Snapshot } from './DeckBackend.ts';
 
@@ -60,6 +61,19 @@ export class TextWidths extends Query.StreamService<TextWidths>()('deck/TextWidt
     Effect.gen(function* () {
       const backend = yield* DeckBackend;
       return ({ lines }) => Stream.fromEffect(backend.textWidths(lines));
+    }),
+  );
+}
+
+/** The physical knobs: each view turns and presses its knobs with them. */
+export class HardwareKnobs extends Query.StreamService<HardwareKnobs>()('deck/HardwareKnobs', {
+  success: Schema.Array(Knob),
+  error: BackendError,
+}) {
+  static readonly layer = this.toLayer(
+    Effect.gen(function* () {
+      const backend = yield* DeckBackend;
+      return () => backend.knobs;
     }),
   );
 }

@@ -15,6 +15,7 @@ export const handlers = StudioRpcs.toLayer(
     const state = yield* DeckState;
     return {
       Snapshot: () => backend.snapshot.pipe(Stream.orDie),
+      Knobs: () => backend.knobs.pipe(Stream.orDie),
       Face: ({ operation, input }) => backend.face(operation, input).pipe(Stream.orDie),
       TextWidths: ({ lines }) => backend.textWidths(lines).pipe(Effect.orDie),
       Panel: ({ operation, input }) => backend.panel(operation, input).pipe(Stream.orDie),

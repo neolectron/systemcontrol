@@ -10,7 +10,8 @@ import { DeckBackend } from './DeckBackend.ts';
 import * as Gesture from './Gesture.ts';
 import { Binding, Dial } from './Profile.ts';
 import { measured, widthArgs } from './Measure.ts';
-import { TextWidths, TileFace } from './Queries.ts';
+import { HardwareKnobs, TextWidths, TileFace } from './Queries.ts';
+import { resting } from './DeckState.ts';
 
 /** Turns closer together than this become one call with their summed delta. */
 export const coalesce = '40 millis';
@@ -219,6 +220,7 @@ const DeckDialDef = Html.component({
   message: DialMessage,
   queries: {
     face: { query: TileFace, args: ({ props }) => shown(props.dial) },
+    hardware: { query: HardwareKnobs, args: () => ({}) },
     widths: {
       query: TextWidths,
       args: ({ props, model, queries }) =>
@@ -452,7 +454,10 @@ export const DeckDial = DeckDialDef.make({
       h.queries.widths,
     );
     const name = dial?.label ?? look.face.title ?? `Dial ${index + 1}`;
-    const knobDown = Gesture.isDown(model.knob) || model.dragging;
+    // The physical knob turns and presses this one too, wherever the view runs.
+    const physical =
+      Option.getOrUndefined(AsyncResult.value(h.queries.hardware))?.[index] ?? resting;
+    const knobDown = Gesture.isDown(model.knob) || model.dragging || physical.pressed;
     const column = String(index + 2);
     // Its screen segment and its knob go in the deck's dial grid, in its own column.
     return h.div
@@ -526,7 +531,8 @@ export const DeckDial = DeckDialDef.make({
           .children(
             knobView(h, {
               size: knob,
-              rotation: model.rotation,
+              // Its own turns (mouse, keyboard) plus the physical knob's.
+              rotation: model.rotation + physical.rotation,
               down: knobDown,
               id: h.id(`knob-${index}`),
             }),

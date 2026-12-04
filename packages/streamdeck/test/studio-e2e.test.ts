@@ -173,6 +173,25 @@ it.live(
           Locator.inside(surface('key:0'), Locator.text('On')),
         );
 
+        // Turning and pressing a physical knob turns and presses the browser's, over the socket.
+        const rotor = (angle: number) =>
+          Locator.inside(
+            surface('knob:1'),
+            Locator.and(Locator.tag('g'), Locator.attr('transform', `rotate(${angle} 32 32)`)),
+          );
+        yield* see('knob 1 rests', rotor(0));
+        yield* mock.input({ _tag: 'DialRotate', dial: 1, delta: 3 });
+        yield* see('knob 1 turned 45° with the physical one', rotor(45));
+        yield* mock.input({ _tag: 'DialDown', dial: 1 });
+        yield* see(
+          'knob 1 is drawn held down with the physical one',
+          Locator.inside(
+            surface('knob:1'),
+            Locator.and(Locator.tag('svg'), Locator.attr('style', /scale\(0\.95\)/)),
+          ),
+        );
+        yield* mock.input({ _tag: 'DialUp', dial: 1 });
+
         // ── Edit: put an action on an empty key through the inspector.
         yield* follow('Edit', StudioRoute.Deck.href({ search: { mode: 'edit' } }));
         yield* see(

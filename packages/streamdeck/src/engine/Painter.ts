@@ -2,6 +2,7 @@ import { Effect, Layer, Stream, SubscriptionRef } from 'effect';
 import { Renderer } from 'effect/ui';
 import { Deck } from '../device/Deck.ts';
 import { keyCount, type Input, type Layout } from '../device/Device.ts';
+import { DeckState, resting, type Knob } from '../deck/DeckState.ts';
 import { DeckView } from '../deck/DeckView.ts';
 import { DeckHost, type Frame } from '../render/DeckHost.ts';
 import { Raster } from '../render/Raster.ts';
@@ -86,6 +87,22 @@ export const route = (host: DeckHost['Service'], layout: Layout, input: Input) =
   }
 };
 
+/** The physical knobs after an input: turned, pressed or released. */
+export const knobsAfter = (knobs: ReadonlyArray<Knob>, input: Input): ReadonlyArray<Knob> => {
+  if (input._tag !== 'DialRotate' && input._tag !== 'DialDown' && input._tag !== 'DialUp')
+    return knobs;
+  const next = Array.from(
+    { length: Math.max(knobs.length, input.dial + 1) },
+    (_, index) => knobs[index] ?? resting,
+  );
+  const knob = next[input.dial] ?? resting;
+  next[input.dial] =
+    input._tag === 'DialRotate'
+      ? { ...knob, rotation: knob.rotation + input.delta }
+      : { ...knob, pressed: input._tag === 'DialDown' };
+  return next;
+};
+
 /**
  * Drives the device from the deck view: mounts it on DeckHost, rasterises
  * each surface that changed, repaints everything after a replug, and feeds
@@ -96,6 +113,7 @@ export const layer = Layer.effectDiscard(
     const host = yield* DeckHost;
     const deck = yield* Deck;
     const raster = yield* Raster;
+    const state = yield* DeckState;
     yield* Renderer.mount(DeckView, {}, host.root);
 
     const paint = (frame: Frame) =>
@@ -137,13 +155,20 @@ export const layer = Layer.effectDiscard(
             )
           : Effect.flatMap(SubscriptionRef.get(deck.layout), (layout) =>
               Effect.sync(() => {
+                // An unplugged knob is no longer held.
                 for (let key = 0; key < keyCount(layout); key++)
                   host.fire(`key:${key}`, 'pointercancel', pointer());
                 for (let dial = 0; dial < layout.dials; dial++) {
                   host.fire(`knob:${dial}`, 'pointercancel', pointer());
                   host.fire(`dial:${dial}`, 'pointercancel', pointer());
                 }
-              }),
+              }).pipe(
+                Effect.andThen(
+                  SubscriptionRef.update(state.knobs, (knobs) =>
+                    knobs.map((knob) => ({ ...knob, pressed: false })),
+                  ),
+                ),
+              ),
             ),
       ),
       Effect.forkScoped,
@@ -151,7 +176,10 @@ export const layer = Layer.effectDiscard(
     yield* deck.input.pipe(
       Stream.runForEach((input) =>
         Effect.flatMap(SubscriptionRef.get(deck.layout), (layout) =>
-          Effect.sync(() => route(host, layout, input)),
+          Effect.andThen(
+            Effect.sync(() => route(host, layout, input)),
+            SubscriptionRef.update(state.knobs, (knobs) => knobsAfter(knobs, input)),
+          ),
         ),
       ),
       Effect.forkScoped,
