@@ -225,13 +225,24 @@
   color: var(--danger);
 }
 
-/* Along the top edge: on the deck, tilted back, the bottom edge is hard to see. */
+/*
+ * Near the top: on the deck, tilted back, the bottom edge is hard to see, and
+ * the key's bezel hides its outer rows, so the bar sits inside them, thick,
+ * on a faint track that shows how far it can go.
+ */
 .deck-face-progress {
   position: absolute;
-  left: 0;
-  top: 0;
-  height: calc(var(--s) * 0.04px);
-  width: calc(var(--progress) * var(--w));
+  left: calc(var(--w) * 0.12);
+  top: calc(var(--s) * 0.1px);
+  width: calc(var(--w) * 0.76);
+  height: calc(var(--s) * 0.07px);
+  border-radius: calc(var(--s) * 0.035px);
+  overflow: hidden;
+  background-color: rgb(255 255 255 / 16%);
+}
+.deck-face-progress-fill {
+  height: 100%;
+  width: calc(var(--progress) * 100%);
   background-color: var(--accent);
 }
 

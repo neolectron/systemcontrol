@@ -322,6 +322,9 @@ export const faceView = <M>(h: Html.H<M>, look: Look, size: Size) => {
             ]
           : [picture(Math.round(scale * (value ? 0.36 : 0.44))), valueText, titleText],
       face.progress !== undefined &&
-        h.div.class('deck-face-progress').attr('style', `--progress:${face.progress}`).children(),
+        h.div
+          .class('deck-face-progress')
+          .attr('style', `--progress:${face.progress}`)
+          .children(h.div.class('deck-face-progress-fill').children()),
     );
 };

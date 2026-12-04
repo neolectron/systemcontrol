@@ -119,14 +119,17 @@ it.effect('a meter draws its level inside the ring, and its peak as a brighter t
   }),
 );
 
-it.effect('a progress bar runs along the top edge, where the tilted deck shows it', () =>
-  Effect.gen(function* () {
-    const { at } = yield* draw({
-      face: { icon: 'cpu', title: 'CPU', value: '32 %', progress: 1 },
-      activity: 'idle',
-    });
-    // The bar's colour on the top row; the bottom row is the plain background.
-    assert.notDeepEqual(at(100, 1), strip);
-    assert.deepStrictEqual(at(100, 98), strip);
-  }),
+it.effect(
+  'a progress bar runs near the top, inside the bezel, where the tilted deck shows it',
+  () =>
+    Effect.gen(function* () {
+      const { at } = yield* draw({
+        face: { icon: 'cpu', title: 'CPU', value: '32 %', progress: 1 },
+        activity: 'idle',
+      });
+      // Inside the bezel: the outer top row stays plain, the bar is a little lower.
+      assert.deepStrictEqual(at(100, 1), strip);
+      assert.notDeepEqual(at(100, 13), strip);
+      assert.deepStrictEqual(at(100, 98), strip);
+    }),
 );
