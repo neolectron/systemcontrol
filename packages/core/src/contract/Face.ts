@@ -8,6 +8,21 @@ export type Tone = typeof Tone.Type;
  * What a source value looks like on a key, a dial segment, a web card or a
  * terminal line. Plain data, so every surface draws the same thing.
  */
+/**
+ * What a face is about, beyond how it looks, so other plugins can recognise
+ * it: the app behind a mixer slot, named as the desktop names it.
+ */
+export const About = Schema.Struct({
+  app: Schema.optional(
+    Schema.Struct({
+      /** Its id, such as its binary or desktop entry: `spotifast`, `firefox`. */
+      key: Schema.String,
+      name: Schema.String,
+    }),
+  ),
+});
+export type About = typeof About.Type;
+
 export const Face = Schema.Struct({
   /** Icon name from the shared icon set. */
   icon: Schema.optional(Schema.String),
@@ -35,10 +50,15 @@ export const Face = Schema.Struct({
   art: Schema.optional(Schema.String),
   /**
    * The panel a tap opens when the surface has nothing else bound: an
-   * operation and its input, e.g. a mixer slot holding Spotify opens
-   * `media.now-playing`. The plugin decides when, the deck where.
+   * operation of the plugin's own and its input. For another plugin's view,
+   * say what the face is `about` instead and let that plugin expand it.
    */
   opens: Schema.optional(Schema.Struct({ operation: Schema.String, input: Schema.Json })),
+  /**
+   * What the face is about. When it doesn't open a panel itself, the Registry
+   * asks the plugins' expanders and opens the first that recognises it.
+   */
+  about: Schema.optional(About),
   /** Nothing to show here, such as an empty mixer slot: a panel may cover it. */
   vacant: Schema.optional(Schema.Boolean),
   /**

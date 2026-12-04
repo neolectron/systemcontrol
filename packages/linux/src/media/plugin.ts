@@ -1,16 +1,17 @@
 import * as Action from '@systemcontrol/core/contract/Action.ts';
-import type { Face, Panel } from '@systemcontrol/core/contract/Face.ts';
+import * as Expand from '@systemcontrol/core/contract/Expand.ts';
+import type { About, Face, Panel } from '@systemcontrol/core/contract/Face.ts';
 import * as Plugin from '@systemcontrol/core/contract/Plugin.ts';
 import * as Preset from '@systemcontrol/core/contract/Preset.ts';
 import * as Source from '@systemcontrol/core/contract/Source.ts';
-import { Effect, Result, Schema, Stream } from 'effect';
+import { Effect, Option, Result, Schema, Stream } from 'effect';
 import { IntegrationError } from '../errors.ts';
 import * as State from '../state.ts';
 import * as Artwork from './artwork.ts';
 import { MediaPlayers } from './media.ts';
 import * as Mpris from './mpris.ts';
 import { MprisRegistry } from './mpris-registry.ts';
-import { Spotify } from './spotify.ts';
+import { keyForApplication, Spotify } from './spotify.ts';
 
 /** What MPRIS accepts as a player's bus name. */
 const BusName = Schema.String.check(
@@ -226,12 +227,40 @@ const NowPlayingDial = Preset.make('media.now-playing-dial', {
   }),
 });
 
+/** An app another plugin shows (a mixer slot, say), expanded into what it plays. */
+const PlayingApp = Expand.make('media.playing-app', {
+  title: 'Now playing',
+  description: 'The track an app plays, when it is a media player.',
+  source: NowPlaying,
+});
+
+/**
+ * The player an app is, if any: Spotify and Spotifast share one controller;
+ * any other MPRIS player is matched by its process or bus name.
+ */
+export const playerFor = (
+  about: About,
+  players: ReadonlyArray<{ readonly busName: string; readonly name: string }>,
+): Option.Option<string> => {
+  const app = about.app;
+  if (app === undefined) return Option.none();
+  if (keyForApplication(app.key) !== undefined) return Option.some('spotify');
+  const names = new Set([app.key.toLowerCase(), app.name.toLowerCase()]);
+  const found = players.find(
+    ({ busName, name }) =>
+      names.has(name.toLowerCase()) ||
+      names.has(shortName(busName).split('.')[0]?.toLowerCase() ?? ''),
+  );
+  return found === undefined ? Option.none() : Option.some(found.busName);
+};
+
 export const plugin = Plugin.make('media', {
   title: 'Media',
   description: 'Playback control of MPRIS players such as Spotify, browsers and video players.',
   icon: 'music',
   actions: [PlayPause, Play, Pause, Stop, Next, Previous, Seek, ToggleShuffle, CycleLoop],
   sources: [NowPlaying, Players, Shuffle, LoopSource],
+  expands: [PlayingApp],
   presets: [PlayPauseKey, NowPlayingDial],
 });
 
@@ -302,6 +331,13 @@ export const layer = plugin.toLayer(
               artwork: image,
             })),
           ),
+        ),
+      'media.playing-app': (about) =>
+        media.state.pipe(
+          Effect.map(({ players }) => players),
+          // No player at all: only Spotify's name can still be recognised.
+          Effect.orElseSucceed(() => []),
+          Effect.map((players) => Option.map(playerFor(about, players), (player) => ({ player }))),
         ),
       'media.players': () =>
         media.observe.pipe(

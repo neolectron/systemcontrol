@@ -42,6 +42,18 @@ A plugin is a contract plus a Layer (see `packages/core/src/contract/Plugin.ts`)
 Adapters list the catalogue and call `Registry.invoke` / `Registry.watch` with
 JSON; Schemas validate at the edge. Nothing in an adapter knows a plugin.
 
+### Expanding what other plugins show
+
+Plugins don't name each other. A face can say what it is `about` (the mixer's
+slot: the app behind it), and a plugin can declare an `Expand`: a source whose
+panel shows such a thing, with a handler that recognises it (`about` → the
+source's input, or none). The Registry fills a face's `opens` with the first
+expander that recognises it, so tapping the slot opens that panel. The audio
+plugin says "this slot is Spotifast"; the media plugin recognises Spotify,
+Spotifast and any MPRIS player and expands them into `media.now-playing`.
+The mixer also asks the Registry which apps expand, to keep them next to the
+free slots their panel opens over.
+
 ### Presets
 
 A plugin also offers ready-made tiles (`Preset.make` in

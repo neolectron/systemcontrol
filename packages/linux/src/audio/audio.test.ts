@@ -1,6 +1,10 @@
 import { assert, it } from '@effect/vitest';
 import { Store } from '@systemcontrol/core/store/Store.ts';
-import { Effect, Layer } from 'effect';
+import * as Expand from '@systemcontrol/core/contract/Expand.ts';
+import type { About } from '@systemcontrol/core/contract/Face.ts';
+import * as Plugin from '@systemcontrol/core/contract/Plugin.ts';
+import * as Source from '@systemcontrol/core/contract/Source.ts';
+import { Effect, Layer, Option, Schema, Stream } from 'effect';
 import { TestClock } from 'effect/testing';
 import * as AudioPlugin from './plugin.ts';
 import { DesktopIcons } from '../desktop/icons.ts';
@@ -60,6 +64,31 @@ it.effect('audio plugin lists streams and drives app and master volume through t
   ),
 );
 
+/** Another plugin, standing in for media: it expands Spotify, and only Spotify, into a panel. */
+const Track = Source.make('player.track', {
+  title: 'Track',
+  description: 'A track.',
+  input: Schema.Struct({ app: Schema.String }),
+  value: Schema.String,
+});
+const Player = Plugin.make('player', {
+  title: 'Player',
+  description: 'Plays.',
+  sources: [Track],
+  expands: [
+    Expand.make('player.apps', { title: 'Track', description: 'An app’s track.', source: Track }),
+  ],
+});
+const player = Player.toLayer(
+  Effect.succeed({
+    'player.track': () => Stream.succeed('a track'),
+    'player.apps': (about: About) =>
+      Effect.succeed(
+        about.app?.key === 'spotify' ? Option.some({ app: 'spotify' }) : Option.none(),
+      ),
+  }),
+);
+
 it.effect('audio slots keep the mixer order: stable slots, new apps appended, players last', () =>
   Effect.scoped(
     Effect.gen(function* () {
@@ -69,7 +98,10 @@ it.effect('audio slots keep the mixer order: stable slots, new apps appended, pl
         input(3, 'Discord', [65536]),
       ]);
       const registry = yield* registryOf(
-        AudioPlugin.layer.pipe(Layer.provide([fake.layer, icons, Store.layerMemory])),
+        Layer.mergeAll(
+          AudioPlugin.layer.pipe(Layer.provide([fake.layer, icons, Store.layerMemory])),
+          player,
+        ),
       );
       const keys = Effect.map(first(registry.watch('audio.streams', {})), ([state]) =>
         state?._tag === 'Ready'
@@ -96,11 +128,13 @@ it.effect('audio slots keep the mixer order: stable slots, new apps appended, pl
         [muted.value.title, muted.value.value, muted.value.tone],
         ['Spotify', 'Muted', 'danger'],
       );
-      // Muted reads as an empty ring; a music player's slot opens what it plays.
+      // Muted reads as an empty ring. The slot says which app it is; the plugin
+      // that recognises it (not audio) decides what it opens.
       assert.deepStrictEqual(muted.value.gauge, { value: 0, mark: 0.5 });
+      assert.deepStrictEqual(muted.value.about, { app: { key: 'spotify', name: 'Spotify' } });
       assert.deepStrictEqual(muted.value.opens, {
-        operation: 'media.now-playing',
-        input: { player: 'spotify' },
+        operation: 'player.track',
+        input: { app: 'spotify' },
       });
       const [discord] = yield* first(registry.face('audio.volume', { target: 'slot:0' }));
       assert.ok(discord?._tag === 'Ready');

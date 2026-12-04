@@ -5,6 +5,7 @@ import {
   Effect,
   Equal,
   Layer,
+  Option,
   Schedule,
   Schema,
   Scope,
@@ -12,7 +13,8 @@ import {
   SubscriptionRef,
 } from 'effect';
 import type * as Action from '../contract/Action.ts';
-import { panelOf, type Face, type Panel } from '../contract/Face.ts';
+import type * as Expand from '../contract/Expand.ts';
+import { panelOf, type About, type Face, type Panel } from '../contract/Face.ts';
 import type * as Plugin from '../contract/Plugin.ts';
 import * as Preset from '../contract/Preset.ts';
 import type * as Source from '../contract/Source.ts';
@@ -232,6 +234,13 @@ export class Registry extends Context.Service<
      * `panel`, else its face; an action shows its feedback source.
      */
     readonly panel: (id: string, input: unknown) => Stream.Stream<Live<Panel>, InvocationError>;
+    /**
+     * The panel that shows what a face is about: the first plugin whose
+     * expander recognises it, as an operation and its JSON input.
+     */
+    readonly expand: (
+      about: About,
+    ) => Effect.Effect<Option.Option<{ readonly operation: string; readonly input: Schema.Json }>>;
     /** A preset resolved with a tile's saved config: its bindings, or what it still needs. */
     readonly preset: (
       id: string,
@@ -246,6 +255,48 @@ export class Registry extends Context.Service<
       const scope = yield* Effect.scope;
       const entries = new Map<string, Entry>();
       const owners = new Map<string, Plugin.Any>();
+      /** Expanders in registration order, with their handlers. */
+      const expanders = new Map<
+        string,
+        {
+          readonly definition: Expand.Expand<string, Source.Source>;
+          readonly match: Expand.Handler<Expand.Expand<string, Source.Source>>;
+        }
+      >();
+      const expand = (about: About) =>
+        Effect.gen(function* () {
+          for (const { definition, match } of expanders.values()) {
+            const found = yield* match(about).pipe(
+              Effect.flatMap(
+                Option.match({
+                  onNone: () => Effect.succeedNone,
+                  onSome: (input) =>
+                    Schema.encodeEffect(Schema.toCodecJson(definition.source.input))(input).pipe(
+                      Effect.map((json) =>
+                        Option.some({
+                          operation: definition.source.id,
+                          input: json as Schema.Json,
+                        }),
+                      ),
+                    ),
+                }),
+              ),
+              // A failing or confused expander only means it doesn't recognise this.
+              Effect.catchCause(() => Effect.succeedNone),
+            );
+            if (Option.isSome(found)) return found;
+          }
+          return Option.none();
+        });
+      /** A face that is about something and opens nothing gets the panel that expands it. */
+      const expanded = (live: Live<Face>): Effect.Effect<Live<Face>> =>
+        live._tag !== 'Ready' || live.value.about === undefined || live.value.opens !== undefined
+          ? Effect.succeed(live)
+          : Effect.map(expand(live.value.about), (opens) =>
+              Option.isNone(opens)
+                ? live
+                : { ...live, value: { ...live.value, opens: opens.value } },
+            );
       const findPreset = (id: string) =>
         [...owners.values()].flatMap((plugin) => plugin.presets).find((each) => each.id === id);
       const catalogue = yield* SubscriptionRef.make<ReadonlyArray<PluginInfo>>([]);
@@ -362,6 +413,13 @@ export class Registry extends Context.Service<
                 definition: action,
                 run: handlers[action.id] as Plugin.ActionHandler<Action.Action>,
               });
+            for (const expander of plugin.expands)
+              expanders.set(expander.id, {
+                definition: expander as Expand.Expand<string, Source.Source>,
+                match: handlers[expander.id] as Expand.Handler<
+                  Expand.Expand<string, Source.Source>
+                >,
+              });
             for (const source of plugin.sources)
               entries.set(source.id, {
                 kind: 'source',
@@ -372,6 +430,7 @@ export class Registry extends Context.Service<
             yield* Effect.addFinalizer(() =>
               Effect.gen(function* () {
                 owners.delete(plugin.id);
+                for (const expander of plugin.expands) expanders.delete(expander.id);
                 for (const operation of [...plugin.actions, ...plugin.sources]) {
                   entries.delete(operation.id);
                   for (const key of shared.keys())
@@ -505,7 +564,8 @@ export class Registry extends Context.Service<
           shown(id, input, presentWith, (action): Face => ({
             ...icon(action.icon),
             title: action.title,
-          })),
+          })).pipe(Stream.mapEffect(expanded)),
+        expand,
         panel: (id, input) =>
           shown(id, input, panelWith, (action): Panel => ({
             title: action.title,

@@ -1,5 +1,5 @@
 import { assert, it } from '@effect/vitest';
-import { Effect, FileSystem, Layer, Path } from 'effect';
+import { Effect, FileSystem, Layer, Option, Path } from 'effect';
 import { MediaPlayers } from './media.ts';
 import { MprisRegistry, make as makeRegistry } from './mpris-registry.ts';
 import * as MediaPlugin from './plugin.ts';
@@ -80,3 +80,26 @@ it.effect(
       }),
     ),
 );
+
+it('media recognises Spotify, Spotifast and any MPRIS player by its process or bus name', () => {
+  const players = [
+    { busName: 'org.mpris.MediaPlayer2.firefox.instance_1_42', name: 'firefox' },
+    { busName: 'org.mpris.MediaPlayer2.vlc', name: 'vlc' },
+  ];
+  const app = (key: string, name = key) => ({ app: { key, name } });
+  assert.deepStrictEqual(
+    MediaPlugin.playerFor(app('spotifast', 'Spotifast'), []),
+    Option.some('spotify'),
+  );
+  assert.deepStrictEqual(MediaPlugin.playerFor(app('spotify'), []), Option.some('spotify'));
+  assert.deepStrictEqual(
+    MediaPlugin.playerFor(app('firefox', 'Firefox'), players),
+    Option.some('org.mpris.MediaPlayer2.firefox.instance_1_42'),
+  );
+  assert.deepStrictEqual(
+    MediaPlugin.playerFor(app('VLC media player', 'VLC'), players),
+    Option.some('org.mpris.MediaPlayer2.vlc'),
+  );
+  assert.isTrue(Option.isNone(MediaPlugin.playerFor(app('discord', 'Discord'), players)));
+  assert.isTrue(Option.isNone(MediaPlugin.playerFor({}, players)));
+});

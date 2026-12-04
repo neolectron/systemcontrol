@@ -3,11 +3,11 @@ import type { Face } from '@systemcontrol/core/contract/Face.ts';
 import * as Plugin from '@systemcontrol/core/contract/Plugin.ts';
 import * as Preset from '@systemcontrol/core/contract/Preset.ts';
 import * as Source from '@systemcontrol/core/contract/Source.ts';
+import { Registry } from '@systemcontrol/core/registry/Registry.ts';
 import { Store } from '@systemcontrol/core/store/Store.ts';
-import { Effect, PubSub, Ref, Schema, Stream } from 'effect';
+import { Effect, Option, PubSub, Ref, Schema, Stream } from 'effect';
 import { Base64 } from 'effect/encoding';
 import { DesktopIcons } from '../desktop/icons.ts';
-import { keyForApplication } from '../media/spotify.ts';
 import * as State from '../state.ts';
 import { Audio, AudioError, type Application, type AudioState } from './audio.ts';
 import { MAX_MASTER_VOLUME_PERCENT, MAX_VOLUME_PERCENT } from './limits.ts';
@@ -24,10 +24,10 @@ const slotOf = (target: string) => {
 
 /**
  * Mixer order: apps keep their slot, gaps close up, a new app joins before
- * the music players and a new player at the very end, so Spotify sits next
- * to the free slots its panel opens over. `audio.move-slot` reorders it.
+ * the apps that expand into a panel and those at the very end, so a player
+ * sits next to the free slots its panel opens over. `audio.move-slot`
+ * reorders them. Which apps expand is for other plugins to say: `expands`.
  */
-const last = (key: string) => keyForApplication(key) !== undefined;
 const resolve = (target: string, keys: ReadonlyArray<string>) => {
   const slot = slotOf(target);
   return slot === undefined ? target : (keys[slot] ?? target);
@@ -35,7 +35,9 @@ const resolve = (target: string, keys: ReadonlyArray<string>) => {
 export const assign = (
   previous: ReadonlyArray<string>,
   applications: ReadonlyArray<Application>,
+  expands: ReadonlySet<string> = new Set(),
 ): ReadonlyArray<string> => {
+  const last = (key: string) => expands.has(key);
   const present = new Set(applications.map(({ key }) => key));
   const keys = previous.filter((key) => present.has(key));
   for (const { key } of applications) {
@@ -88,8 +90,6 @@ const Level = Schema.Struct({
   volume: Percent,
   muted: Schema.Boolean,
   max: Percent,
-  /** The media player behind the app, such as `spotify`, when it is one. */
-  player: Schema.optional(Schema.String),
   /** The app's icon from the icon theme, as a data: URL. */
   image: Schema.optional(Schema.String),
 });
@@ -105,9 +105,8 @@ const levelFace = (level: Level): Face => ({
   },
   tone: level.muted ? 'danger' : 'neutral',
   ...(level.image === undefined ? {} : { image: level.image }),
-  ...(level.player === undefined
-    ? {}
-    : { opens: { operation: 'media.now-playing', input: { player: level.player } } }),
+  // Which app this is, so a plugin that knows it (a media player) can expand it.
+  ...(level.key === 'master' ? {} : { about: { app: { key: level.key, name: level.name } } }),
 });
 const levelOf = (state: AudioState, target: string): Level | null => {
   if (target === 'master')
@@ -121,8 +120,6 @@ const levelOf = (state: AudioState, target: string): Level | null => {
         }
       : null;
   const app = state.applications.find((candidate) => candidate.key === target);
-  // The media plugin names Spotify and Spotifast alike: `spotify`.
-  const player = app && keyForApplication(app.key) !== undefined ? 'spotify' : undefined;
   return app
     ? {
         key: app.key,
@@ -130,7 +127,6 @@ const levelOf = (state: AudioState, target: string): Level | null => {
         volume: app.volume,
         muted: app.muted,
         max: MAX_VOLUME_PERCENT,
-        ...(player === undefined ? {} : { player }),
       }
     : null;
 };
@@ -308,8 +304,19 @@ export const layer = plugin.toLayer(
     );
     /** Order changes reach the faces at once, not at the next poll. */
     const reordered = yield* PubSub.unbounded<void>();
+    const registry = yield* Registry;
+    /** The apps another plugin expands into a panel: they go last, by the free slots. */
+    const expanding = (applications: ReadonlyArray<Application>) =>
+      Effect.map(
+        Effect.filter(applications, ({ key, name }) =>
+          Effect.map(registry.expand({ app: { key, name } }), Option.isSome),
+        ),
+        (found) => new Set(found.map(({ key }) => key)),
+      );
     const ordered = (state: AudioState) =>
-      Ref.updateAndGet(order, (previous) => assign(previous, state.applications));
+      Effect.flatMap(expanding(state.applications), (expands) =>
+        Ref.updateAndGet(order, (previous) => assign(previous, state.applications, expands)),
+      );
     const states = State.values(audio.observe).pipe(
       Stream.switchMap((state) =>
         Stream.concat(Stream.succeed(state), Stream.fromPubSub(reordered).pipe(Stream.as(state))),
