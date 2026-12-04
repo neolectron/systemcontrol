@@ -29,6 +29,7 @@ export const backend = Layer.effect(
     return {
       snapshot: client.Snapshot().pipe(Stream.mapError(lost)),
       face: (operation, input) => client.Face({ operation, input }).pipe(Stream.mapError(lost)),
+      panel: (operation, input) => client.Panel({ operation, input }).pipe(Stream.mapError(lost)),
       invoke: (action, input) =>
         client
           .Invoke({ action, input })

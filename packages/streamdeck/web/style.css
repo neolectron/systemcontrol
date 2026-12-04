@@ -300,6 +300,9 @@ pre,
   font-weight: 650;
 }
 .screen-hint {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   color: var(--muted);
   flex: 1;
   min-width: 280px;
@@ -780,6 +783,10 @@ textarea.input {
 
 /* ── Deck: use ─────────────────────────────────────────────────────── */
 
+.deck-live,
+.deck-editing {
+  width: fit-content;
+}
 .deck-live {
   display: flex;
   justify-content: center;

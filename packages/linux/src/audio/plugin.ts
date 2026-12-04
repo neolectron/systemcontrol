@@ -52,6 +52,8 @@ const Level = Schema.Struct({
   volume: Percent,
   muted: Schema.Boolean,
   max: Percent,
+  /** The media player behind the app, such as `spotify`, when it is one. */
+  player: Schema.optional(Schema.String),
 });
 type Level = typeof Level.Type;
 
@@ -61,6 +63,9 @@ const levelFace = (level: Level): Face => ({
   value: level.muted ? 'Muted' : `${Math.round(level.volume)} %`,
   progress: Math.min(1, Math.max(0, level.volume / level.max)),
   tone: level.muted ? 'danger' : 'neutral',
+  ...(level.player === undefined
+    ? {}
+    : { opens: { operation: 'media.now-playing', input: { player: level.player } } }),
 });
 const levelOf = (state: AudioState, target: string): Level | null => {
   if (target === 'master')
@@ -73,8 +78,15 @@ const levelOf = (state: AudioState, target: string): Level | null => {
         }
       : null;
   const app = state.applications.find((candidate) => candidate.key === target);
+  const player = app && keyForApplication(app.key);
   return app
-    ? { name: app.name, volume: app.volume, muted: app.muted, max: MAX_VOLUME_PERCENT }
+    ? {
+        name: app.name,
+        volume: app.volume,
+        muted: app.muted,
+        max: MAX_VOLUME_PERCENT,
+        ...(player === undefined ? {} : { player }),
+      }
     : null;
 };
 

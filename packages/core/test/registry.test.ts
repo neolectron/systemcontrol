@@ -1,6 +1,7 @@
 import { assert, describe, it } from '@effect/vitest';
 import {
   DateTime,
+  Option,
   Effect,
   Exit,
   Fiber,
@@ -214,6 +215,64 @@ describe('Registry', () => {
         ]);
       }).pipe(Effect.provide(layer.pipe(Layer.provideMerge(Registry.layer))));
     }),
+  );
+
+  it.effect(
+    'opens panels: a source draws its own, or its face larger; an action its feedback',
+    () =>
+      Effect.gen(function* () {
+        const Track = Source.make('player.track', {
+          title: 'Track',
+          description: '',
+          value: Schema.Struct({ title: Schema.String, artist: Schema.String }),
+          present: (track) => ({ icon: 'music', title: track.title }),
+          panel: (track) => ({ title: track.title, subtitle: track.artist, icon: 'music' }),
+        });
+        const Plain = Source.make('player.volume', {
+          title: 'Volume',
+          description: '',
+          value: Schema.Number,
+        });
+        const Play = Action.make('player.play', {
+          title: 'Play',
+          description: '',
+          feedback: () => Source.ref(Track, {}),
+        });
+        const layer = Plugin.make('player', {
+          title: 'Player',
+          description: '',
+          actions: [Play],
+          sources: [Track, Plain],
+        }).toLayer(
+          Effect.succeed({
+            'player.play': () => Effect.void,
+            'player.track': () => Stream.make({ title: 'Blue', artist: 'Joni' }),
+            'player.volume': () => Stream.make(42),
+          }),
+        );
+        yield* Effect.gen(function* () {
+          const registry = yield* Registry;
+          const first = (id: string) => registry.panel(id, {}).pipe(Stream.runHead);
+          assert.deepStrictEqual(
+            yield* first('player.play'),
+            Option.some({
+              _tag: 'Ready' as const,
+              value: { title: 'Blue', subtitle: 'Joni', icon: 'music' },
+            }),
+          );
+          assert.deepStrictEqual(
+            yield* first('player.volume'),
+            Option.some({ _tag: 'Ready' as const, value: { title: 'Volume', subtitle: '42' } }),
+          );
+          const [plugin] = yield* registry.plugins;
+          assert.deepStrictEqual(
+            plugin?.operations
+              .filter((operation) => operation.panel)
+              .map((operation) => operation.id),
+            ['player.track'],
+          );
+        }).pipe(Effect.provide(layer.pipe(Layer.provideMerge(Registry.layer))));
+      }),
   );
 
   it.effect('unregisters a plugin when its Layer scope closes', () =>

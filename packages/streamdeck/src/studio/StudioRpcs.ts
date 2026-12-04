@@ -1,7 +1,7 @@
 import { Activity, InvocationError, Live, PluginInfo } from '@systemcontrol/core/Registry.ts';
 import { Schema } from 'effect';
 import { Rpc, RpcGroup } from 'effect/rpc';
-import { LiveFace, Snapshot } from '../deck/DeckBackend.ts';
+import { LiveFace, LivePanel, Snapshot } from '../deck/DeckBackend.ts';
 import { Profile } from '../deck/Profile.ts';
 
 export class SaveFailed extends Schema.TaggedError<SaveFailed>()('SaveFailed', {
@@ -18,6 +18,11 @@ export class StudioRpcs extends RpcGroup.make(
   Rpc.make('Face', {
     payload: { operation: Schema.String, input: Schema.Json },
     success: LiveFace,
+    stream: true,
+  }),
+  Rpc.make('Panel', {
+    payload: { operation: Schema.String, input: Schema.Json },
+    success: LivePanel,
     stream: true,
   }),
   Rpc.make('Watch', {

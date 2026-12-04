@@ -1,5 +1,5 @@
 import * as Action from '@systemcontrol/core/Action.ts';
-import type { Face } from '@systemcontrol/core/Face.ts';
+import type { Face, Panel } from '@systemcontrol/core/Face.ts';
 import * as Plugin from '@systemcontrol/core/Plugin.ts';
 import * as Source from '@systemcontrol/core/Source.ts';
 import { Effect, Result, Schema, Stream } from 'effect';
@@ -42,6 +42,11 @@ const PlayerInfo = Schema.Struct({
 });
 
 const playing = (status: Playback['status']) => status === 'Playing';
+/** Microseconds as `m:ss`. */
+export const clock = (micros: number) => {
+  const seconds = Math.max(0, Math.floor(micros / 1_000_000));
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+};
 const NowPlaying = Source.make('media.now-playing', {
   title: 'Now playing',
   description: 'Track, artists, progress and album art of a player.',
@@ -55,6 +60,19 @@ const NowPlaying = Source.make('media.now-playing', {
     tone: playing(playback.status) ? 'active' : 'neutral',
     ...(playback.positionMicros !== null && playback.durationMicros
       ? { progress: Math.min(1, Math.max(0, playback.positionMicros / playback.durationMicros)) }
+      : {}),
+    ...(playback.artwork ? { art: playback.artwork } : {}),
+  }),
+  panel: (playback): Panel => ({
+    title: playback.title || playback.player,
+    subtitle: playback.artists.join(', ') || playback.status,
+    icon: playing(playback.status) ? 'pause' : 'play',
+    tone: playing(playback.status) ? 'active' : 'neutral',
+    ...(playback.positionMicros !== null && playback.durationMicros
+      ? {
+          progress: Math.min(1, Math.max(0, playback.positionMicros / playback.durationMicros)),
+          detail: `${clock(playback.positionMicros)} / ${clock(playback.durationMicros)}`,
+        }
       : {}),
     ...(playback.artwork ? { art: playback.artwork } : {}),
   }),

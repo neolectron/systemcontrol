@@ -16,6 +16,7 @@ export const handlers = StudioRpcs.toLayer(
     return {
       Snapshot: () => backend.snapshot.pipe(Stream.orDie),
       Face: ({ operation, input }) => backend.face(operation, input).pipe(Stream.orDie),
+      Panel: ({ operation, input }) => backend.panel(operation, input).pipe(Stream.orDie),
       Watch: ({ id, input }) => registry.watch(id, input),
       Invoke: ({ action, input }) => registry.invoke(action, input),
       Catalogue: () => registry.catalogue,

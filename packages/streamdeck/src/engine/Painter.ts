@@ -40,9 +40,18 @@ const segmentWidth = (layout: Layout) =>
  * then recognise holds, double presses and push-turns the same way for both.
  */
 export const route = (host: DeckHost['Service'], layout: Layout, input: Input) => {
+  // The screen segment under a touch, or the panel covering it.
   const segment = (x: number) => {
     const width = segmentWidth(layout);
-    return width > 0 ? `dial:${Math.min(layout.dials - 1, Math.floor(x / width))}` : undefined;
+    if (width <= 0) return undefined;
+    const at = Math.min(layout.dials - 1, Math.floor(x / width));
+    const names = host.names();
+    return names.includes(`dial:${at}`)
+      ? `dial:${at}`
+      : names.find((name) => {
+          const [kind, from, span] = name.split(':');
+          return kind === 'panel' && at >= Number(from) && at < Number(from) + Number(span);
+        });
   };
   switch (input._tag) {
     case 'KeyDown':
@@ -102,6 +111,14 @@ export const layer = Layer.effectDiscard(
           const width = segmentWidth(layout);
           return yield* Effect.flatMap(
             raster.rgb(frame.html, { width, height: layout.lcd.height }),
+            (image) => deck.lcd(at * width, image),
+          );
+        }
+        if (kind === 'panel' && layout.lcd) {
+          const width = segmentWidth(layout);
+          const span = Number(frame.surface.split(':')[2]);
+          return yield* Effect.flatMap(
+            raster.rgb(frame.html, { width: span * width, height: layout.lcd.height }),
             (image) => deck.lcd(at * width, image),
           );
         }

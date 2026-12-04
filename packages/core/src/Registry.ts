@@ -12,7 +12,7 @@ import {
   SubscriptionRef,
 } from 'effect';
 import type * as Action from './Action.ts';
-import type { Face } from './Face.ts';
+import { panelOf, type Face, type Panel } from './Face.ts';
 import type * as Plugin from './Plugin.ts';
 import type * as Source from './Source.ts';
 import * as Json from './Json.ts';
@@ -43,6 +43,8 @@ export const Operation = Schema.Struct({
   description: Schema.String,
   icon: Schema.optional(Schema.String),
   danger: Schema.Literals(['none', 'confirm']),
+  /** Whether a source draws a panel of its own, beyond its face. */
+  panel: Schema.Boolean,
   /** JSON Schema documents of the JSON encodings. */
   input: Schema.Json,
   output: Schema.Json,
@@ -91,6 +93,7 @@ const describe = (plugin: Plugin.Any): PluginInfo => ({
       description: action.description,
       ...icon(action.icon),
       danger: action.danger,
+      panel: false,
       input: jsonSchema(action.input),
       output: jsonSchema(action.output),
     })),
@@ -102,6 +105,7 @@ const describe = (plugin: Plugin.Any): PluginInfo => ({
       description: source.description,
       ...icon(source.icon),
       danger: 'none',
+      panel: source.panel !== undefined,
       input: jsonSchema(source.input),
       output: jsonSchema(source.value),
     })),
@@ -143,6 +147,18 @@ const presentWith =
             ...(glance(state.value) === undefined ? {} : { value: glance(state.value) }),
           },
         };
+const panelWith = (source: Source.Source, input: unknown) => {
+  const face = presentWith(source, input);
+  return (state: Live<unknown>): Live<Panel> =>
+    state._tag === 'Unavailable'
+      ? state
+      : {
+          _tag: 'Ready',
+          value:
+            source.panel?.(state.value, input) ??
+            panelOf((face(state) as { readonly value: Face }).value, source.title),
+        };
+};
 const message = (cause: Cause.Cause<unknown>) => {
   const error = Cause.squash(cause);
   return error instanceof Error ? error.message : String(error);
@@ -184,6 +200,11 @@ export class Registry extends Context.Service<
      * action through its feedback source, or its static title and icon.
      */
     readonly face: (id: string, input: unknown) => Stream.Stream<Live<Face>, InvocationError>;
+    /**
+     * The detailed view of an operation, for a wide screen area: a source's
+     * `panel`, else its face; an action shows its feedback source.
+     */
+    readonly panel: (id: string, input: unknown) => Stream.Stream<Live<Panel>, InvocationError>;
   }
 >()('@systemcontrol/core/Registry') {
   static readonly layer = Layer.effect(
@@ -265,6 +286,34 @@ export class Registry extends Context.Service<
           shared.set(key, stream);
           return stream;
         });
+
+      /** A source's live value drawn one way, or an action's through its feedback source. */
+      const shown = <A>(
+        id: string,
+        input: unknown,
+        draw: (source: Source.Source, input: unknown) => (state: Live<unknown>) => Live<A>,
+        plain: (action: Action.Action) => A,
+      ) =>
+        Stream.unwrap(
+          Effect.gen(function* (): Effect.fn.Return<Stream.Stream<Live<A>>, InvocationError> {
+            const found = yield* entry(id);
+            const decoded = yield* Schema.decodeUnknownEffect(
+              Schema.toCodecJson(found.definition.input),
+              strict,
+            )(input).pipe(Effect.mapError(invalidInput(id)));
+            if (found.kind === 'source')
+              return (yield* live(found.definition, found.watch, decoded)).pipe(
+                Stream.map(draw(found.definition, decoded)),
+              );
+            const reflected = found.definition.feedback?.(decoded);
+            const target = reflected && entries.get(reflected.source.id);
+            if (!reflected || target?.kind !== 'source')
+              return Stream.succeed<Live<A>>({ _tag: 'Ready', value: plain(found.definition) });
+            return (yield* live(target.definition, target.watch, reflected.input)).pipe(
+              Stream.map(draw(target.definition, reflected.input)),
+            );
+          }),
+        );
 
       const service: Registry['Service'] = {
         register: (plugin, handlers) =>
@@ -406,30 +455,15 @@ export class Registry extends Context.Service<
             ),
           ),
         face: (id, input) =>
-          Stream.unwrap(
-            Effect.gen(function* (): Effect.fn.Return<Stream.Stream<Live<Face>>, InvocationError> {
-              const found = yield* entry(id);
-              const definition = found.definition;
-              const decoded = yield* Schema.decodeUnknownEffect(
-                Schema.toCodecJson(definition.input),
-                strict,
-              )(input).pipe(Effect.mapError(invalidInput(id)));
-              if (found.kind === 'source')
-                return (yield* live(found.definition, found.watch, decoded)).pipe(
-                  Stream.map(presentWith(found.definition, decoded)),
-                );
-              const reflected = found.definition.feedback?.(decoded);
-              const target = reflected && entries.get(reflected.source.id);
-              if (!reflected || target?.kind !== 'source')
-                return Stream.succeed<Live<Face>>({
-                  _tag: 'Ready',
-                  value: { ...icon(found.definition.icon), title: found.definition.title },
-                });
-              return (yield* live(target.definition, target.watch, reflected.input)).pipe(
-                Stream.map(presentWith(target.definition, reflected.input)),
-              );
-            }),
-          ),
+          shown(id, input, presentWith, (action): Face => ({
+            ...icon(action.icon),
+            title: action.title,
+          })),
+        panel: (id, input) =>
+          shown(id, input, panelWith, (action): Panel => ({
+            title: action.title,
+            ...icon(action.icon),
+          })),
       };
       return service;
     }),

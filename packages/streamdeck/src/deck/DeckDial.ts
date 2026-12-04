@@ -1,4 +1,6 @@
-import { Effect, Queue, Schema, Stream } from 'effect';
+import type { Face } from '@systemcontrol/core/Face.ts';
+import type { Live } from '@systemcontrol/core/Registry.ts';
+import { Effect, Option, Queue, Schema, Stream } from 'effect';
 import { AsyncResult } from 'effect/reactivity';
 import { Command, Mount, Subscription, UiSchema } from 'effect/ui';
 import { Html } from 'effect/ui/html';
@@ -79,8 +81,36 @@ const knobGestures = (dial: Dial | undefined): Gesture.Gestures => ({
   double: dial?.double,
   release: dial?.release,
 });
-const screenGestures = (dial: Dial | undefined): Gesture.Gestures => ({
-  tap: dial?.touch ?? dial?.press,
+/** How many segments a panel a face opens covers, when the strip has them. */
+export const openedSpan = 4;
+
+/**
+ * The panel a face opens on a tap, as a `deck.show-panel` binding: it covers
+ * `openedSpan` segments from the tapped one, shifted left to fit the strip.
+ */
+export const opener = (
+  face: AsyncResult.AsyncResult<Live<Face>, unknown>,
+  index: number,
+  dials: number,
+): Binding | undefined => {
+  const live = Option.getOrUndefined(AsyncResult.value(face));
+  const opens = live?._tag === 'Ready' ? live.value.opens : undefined;
+  if (opens === undefined) return undefined;
+  const span = Math.min(openedSpan, dials);
+  return {
+    action: 'deck.show-panel',
+    input: {
+      operation: opens.operation,
+      input: opens.input,
+      from: Math.max(0, Math.min(index, dials - span)),
+      span,
+    },
+  };
+};
+
+/** The screen's gestures; a tap with nothing bound opens what the face offers. */
+const screenGestures = (dial: Dial | undefined, opens?: Binding): Gesture.Gestures => ({
+  tap: dial?.touch ?? dial?.press ?? opens,
   hold: dial?.touchHold,
   double: dial?.touchDouble,
 });
@@ -137,6 +167,10 @@ const DeckDialDef = Html.component({
     height: Schema.Int,
     /** The knob's diameter; it sits centred under its screen segment. */
     knob: Schema.Int,
+    /** A panel covers its screen segment: only the knob is drawn. */
+    covered: Schema.optional(Schema.Boolean),
+    /** How many dials the deck has, to place a panel this one opens. */
+    dials: Schema.optional(Schema.Int),
   }),
   model: DialModel,
   message: DialMessage,
@@ -269,7 +303,10 @@ export const DeckDial = DeckDialDef.make({
         return $.evolve({ screen: Gesture.idle, screenFrom: null, swiping: false }).run(
           ...run([distance < 0 ? dial?.swipeLeft : dial?.swipeRight]),
         );
-      const step = Gesture.released($.model.screen, screenGestures(dial));
+      const step = Gesture.released(
+        $.model.screen,
+        screenGestures(dial, opener($.queries.face, $.props.index, $.props.dials ?? 1)),
+      );
       return $.evolve({ screen: step.phase, screenFrom: null, swiping: false }).run(
         ...run(step.run),
       );
@@ -285,7 +322,10 @@ export const DeckDial = DeckDialDef.make({
       return $.evolve({ screen: step.phase }).run(...run(step.run));
     },
     ElapsedScreenDouble: ($) => {
-      const step = Gesture.secondMissed($.model.screen, screenGestures($.props.dial));
+      const step = Gesture.secondMissed(
+        $.model.screen,
+        screenGestures($.props.dial, opener($.queries.face, $.props.index, $.props.dials ?? 1)),
+      );
       return $.evolve({ screen: step.phase }).run(...run(step.run));
     },
     SucceededAction: ($) => $.model,
@@ -329,7 +369,7 @@ export const DeckDial = DeckDialDef.make({
       ),
   ],
   view: (h, model) => {
-    const { dial, index, width, height, knob } = h.props;
+    const { dial, index, width, height, knob, covered } = h.props;
     const activity: Activity =
       model.failure !== null
         ? 'failed'
@@ -354,38 +394,39 @@ export const DeckDial = DeckDialDef.make({
       .class('deck-dial')
       .style({ display: 'contents' })
       .children(
-        h.div
-          .attrs({
-            'data-surface': `dial:${index}`,
-            role: 'button',
-            'aria-label': `${name} screen: tap, double tap, long press or right-click, swipe left or right`,
-            ...(model.failure !== null ? { title: model.failure } : {}),
-          })
-          .style({ touchAction: 'none', gridRow: '2', gridColumn: column })
-          .on('pointerdown', ({ button, x }) => DialMessage.PressedScreen({ button, x }), {
-            capturePointer: true,
-          })
-          .on('pointermove', ({ x }) =>
-            model.screenFrom === null ? undefined : DialMessage.MovedScreen({ x }),
-          )
-          .on('pointerup', ({ x }) => DialMessage.ReleasedScreen({ x }))
-          .on('pointercancel', DialMessage.CancelledScreen())
-          .on('contextmenu', DialMessage.LongPressedScreen(), { preventDefault: true })
-          .children(
-            faceView(
-              h,
-              {
-                ...look,
-                face: {
-                  ...look.face,
-                  ...(dial?.icon !== undefined ? { icon: dial.icon } : {}),
-                  ...(dial?.label !== undefined ? { title: dial.label } : {}),
+        !covered &&
+          h.div
+            .attrs({
+              'data-surface': `dial:${index}`,
+              role: 'button',
+              'aria-label': `${name} screen: tap, double tap, long press or right-click, swipe left or right`,
+              ...(model.failure !== null ? { title: model.failure } : {}),
+            })
+            .style({ touchAction: 'none', gridRow: '2', gridColumn: column })
+            .on('pointerdown', ({ button, x }) => DialMessage.PressedScreen({ button, x }), {
+              capturePointer: true,
+            })
+            .on('pointermove', ({ x }) =>
+              model.screenFrom === null ? undefined : DialMessage.MovedScreen({ x }),
+            )
+            .on('pointerup', ({ x }) => DialMessage.ReleasedScreen({ x }))
+            .on('pointercancel', DialMessage.CancelledScreen())
+            .on('contextmenu', DialMessage.LongPressedScreen(), { preventDefault: true })
+            .children(
+              faceView(
+                h,
+                {
+                  ...look,
+                  face: {
+                    ...look.face,
+                    ...(dial?.icon !== undefined ? { icon: dial.icon } : {}),
+                    ...(dial?.label !== undefined ? { title: dial.label } : {}),
+                  },
+                  note: model.failure !== null ? 'Failed' : look.note,
                 },
-                note: model.failure !== null ? 'Failed' : look.note,
-              },
-              { width, height },
+                { width, height },
+              ),
             ),
-          ),
         h.div
           .attrs({
             'data-surface': `knob:${index}`,

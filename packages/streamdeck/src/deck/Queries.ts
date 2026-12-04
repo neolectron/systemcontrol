@@ -1,6 +1,6 @@
 import { Effect, Schema } from 'effect';
 import { Query } from 'effect/ui';
-import { BackendError, DeckBackend, LiveFace, Snapshot } from './DeckBackend.ts';
+import { BackendError, DeckBackend, LiveFace, LivePanel, Snapshot } from './DeckBackend.ts';
 
 /** The profile, the current page, the device layout and its connection. */
 export class DeckSnapshot extends Query.StreamService<DeckSnapshot>()('deck/Snapshot', {
@@ -26,6 +26,21 @@ export class TileFace extends Query.StreamService<TileFace>()('deck/TileFace', {
     Effect.gen(function* () {
       const backend = yield* DeckBackend;
       return ({ operation, input }) => backend.face(operation, input);
+    }),
+  );
+}
+
+/** An operation's detailed view, for a panel open on the touch screen. */
+export class PanelView extends Query.StreamService<PanelView>()('deck/PanelView', {
+  args: { operation: Schema.String, input: Schema.Json },
+  success: LivePanel,
+  error: BackendError,
+  idleTimeToLive: '10 seconds',
+}) {
+  static readonly layer = this.toLayer(
+    Effect.gen(function* () {
+      const backend = yield* DeckBackend;
+      return ({ operation, input }) => backend.panel(operation, input);
     }),
   );
 }

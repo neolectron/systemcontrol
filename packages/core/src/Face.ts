@@ -22,5 +22,40 @@ export const Face = Schema.Struct({
   image: Schema.optional(Schema.String),
   /** Artwork filling the whole tile, such as album art; text sits on a dark band over it. */
   art: Schema.optional(Schema.String),
+  /**
+   * The panel a tap opens when the surface has nothing else bound: an
+   * operation and its input, e.g. a mixer slot holding Spotify opens
+   * `media.now-playing`. The plugin decides when, the deck where.
+   */
+  opens: Schema.optional(Schema.Struct({ operation: Schema.String, input: Schema.Json })),
 });
 export type Face = typeof Face.Type;
+
+/**
+ * A source's detailed view, drawn across several screen segments when a
+ * binding opens it (Spotify's now playing, a Discord call). Plain data like
+ * a Face, so the deck, the browser and a terminal draw it alike.
+ */
+export const Panel = Schema.Struct({
+  title: Schema.String,
+  /** The second line, e.g. the artists or the channel. */
+  subtitle: Schema.optional(Schema.String),
+  /** Small text at the right, e.g. `1:23 / 3:45`. */
+  detail: Schema.optional(Schema.String),
+  icon: Schema.optional(Schema.String),
+  /** Artwork shown large at the left, such as album art. */
+  art: Schema.optional(Schema.String),
+  tone: Schema.optional(Tone),
+  progress: Schema.optional(Schema.Number.check(Schema.isBetween({ minimum: 0, maximum: 1 }))),
+});
+export type Panel = typeof Panel.Type;
+
+/** A Face as a Panel, for sources without a panel of their own. */
+export const panelOf = (face: Face, fallback: string): Panel => ({
+  title: face.title ?? fallback,
+  ...(face.value === undefined ? {} : { subtitle: face.value }),
+  ...(face.icon === undefined ? {} : { icon: face.icon }),
+  ...((face.art ?? face.image) === undefined ? {} : { art: face.art ?? face.image }),
+  ...(face.tone === undefined ? {} : { tone: face.tone }),
+  ...(face.progress === undefined ? {} : { progress: face.progress }),
+});

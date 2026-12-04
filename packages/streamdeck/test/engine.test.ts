@@ -21,6 +21,7 @@ const Lamp = Source.make('demo.lamp', {
     title: 'Lamp',
     value: on ? 'On' : 'Off',
     tone: on ? 'active' : 'neutral',
+    opens: { operation: 'demo.lamp', input: {} },
   }),
 });
 const Demo = Plugin.make('demo', {
@@ -84,6 +85,7 @@ const profile: Profile = {
           swipeRight: note('swipe right'),
           pushTurn: note('push turn'),
         },
+        '3': { show: { operation: 'demo.lamp', input: {} } },
       },
     },
     {
@@ -257,4 +259,78 @@ it.live('the knobs and the touch screen take every hardware gesture', () =>
     yield* Effect.sleep('300 millis');
     yield* expect(done);
   }).pipe(Effect.scoped),
+);
+
+it.live(
+  'opens a panel across screen segments, draws it as one image and closes it on a touch',
+  () =>
+    Effect.gen(function* () {
+      const mock = Mock.make();
+      const { layer: plugins } = yield* demo;
+      const context = yield* Layer.build(
+        Engine.layer({ scan: '10 millis' }).pipe(
+          Layer.provideMerge(plugins),
+          Layer.provideMerge(Registry.layer),
+          Layer.provide([mock.layer, Store.layerMemory, NodeServices.layer]),
+        ),
+      );
+      const state = Context.get(context, DeckState);
+      const registry = Context.get(context, Registry);
+      yield* state.save(profile);
+      yield* eventually(
+        'the deck is drawn',
+        Effect.sync(() => (keyWrites(mock, 35) > 0 ? true : undefined)),
+      );
+      const show = { operation: 'demo.lamp', from: 1, span: 4, seconds: 0 };
+      yield* mock.clear;
+      yield* registry.invoke('deck.show-panel', show);
+      yield* eventually(
+        'the panel is drawn over segments 1 to 4',
+        Effect.sync(() =>
+          mock.writes.some(
+            (write) => write.kind === 'lcd' && write.x === 200 && write.image.width === 800,
+          )
+            ? true
+            : undefined,
+        ),
+      );
+      // A touch under the panel closes it, and the segments come back.
+      yield* mock.clear;
+      yield* mock.input({ _tag: 'TouchTap', position: { x: 500, y: 50 }, hold: false });
+      yield* eventually(
+        'the panel closes',
+        Effect.map(SubscriptionRef.get(state.panel), (open) => (open === null ? true : undefined)),
+      );
+      yield* eventually(
+        'the segments under it are drawn again',
+        Effect.sync(() =>
+          [200, 400, 600, 800].every((x) =>
+            mock.writes.some(
+              (write) => write.kind === 'lcd' && write.x === x && write.image.width === 200,
+            ),
+          )
+            ? true
+            : undefined,
+        ),
+      );
+      // A dial whose face opens a panel opens it when its screen is tapped,
+      // over four segments from it, shifted left to fit.
+      yield* mock.input({ _tag: 'TouchTap', position: { x: 700, y: 50 }, hold: false });
+      const opened = yield* eventually(
+        'the lamp face opens its panel',
+        Effect.map(SubscriptionRef.get(state.panel), (open) => open ?? undefined),
+      );
+      assert.deepStrictEqual([opened.operation, opened.from, opened.span], ['demo.lamp', 2, 4]);
+      yield* registry.invoke('deck.hide-panel', {});
+      // Showing the same panel twice toggles it; a timed one closes on its own.
+      yield* registry.invoke('deck.show-panel', show);
+      yield* registry.invoke('deck.show-panel', show);
+      assert.isNull(yield* SubscriptionRef.get(state.panel));
+      yield* registry.invoke('deck.show-panel', { ...show, seconds: 1 });
+      assert.isNotNull(yield* SubscriptionRef.get(state.panel));
+      yield* eventually(
+        'the timed panel closes',
+        Effect.map(SubscriptionRef.get(state.panel), (open) => (open === null ? true : undefined)),
+      );
+    }).pipe(Effect.scoped),
 );

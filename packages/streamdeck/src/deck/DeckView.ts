@@ -5,9 +5,10 @@ import { Html } from 'effect/ui/html';
 import { keyCount } from '../device/Device.ts';
 import { DeckDial, RunDialAction } from './DeckDial.ts';
 import { DeckKey, RunKeyAction } from './DeckKey.ts';
+import { ClosePanel, DeckPanel } from './DeckPanel.ts';
 import { bezelStyle, casing, geometry, trayStyle } from './Geometry.ts';
 import { page } from './Profile.ts';
-import { DeckSnapshot, TileFace } from './Queries.ts';
+import { DeckSnapshot, PanelView, TileFace } from './Queries.ts';
 
 /**
  * The whole deck: the current page's keys and the dial strip. The server
@@ -27,7 +28,7 @@ export const DeckViewNoDeps = Html.component({
     AsyncResult.match(h.queries.snapshot, {
       onInitial: () => h.div.class('deck deck-loading').children('Connecting to the deck…'),
       onFailure: () => h.div.class('deck deck-offline').children('The deck engine is unreachable.'),
-      onSuccess: ({ value: { profile, navigation, layout } }) => {
+      onSuccess: ({ value: { profile, navigation, layout, panel } }) => {
         const current = page(profile, navigation);
         const g = geometry(layout);
         const lcd = layout.lcd;
@@ -79,6 +80,11 @@ export const DeckViewNoDeps = Html.component({
                 .children(
                   h.div.style({ ...bezelStyle, gridRow: '1 / 4', gridColumn: '1 / -1' }).children(),
                   h.div.style({ ...trayStyle, gridRow: '5', gridColumn: '1 / -1' }).children(),
+                  panel !== null &&
+                    DeckPanel(h, {
+                      key: `panel:${panel.id}`,
+                      props: { panel, width: panel.span * g.segment, height: lcd.height },
+                    }),
                   Array.from({ length: layout.dials }, (_, index) =>
                     DeckDial(h, {
                       key: `${current.id}:${index}`,
@@ -88,6 +94,9 @@ export const DeckViewNoDeps = Html.component({
                         width: g.segment,
                         height: lcd.height,
                         knob: g.knob,
+                        dials: layout.dials,
+                        covered:
+                          panel !== null && index >= panel.from && index < panel.from + panel.span,
                       },
                     }),
                   ),
@@ -100,6 +109,13 @@ export const DeckViewNoDeps = Html.component({
 /** The deck view with its queries and commands; the host provides `DeckBackend`. */
 export const DeckView = DeckViewNoDeps.pipe(
   Component.provide(
-    Layer.mergeAll(DeckSnapshot.layer, TileFace.layer, RunKeyAction.layer, RunDialAction.layer),
+    Layer.mergeAll(
+      DeckSnapshot.layer,
+      TileFace.layer,
+      PanelView.layer,
+      RunKeyAction.layer,
+      RunDialAction.layer,
+      ClosePanel.layer,
+    ),
   ),
 );

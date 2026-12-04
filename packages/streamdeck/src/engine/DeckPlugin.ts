@@ -1,6 +1,7 @@
 import * as Action from '@systemcontrol/core/Action.ts';
 import * as Plugin from '@systemcontrol/core/Plugin.ts';
 import * as Source from '@systemcontrol/core/Source.ts';
+import * as Json from '@systemcontrol/core/Json.ts';
 import { Store } from '@systemcontrol/core/Store.ts';
 import { Effect, Schema, Stream, SubscriptionRef } from 'effect';
 import { Deck, Status } from '../device/Deck.ts';
@@ -40,6 +41,9 @@ const Brightness = Source.make('deck.brightness', {
   }),
 });
 
+/** How long a panel stays open when nothing says otherwise. */
+const panelSeconds = 15;
+
 export const plugin = Plugin.make('deck', {
   title: 'Stream Deck',
   description: 'Pages, folders and backlight of the Stream Deck.',
@@ -68,6 +72,34 @@ export const plugin = Plugin.make('deck', {
       icon: 'sun',
       input: Schema.Struct({ percent: Percent }),
       feedback: () => Source.ref(Brightness, {}),
+    }),
+    Action.make('deck.show-panel', {
+      title: 'Show panel',
+      description:
+        'Opens an action or source in a panel across the touch screen, such as what plays now. Runs again to close it.',
+      icon: 'panel-top-open',
+      input: Schema.Struct({
+        operation: Schema.String.annotate({
+          description: 'The action or source to show, e.g. media.now-playing.',
+        }),
+        input: Schema.optional(Schema.Json).annotate({
+          description: 'Its input, e.g. {"player": "spotify"}.',
+        }),
+        from: Schema.optional(Schema.Int.check(Schema.isGreaterThanOrEqualTo(0))).annotate({
+          description: 'The first screen segment it covers, from 0; the first by default.',
+        }),
+        span: Schema.optional(Schema.Int.check(Schema.isGreaterThanOrEqualTo(1))).annotate({
+          description: 'How many segments it covers; up to the end by default.',
+        }),
+        seconds: Schema.optional(Schema.Int.check(Schema.isGreaterThanOrEqualTo(0))).annotate({
+          description: `How long it stays open; ${panelSeconds} by default, 0 until it is tapped.`,
+        }),
+      }),
+    }),
+    Action.make('deck.hide-panel', {
+      title: 'Hide panel',
+      description: 'Closes the panel open on the touch screen.',
+      icon: 'panel-top-close',
     }),
     Action.make('deck.adjust-brightness', {
       title: 'Adjust brightness',
@@ -104,10 +136,48 @@ export const layer = plugin.toLayer(
     );
     const navigate = (to: Parameters<typeof state.navigate>[0]) =>
       state.navigate(to).pipe(Effect.orDie);
+    const scope = yield* Effect.scope;
+    let opened = 0;
+    const close = (id?: number) =>
+      SubscriptionRef.update(state.panel, (open) =>
+        id === undefined || open?.id === id ? null : open,
+      );
     return {
       'deck.open-page': (input) => navigate({ _tag: 'Open', page: input.page }),
       'deck.back': () => navigate({ _tag: 'Back' }),
       'deck.home': () => navigate({ _tag: 'Home' }),
+      'deck.show-panel': (options) =>
+        Effect.gen(function* () {
+          const layout = yield* SubscriptionRef.get(deck.layout);
+          const from = Math.min(options.from ?? 0, Math.max(0, layout.dials - 1));
+          const span = Math.max(
+            1,
+            Math.min(options.span ?? layout.dials - from, layout.dials - from),
+          );
+          const input = options.input ?? {};
+          const open = yield* SubscriptionRef.get(state.panel);
+          if (
+            open?.operation === options.operation &&
+            open.from === from &&
+            Json.stringify(open.input) === Json.stringify(input)
+          )
+            return yield* close();
+          const id = ++opened;
+          yield* SubscriptionRef.set(state.panel, {
+            id,
+            operation: options.operation,
+            input,
+            from,
+            span,
+          });
+          const seconds = options.seconds ?? panelSeconds;
+          if (seconds > 0)
+            yield* Effect.sleep(`${seconds} seconds`).pipe(
+              Effect.andThen(close(id)),
+              Effect.forkIn(scope),
+            );
+        }),
+      'deck.hide-panel': () => close(),
       'deck.set-brightness': ({ percent }) => setBrightness(percent),
       'deck.adjust-brightness': ({ delta }) =>
         Effect.flatMap(settings.get.pipe(Effect.orDie), (current) =>

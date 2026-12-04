@@ -67,36 +67,33 @@ export const DeckScreenNoDeps = Html.component({
           .class('screen-hint')
           .children(
             mode === 'use'
-              ? 'Keys: click, hold, double-click. Knobs: scroll or drag to turn, click to press, scroll while pressed to push-turn (arrow keys and Space work too). Screen: tap, double tap, long press or right-click, swipe.'
-              : 'Changes stay in a draft until you save. The deck keeps running the saved profile.',
+              ? 'Click, hold or double-click keys. Scroll or drag knobs, hold to push-turn. Tap, hold or swipe the screen.'
+              : 'Click a key or dial to edit it. Changes stay in a draft until you save.',
           ),
       ),
       AsyncResult.match(h.queries.snapshot, {
         onInitial: () => h.p.class('muted').children('Connecting to the deck engine…'),
         onFailure: () =>
           Notice(h, 'danger', 'The deck engine is unreachable. Is systemcontrol running?'),
+        // One page for both modes: only the deck in the middle changes, live
+        // or editable, at the same place and size.
         onSuccess: ({ value: { layout } }) =>
-          mode === 'use'
-            ? h.div
-                .class('deck-live')
-                .onMount(measure)
-                .children(
-                  h.div
-                    .style({ zoom: String(fit(model.room, geometry(layout))) })
-                    .children(DeckView(h, {})),
-                )
-            : h.div.class('editor').children(
-                PagesSidebar(h, {}),
+          h.div.class('editor').children(
+            PagesSidebar(h, {}),
+            h.div
+              .key('canvas')
+              .class('editor-canvas')
+              .onMount(measure)
+              .children(
                 h.div
-                  .class('editor-canvas')
-                  .onMount(measure)
+                  .class(mode === 'use' ? 'deck-live' : 'deck-editing')
+                  .style({ zoom: String(fit(model.room, geometry(layout))) })
                   .children(
-                    h.div
-                      .style({ zoom: String(fit(model.room, geometry(layout))) })
-                      .children(EditorGrid(h, { props: { layout } })),
+                    mode === 'use' ? DeckView(h, {}) : EditorGrid(h, { props: { layout } }),
                   ),
-                Inspector(h, { props: { layout } }),
               ),
+            Inspector(h, { props: { layout } }),
+          ),
       }),
     );
   },

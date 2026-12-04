@@ -1,5 +1,5 @@
 import { Store, type Document, type StoreError } from '@systemcontrol/core/Store.ts';
-import { Context, Effect, Layer, Schema } from 'effect';
+import { Context, Effect, Layer, Schema, SubscriptionRef } from 'effect';
 import { Navigation, Profile, empty } from './Profile.ts';
 
 export const Move = Schema.Union([
@@ -27,7 +27,20 @@ export const move = (profile: Profile, navigation: Navigation, to: Move): Naviga
   }
 };
 
-/** The deck's profile and where it is, persisted in the Store. */
+/**
+ * A panel open on the touch screen: an operation's detailed view across
+ * segments `from` to `from + span - 1`. Not persisted: a panel is a moment.
+ */
+export const OpenPanel = Schema.Struct({
+  id: Schema.Int,
+  operation: Schema.String,
+  input: Schema.Json,
+  from: Schema.Int,
+  span: Schema.Int,
+});
+export type OpenPanel = typeof OpenPanel.Type;
+
+/** The deck's profile and where it is, persisted in the Store; the open panel, in memory. */
 export class DeckState extends Context.Service<
   DeckState,
   {
@@ -36,6 +49,7 @@ export class DeckState extends Context.Service<
     readonly navigate: (to: Move) => Effect.Effect<void, StoreError>;
     /** Saves a profile and drops navigation entries for pages it removed. */
     readonly save: (profile: Profile) => Effect.Effect<void, StoreError>;
+    readonly panel: SubscriptionRef.SubscriptionRef<OpenPanel | null>;
   }
 >()('@systemcontrol/streamdeck/DeckState') {
   static readonly layer = Layer.effect(
@@ -44,13 +58,16 @@ export class DeckState extends Context.Service<
       const store = yield* Store;
       const profile = store.document('deck/profile', Profile, { default: empty });
       const navigation = store.document('deck/navigation', Navigation, { default: { stack: [] } });
+      const panel = yield* SubscriptionRef.make<OpenPanel | null>(null);
       return {
         profile,
         navigation,
+        panel,
+        // Changing page closes the panel: it belonged to what was on screen.
         navigate: (to) =>
           Effect.flatMap(profile.get, (current) =>
             navigation.modify((state) => Effect.succeed(move(current, state, to))),
-          ).pipe(Effect.asVoid),
+          ).pipe(Effect.andThen(SubscriptionRef.set(panel, null))),
         save: (next) =>
           profile.set(next).pipe(
             Effect.andThen(

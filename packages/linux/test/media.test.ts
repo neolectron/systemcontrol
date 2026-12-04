@@ -48,6 +48,17 @@ it.effect(
             art: 'https://i.scdn.co/image/cover',
           }),
         ]);
+        assert.deepStrictEqual(yield* first(registry.panel('media.now-playing', {})), [
+          ready({
+            title: 'Life Will Change',
+            subtitle: 'Lyn',
+            icon: 'play',
+            tone: 'neutral' as const,
+            progress: 0.3,
+            detail: '1:30 / 5:00',
+            art: 'https://i.scdn.co/image/cover',
+          }),
+        ]);
         yield* registry.invoke('media.toggle-shuffle', { player: 'spotify' });
         assert.deepStrictEqual(
           yield* first(registry.watch('media.shuffle', { player: 'spotify' })),

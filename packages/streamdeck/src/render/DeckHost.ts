@@ -61,6 +61,8 @@ export class DeckHost extends Context.Service<
     readonly frames: Stream.Stream<Frame>;
     /** Every surface's current HTML, for a full redraw after a replug. */
     readonly current: Effect.Effect<ReadonlyArray<Frame>>;
+    /** The surfaces drawn now, such as `key:3`, `dial:1` or `panel:0:4`. */
+    readonly names: () => ReadonlyArray<string>;
     /** Fires `event` at a surface; false when nothing handles it. */
     readonly fire: (surface: string, event: string, payload?: unknown) => boolean;
   }
@@ -137,6 +139,7 @@ export class DeckHost extends Context.Service<
         root,
         frames: Stream.fromPubSub(changes),
         current: Effect.sync(() => [...drawn].map(([name, html]) => ({ surface: name, html }))),
+        names: () => [...drawn.keys()],
         fire: (name, event, payload = {}) => {
           for (let at: Element | undefined = find(name); at; at = at.parent) {
             const handler = at.events?.handlers[event];

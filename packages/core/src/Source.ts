@@ -1,5 +1,5 @@
 import { NoInput, type Codec } from './Action.ts';
-import type { Face } from './Face.ts';
+import type { Face, Panel } from './Face.ts';
 
 /**
  * Live data a plugin publishes: a Stream of values for a given input, such as
@@ -24,6 +24,11 @@ export interface Source<
   readonly icon: string | undefined;
   /** How a value looks on a tile. Without it, surfaces show the value as text. */
   readonly present: ((value: A['Type'], input: I['Type']) => Face) | undefined;
+  /**
+   * The detailed view a deck can open across several screen segments.
+   * Without it, the panel shows the tile's face, larger.
+   */
+  readonly panel: ((value: A['Type'], input: I['Type']) => Panel) | undefined;
 }
 
 // oxlint-disable-next-line typescript/no-explicit-any -- erases the contravariant present type
@@ -38,6 +43,7 @@ export const make = <const Id extends string, A extends Codec, I extends Codec =
     readonly input?: I;
     readonly icon?: string;
     readonly present?: (value: A['Type'], input: I['Type']) => Face;
+    readonly panel?: (value: A['Type'], input: I['Type']) => Panel;
   },
 ): Source<Id, I, A> => ({
   _tag: 'Source',
@@ -48,6 +54,7 @@ export const make = <const Id extends string, A extends Codec, I extends Codec =
   value: options.value,
   icon: options.icon,
   present: options.present,
+  panel: options.panel,
 });
 
 /** A source with its input: what a tile or a feedback link watches. */
