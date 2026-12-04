@@ -86,14 +86,33 @@ export const scrolled = (tick: number, distance: number, step = 3, rest = 12) =>
         : Math.max(0, distance - (at - 2 * rest - travel) * step);
 };
 
-const boost = { yellow: [255, 220, 40], orange: [255, 145, 30], red: [255, 55, 55] } as const;
-/** The colour of a level past the nominal mark: yellow, then orange, then red at the top. */
-const boostColor = (amount: number) => {
-  const [from, to, t] =
-    amount < 0.5
-      ? [boost.yellow, boost.orange, amount * 2]
-      : [boost.orange, boost.red, amount * 2 - 1];
-  return `rgb(${from.map((channel, i) => Math.round(channel + ((to[i] ?? channel) - channel) * t)).join(',')})`;
+type Rgb = readonly [number, number, number];
+const mix = ([r0, g0, b0]: Rgb, [r1, g1, b1]: Rgb, t: number): Rgb => [
+  r0 + (r1 - r0) * t,
+  g0 + (g1 - g0) * t,
+  b0 + (b1 - b0) * t,
+];
+const green: Rgb = [56, 229, 30];
+/** Where the ring starts: a deep teal-green, so the low end is quieter than full green. */
+const low: Rgb = [24, 132, 104];
+/** Past the nominal mark, the level warms up to red. */
+const boost: ReadonlyArray<Rgb> = [green, [255, 220, 40], [255, 145, 30], [255, 55, 55]];
+
+/**
+ * The colour of a ring at `fraction` of its sweep, as one gradient: from a
+ * quiet green up to full green, eased so most of the way is green, then past
+ * the `mark` through yellow and orange to red.
+ */
+export const levelColor = (fraction: number, mark: number): string => {
+  const rgb =
+    fraction <= mark
+      ? mix(low, green, 1 - (1 - Math.min(1, fraction / Math.max(mark, 1e-6))) ** 3)
+      : (() => {
+          const at = ((fraction - mark) / Math.max(1 - mark, 1e-6)) * (boost.length - 1);
+          const i = Math.min(boost.length - 2, Math.floor(at));
+          return mix(boost[i] ?? green, boost[i + 1] ?? green, at - i);
+        })();
+  return `rgb(${rgb.map(Math.round).join(',')})`;
 };
 
 /** The ring sweeps 270°, open at the bottom. */
@@ -128,7 +147,8 @@ export const ring = <M>(
       fill: 'none',
       'stroke-linecap': 'round',
     });
-  const steps = mark < 1 && value > mark ? Math.ceil(((value - mark) / (1 - mark)) * 12) : 0;
+  // An SVG stroke can't follow its arc with a gradient: short arcs, each its colour.
+  const steps = Math.max(1, Math.ceil(value * 32));
   return h.svg
     .attrs({
       width: String(diameter),
@@ -139,14 +159,14 @@ export const ring = <M>(
     .class('deck-face-ring-track')
     .children(
       path(arc(c, r, 0, 1), 'track'),
-      value > 0 && path(arc(c, r, 0, Math.min(value, mark)), dim ? 'dim' : 'level'),
-      ...Array.from({ length: steps }, (_, i) => {
-        const from = mark + ((value - mark) * i) / steps;
-        const to = mark + ((value - mark) * (i + 1)) / steps;
-        return dim
-          ? path(arc(c, r, from, to), 'dim')
-          : path(arc(c, r, from, to), 'boost', boostColor((to - mark) / (1 - mark)));
-      }),
+      value > 0 &&
+        Array.from({ length: steps }, (_, i) => {
+          const from = (value * i) / steps;
+          const to = (value * (i + 1)) / steps;
+          return dim
+            ? path(arc(c, r, from, to), 'dim')
+            : path(arc(c, r, from, to), 'level', levelColor((from + to) / 2, mark));
+        }),
       mark < 1 &&
         path(
           `M ${point(c, r - stroke, mark)} L ${point(c, r + stroke * 0.6, mark)}`,

@@ -194,9 +194,6 @@
 .deck-ring-track {
   stroke: #3a3c46;
 }
-.deck-ring-level {
-  stroke: #38e51e;
-}
 .deck-ring-dim {
   stroke: #8a8d98;
 }
@@ -211,9 +208,6 @@
 }
 .deck-face[data-tone='danger'] .deck-ring-track {
   stroke: #3a3c46;
-}
-.deck-ring-level {
-  stroke: #38e51e;
 }
 .deck-ring-dim {
   stroke: #8a8d98;
