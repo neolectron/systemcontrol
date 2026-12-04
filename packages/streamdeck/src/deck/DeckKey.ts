@@ -2,9 +2,10 @@ import { Effect, Schema, Stream } from 'effect';
 import { AsyncResult } from 'effect/reactivity';
 import { Command, Subscription, UiSchema } from 'effect/ui';
 import { Html } from 'effect/ui/html';
+import { pluginOf } from './Surface.ts';
 import type { Face } from '@systemcontrol/core/Face.ts';
 import type { Live } from '@systemcontrol/core/Registry.ts';
-import { faceView, overflow, type Activity, type Look } from '../ui/FaceView.ts';
+import { faceView, overflow, vars, type Activity, type Look } from '../ui/FaceView.ts';
 import { DeckBackend } from './DeckBackend.ts';
 import * as Gesture from './Gesture.ts';
 import { Binding, Tile } from './Profile.ts';
@@ -185,6 +186,7 @@ export const DeckKey = DeckKeyDef.make({
     return h.div
       .attrs({
         'data-surface': `key:${index}`,
+        ...pluginOf(shown(tile)?.operation),
         'aria-label': merged.face.title ?? `Key ${index + 1}`,
         ...(model.failure !== null ? { title: model.failure } : {}),
       })
@@ -198,4 +200,7 @@ export const DeckKey = DeckKeyDef.make({
 });
 
 const emptyKey = <M>(h: Html.H<M>, width: number, height: number) =>
-  h.div.style({ width: `${width}px`, height: `${height}px`, background: '#1c1d23' }).children();
+  h.div
+    .class('deck-key-empty')
+    .attr('style', vars({ w: width, h: height }))
+    .children();

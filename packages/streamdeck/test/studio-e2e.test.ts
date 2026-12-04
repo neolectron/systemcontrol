@@ -187,7 +187,7 @@ it.live(
           'knob 1 is drawn held down with the physical one',
           Locator.inside(
             surface('knob:1'),
-            Locator.and(Locator.tag('svg'), Locator.attr('style', /scale\(0\.95\)/)),
+            Locator.and(Locator.tag('svg'), Locator.attr('data-down')),
           ),
         );
         yield* mock.input({ _tag: 'DialUp', dial: 1 });

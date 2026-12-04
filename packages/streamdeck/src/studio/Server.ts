@@ -18,6 +18,7 @@ export const handlers = StudioRpcs.toLayer(
     return {
       Snapshot: () => backend.snapshot.pipe(Stream.orDie),
       Surfaces: () => painter.surfaces,
+      DeckStyle: () => painter.css,
       Input: ({ input }) => painter.input(input),
       Face: ({ operation, input }) => backend.face(operation, input).pipe(Stream.orDie),
       Watch: ({ id, input }) => registry.watch(id, input),

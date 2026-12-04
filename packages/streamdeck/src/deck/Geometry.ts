@@ -1,4 +1,5 @@
 import type { Layout } from '../device/Device.ts';
+import { vars } from '../ui/FaceView.ts';
 
 /**
  * Where things sit on the device, in its own pixels (a key is 112 on the
@@ -59,20 +60,22 @@ export const geometry = (layout: Layout): Geometry => {
   };
 };
 
-/** The casing of the device: dark, slightly lit from above. */
-export const casing = {
-  background: 'linear-gradient(175deg, #1b1c20 0%, #0e0f11 30%, #17181b 65%, #222428 100%)',
-  boxShadow:
-    'inset 0 2px 2px rgba(255,255,255,0.13), inset -2px 0 2px #000, 0 20px 50px rgba(0,0,0,0.55)',
-  borderRadius: '28px',
-};
-export const bezelStyle = {
-  background: '#050607',
-  borderRadius: '6px',
-  boxShadow: 'inset 0 1px 3px #000, 0 1px 1px rgba(255,255,255,0.09)',
-};
-export const trayStyle = {
-  background: 'linear-gradient(#070809, #0c0d0e 70%, #202224)',
-  borderRadius: '36px',
-  boxShadow: 'inset 0 3px 8px #000, 0 1px 1px rgba(255,255,255,0.07)',
+/** The deck's layout numbers as custom properties, for deck.css's casing rules. */
+export const deckVars = (layout: Layout) => {
+  const g = geometry(layout);
+  return vars({
+    width: g.width,
+    frame: g.frame,
+    columns: String(layout.columns),
+    'key-w': layout.key.width,
+    'key-h': layout.key.height,
+    'key-gap': g.keyGap,
+    dials: String(layout.dials),
+    segment: g.segment,
+    bezel: g.bezel,
+    'lcd-h': layout.lcd?.height ?? 0,
+    'tray-gap': g.trayGap,
+    tray: g.tray,
+    'screen-gap': g.screenGap,
+  });
 };

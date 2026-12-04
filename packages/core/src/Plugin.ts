@@ -19,6 +19,12 @@ export interface Plugin<
   readonly title: string;
   readonly description: string;
   readonly icon: string | undefined;
+  /**
+   * CSS for how this plugin's faces and panels look on a deck, keyed by their
+   * `look`, e.g. `[data-look='call'] .face-value { color: #5865f2 }`. A deck
+   * scopes it to the plugin's own surfaces, so it can't restyle anything else.
+   */
+  readonly styles: string | undefined;
   readonly actions: ReadonlyArray<A>;
   readonly sources: ReadonlyArray<S>;
   /**
@@ -57,6 +63,7 @@ export const make = <
     readonly title: string;
     readonly description: string;
     readonly icon?: string;
+    readonly styles?: string;
     readonly actions?: A;
     readonly sources?: S;
   },
@@ -75,6 +82,7 @@ export const make = <
     title: options.title,
     description: options.description,
     icon: options.icon,
+    styles: options.styles,
     actions,
     sources,
     toLayer: (build) =>

@@ -71,6 +71,8 @@ export const PluginInfo = Schema.Struct({
   title: Schema.String,
   description: Schema.String,
   icon: Schema.optional(Schema.String),
+  /** CSS for the plugin's looks on a deck; see `Plugin.styles`. */
+  styles: Schema.optional(Schema.String),
   operations: Schema.Array(Operation),
 });
 export type PluginInfo = typeof PluginInfo.Type;
@@ -84,6 +86,7 @@ const describe = (plugin: Plugin.Any): PluginInfo => ({
   title: plugin.title,
   description: plugin.description,
   ...icon(plugin.icon),
+  ...(plugin.styles === undefined ? {} : { styles: plugin.styles }),
   operations: [
     ...plugin.actions.map((action): Operation => ({
       kind: 'action',

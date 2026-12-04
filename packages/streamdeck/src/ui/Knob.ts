@@ -23,22 +23,14 @@ export const knobView = <M>(
       viewBox: '0 0 64 64',
       'aria-hidden': 'true',
     })
-    .style({
-      display: 'block',
-      filter: 'drop-shadow(0 4px 3px rgba(0,0,0,0.75))',
-      transform: `scale(${down ? 0.95 : 1})`,
-      transition: 'transform 80ms ease-out',
-    })
+    .class('deck-knob-cap')
+    .attrs(down ? { 'data-down': '' } : {})
     .children(
       h.el('defs').children(
         h
           .el('radialGradient')
           .attrs({ id: `${id}-cap`, cx: '35%', cy: '25%', r: '80%' })
-          .children(
-            stop('0', down ? '#2c2e30' : '#393b3c'),
-            stop('0.65', '#242628'),
-            stop('1', '#151719'),
-          ),
+          .children(stop('0', '#393b3c'), stop('0.65', '#242628'), stop('1', '#151719')),
         h
           .el('linearGradient')
           .attrs({ id: `${id}-rim`, x1: '0', y1: '0', x2: '0.8', y2: '1' })

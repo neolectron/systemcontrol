@@ -1,0 +1,367 @@
+/*
+ * Everything the deck draws: keys, screen segments, panels and knobs, plus
+ * the casing the Studio draws around them. The engine hands this file to the
+ * device's renderer (Takumi) and streams it to the Studio, so both draw from
+ * the same rules. The views set only numbers, as custom properties (`--w`,
+ * `--size`, `--progress`…); looks belong here. Plugins add their own rules,
+ * scoped to `[data-plugin="<id>"]`.
+ */
+
+/* The palette, on the deck and on each surface the device renders on its own. */
+.deck,
+[data-surface] {
+  --deck-background: #16171c;
+  --key: #24262e;
+  --key-pressed: #33363f;
+  --key-empty: #1c1d23;
+  --text: #f2f3f5;
+  --muted: #9a9fab;
+  --soft: #d8dbe2;
+  --neutral: #c9ccd4;
+  --active: #7cb4ff;
+  --positive: #6fd39a;
+  --warning: #f0c36b;
+  --danger: #ff8a80;
+  --key-radius: 10px;
+  --panel-radius: 8px;
+}
+
+/* ── A key or a screen segment ─────────────────────────────────────── */
+
+.deck-face {
+  --accent: var(--neutral);
+  width: var(--w);
+  height: var(--h);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: calc(var(--s) * 0.04px);
+  position: relative;
+  overflow: hidden;
+  background-color: var(--key);
+  color: var(--text);
+  font-family: 'Liberation Sans', sans-serif;
+}
+[data-surface^='key'] > .deck-face,
+.deck-key-empty {
+  border-radius: var(--key-radius);
+}
+.deck-face[data-gauge] {
+  gap: calc(var(--s) * 0.02px);
+}
+.deck-face[data-tone='active'] {
+  --accent: var(--active);
+}
+.deck-face[data-tone='positive'] {
+  --accent: var(--positive);
+}
+.deck-face[data-tone='warning'] {
+  --accent: var(--warning);
+}
+.deck-face[data-tone='danger'] {
+  --accent: var(--danger);
+}
+.deck-face[data-activity='pressed'] {
+  background-color: var(--key-pressed);
+}
+.deck-face[data-activity='running'] {
+  --accent: var(--warning);
+}
+.deck-face[data-activity='failed'] {
+  --accent: var(--danger);
+}
+.deck-face > svg {
+  color: var(--accent);
+}
+
+.deck-face-line {
+  width: var(--line);
+  display: flex;
+  justify-content: center;
+  overflow: hidden;
+}
+.deck-face-line[data-scroll] {
+  justify-content: flex-start;
+}
+.deck-face-value,
+.deck-face-title {
+  font-size: var(--size);
+  line-height: 1.15;
+  white-space: nowrap;
+  flex-shrink: 0;
+  margin-left: calc(var(--scroll) * -1);
+}
+.deck-face-value {
+  font-weight: 700;
+  color: var(--accent);
+}
+.deck-face-title {
+  color: var(--muted);
+}
+.deck-face[data-note] .deck-face-value {
+  color: var(--muted);
+}
+.deck-face[data-gauge] .deck-face-title,
+.deck-face[data-art] .deck-face-title {
+  color: var(--soft);
+}
+.deck-face-image {
+  width: var(--d);
+  height: var(--d);
+}
+
+/* Artwork: it fills the key; text sits on a dark band, a small badge shows the state. */
+.deck-face[data-art] {
+  justify-content: flex-end;
+  background-size: cover;
+  background-position: center;
+}
+.deck-face[data-art] .deck-face-value {
+  color: var(--text);
+}
+.deck-face-band {
+  width: var(--w);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: calc(var(--s) * 0.16px) 0 calc(var(--s) * 0.06px);
+  background-image: linear-gradient(rgba(0, 0, 0, 0), rgba(0, 0, 0, 0.85));
+}
+.deck-face-badge {
+  position: absolute;
+  top: calc(var(--s) * 0.05px);
+  left: calc(var(--s) * 0.05px);
+  width: calc(var(--s) * 0.22px);
+  height: calc(var(--s) * 0.22px);
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background-color: rgba(0, 0, 0, 0.55);
+  color: var(--text);
+}
+
+/* A gauge: a ring with the icon inside, or the value while the knob moves. */
+.deck-face-ring {
+  width: var(--d);
+  height: var(--d);
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  color: var(--accent);
+}
+.deck-face-ring-track {
+  position: absolute;
+  left: 0;
+  top: 0;
+}
+.deck-ring-track {
+  stroke: #3a3c46;
+}
+.deck-ring-level {
+  stroke: #38e51e;
+}
+.deck-ring-dim {
+  stroke: #8a8d98;
+}
+.deck-ring-mark {
+  stroke: #d8d9df;
+}
+.deck-face-ring-value {
+  font-size: var(--size);
+  font-weight: 700;
+  white-space: nowrap;
+  color: var(--text);
+}
+.deck-face[data-tone='danger'] .deck-ring-track {
+  stroke: #3a3c46;
+}
+.deck-ring-level {
+  stroke: #38e51e;
+}
+.deck-ring-dim {
+  stroke: #8a8d98;
+}
+.deck-ring-mark {
+  stroke: #d8d9df;
+}
+.deck-face-ring-value {
+  color: var(--danger);
+}
+
+.deck-face-progress {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: calc(var(--s) * 0.04px);
+  width: calc(var(--progress) * var(--w));
+  background-color: var(--accent);
+}
+
+.deck-key-empty {
+  width: var(--w);
+  height: var(--h);
+  background-color: var(--key-empty);
+}
+
+/* ── A panel across several segments ───────────────────────────────── */
+
+.deck-panel {
+  --accent: var(--active);
+  width: var(--w);
+  height: var(--h);
+  display: flex;
+  align-items: center;
+  gap: var(--pad);
+  padding: var(--pad);
+  box-sizing: border-box;
+  border-radius: var(--panel-radius);
+  overflow: hidden;
+  background-image: linear-gradient(90deg, #2a2c35, #1d1e24);
+  color: var(--text);
+  font-family: 'Liberation Sans', sans-serif;
+}
+.deck-panel[data-tone='neutral'] {
+  --accent: var(--neutral);
+}
+.deck-panel[data-tone='positive'] {
+  --accent: var(--positive);
+}
+.deck-panel[data-tone='warning'] {
+  --accent: var(--warning);
+}
+.deck-panel[data-tone='danger'] {
+  --accent: var(--danger);
+}
+.deck-panel-art,
+.deck-panel-icon {
+  width: var(--picture);
+  height: var(--picture);
+  flex-shrink: 0;
+  border-radius: 6px;
+}
+.deck-panel-art {
+  background-size: cover;
+  background-position: center;
+}
+.deck-panel-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background-color: var(--deck-background);
+  color: var(--accent);
+}
+.deck-panel-text {
+  width: var(--text-w);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: calc(var(--pad) * 0.5);
+}
+.deck-panel-title {
+  font-size: var(--title-size);
+  font-weight: 700;
+  white-space: nowrap;
+  line-height: 1.1;
+}
+.deck-panel-subtitle {
+  font-size: var(--line-size);
+  color: var(--muted);
+  white-space: nowrap;
+  line-height: 1.1;
+}
+.deck-panel-meter {
+  width: var(--text-w);
+  display: flex;
+  align-items: center;
+  gap: var(--pad);
+  margin-top: 2px;
+}
+.deck-panel-progress {
+  flex-grow: 1;
+  height: 5px;
+  border-radius: 3px;
+  background-color: #3a3c46;
+  overflow: hidden;
+  display: flex;
+}
+.deck-panel-progress > div {
+  width: calc(var(--progress) * 100%);
+  height: 5px;
+  background-color: var(--accent);
+}
+.deck-panel-detail {
+  font-size: calc(var(--line-size) * 0.9);
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+/* ── A knob ────────────────────────────────────────────────────────── */
+
+.deck-knob-cap {
+  display: block;
+  filter: drop-shadow(0 4px 3px rgba(0, 0, 0, 0.75));
+  transition: transform 80ms ease-out;
+}
+.deck-knob-cap[data-down] {
+  transform: scale(0.95);
+}
+
+/* ── The casing, drawn by the Studio around the surfaces ───────────── */
+
+.deck {
+  width: var(--width);
+  padding: var(--frame);
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  border-radius: 28px;
+  background-image: linear-gradient(175deg, #1b1c20 0%, #0e0f11 30%, #17181b 65%, #222428 100%);
+  box-shadow:
+    inset 0 2px 2px rgba(255, 255, 255, 0.13),
+    inset -2px 0 2px #000,
+    0 20px 50px rgba(0, 0, 0, 0.55);
+}
+.deck-keys {
+  display: grid;
+  grid-template-columns: repeat(var(--columns), var(--key-w));
+  grid-auto-rows: var(--key-h);
+  gap: var(--key-gap);
+}
+.deck-dials {
+  display: grid;
+  grid-template-columns: var(--bezel) repeat(var(--dials), var(--segment)) var(--bezel);
+  grid-template-rows: var(--bezel) var(--lcd-h) var(--bezel) var(--tray-gap) var(--tray);
+  margin-top: var(--screen-gap);
+}
+.deck-bezel {
+  grid-row: 1 / 4;
+  grid-column: 1 / -1;
+  background-color: #050607;
+  border-radius: 6px;
+  box-shadow:
+    inset 0 1px 3px #000,
+    0 1px 1px rgba(255, 255, 255, 0.09);
+}
+.deck-tray {
+  grid-row: 5;
+  grid-column: 1 / -1;
+  border-radius: 36px;
+  background-image: linear-gradient(#070809, #0c0d0e 70%, #202224);
+  box-shadow:
+    inset 0 3px 8px #000,
+    0 1px 1px rgba(255, 255, 255, 0.07);
+}
+.deck-screen {
+  grid-row: 2;
+}
+.deck-knob {
+  grid-row: 5;
+  align-self: center;
+  justify-self: center;
+}

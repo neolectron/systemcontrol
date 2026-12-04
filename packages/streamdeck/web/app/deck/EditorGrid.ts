@@ -10,7 +10,7 @@ import { findPage } from '../../../src/studio/ProfileOps.ts';
 import { StudioCatalogue } from '../../../src/studio/Queries.ts';
 import { titleOf } from '../../../src/studio/Catalogue.ts';
 import { knobView } from '../../../src/ui/Knob.ts';
-import { bezelStyle, casing, geometry, trayStyle } from '../../../src/deck/Geometry.ts';
+import { deckVars, geometry } from '../../../src/deck/Geometry.ts';
 import { DeckDraft, DeckDraftMessage } from './DeckDraft.ts';
 import { SurfacePreview } from './SurfacePreview.ts';
 
@@ -143,10 +143,11 @@ export const EditorGridNoDeps = Html.component({
           'aria-label': `${surfaceName(target)}${dial === undefined ? ', empty' : dial.label === undefined ? '' : `, ${dial.label}`}`,
           'data-surface': `dial:${index}`,
         })
-        .style({ gridRow: '2', gridColumn: String(index + 2) })
+        .attr('style', `grid-column:${index + 2}`)
         .class(
           'editor-cell',
           'editor-dial',
+          'deck-screen',
           isSelected(target) && 'is-selected',
           dial === undefined && 'is-empty',
         )
@@ -171,13 +172,8 @@ export const EditorGridNoDeps = Html.component({
       return h.div
         .key(`knob-${index}`)
         .attrs({ 'aria-hidden': 'true' })
-        .class('editor-knob', isSelected(target) && 'is-selected')
-        .style({
-          gridRow: '5',
-          gridColumn: String(index + 2),
-          width: `${g.knob}px`,
-          height: `${g.knob}px`,
-        })
+        .class('editor-knob', 'deck-knob', isSelected(target) && 'is-selected')
+        .attr('style', `grid-column:${index + 2}`)
         .on('click', EditorGridMessage.ClickedSurface({ selection: target }))
         .children(
           knobView(h, { size: g.knob, rotation: 0, down: false, id: h.id(`knob-${index}`) }),
@@ -185,8 +181,8 @@ export const EditorGridNoDeps = Html.component({
     };
 
     return h.div
-      .class('deck-frame')
-      .style({ ...casing, padding: `${g.frame}px`, width: `${g.width}px` })
+      .class('deck', 'deck-frame')
+      .attr('style', deckVars(layout))
       .children(
         h.div
           .class('editor-grid')
@@ -204,14 +200,12 @@ export const EditorGridNoDeps = Html.component({
               preventDefault: true,
             },
           )
-          .style({ gap: `${g.keyGap}px` })
           .children(
             Array.from({ length: layout.rows }, (_, row) =>
               h.div
                 .key(`row-${row}`)
                 .attr('role', 'row')
                 .class('editor-row')
-                .style({ gap: `${g.keyGap}px` })
                 .children(
                   Array.from({ length: layout.columns }, (__, column) =>
                     keyCell(row * layout.columns + column),
@@ -223,21 +217,10 @@ export const EditorGridNoDeps = Html.component({
               h.div
                 .key('dials')
                 .attr('role', 'row')
-                .class('editor-dials')
-                .style({
-                  gridTemplateColumns: `${g.bezel}px repeat(${layout.dials}, ${segment}px) ${g.bezel}px`,
-                  gridTemplateRows: `${g.bezel}px ${layout.lcd.height}px ${g.bezel}px ${g.trayGap}px ${g.tray}px`,
-                  marginTop: `${g.screenGap - g.keyGap}px`,
-                })
+                .class('deck-dials', 'editor-dials')
                 .children(
-                  h.div
-                    .attr('role', 'presentation')
-                    .style({ ...bezelStyle, gridRow: '1 / 4', gridColumn: '1 / -1' })
-                    .children(),
-                  h.div
-                    .attr('role', 'presentation')
-                    .style({ ...trayStyle, gridRow: '5', gridColumn: '1 / -1' })
-                    .children(),
+                  h.div.class('deck-bezel').attr('role', 'presentation').children(),
+                  h.div.class('deck-tray').attr('role', 'presentation').children(),
                   Array.from({ length: layout.dials }, (_, index) => dialCell(index)),
                   Array.from({ length: layout.dials }, (_, index) => knob(index)),
                 ),

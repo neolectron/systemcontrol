@@ -4,7 +4,7 @@ import { Component } from 'effect/ui';
 import { Html } from 'effect/ui/html';
 import { Show } from '../../../src/deck/Profile.ts';
 import { StudioFace } from '../../../src/studio/Queries.ts';
-import { faceView, palette, type Look } from '../../../src/ui/FaceView.ts';
+import { faceView, vars, type Look } from '../../../src/ui/FaceView.ts';
 
 /**
  * A key or dial segment of the draft, drawn exactly as the device draws it:
@@ -30,8 +30,8 @@ export const SurfacePreviewNoDeps = Html.component({
     const { show, label, icon, width, height } = h.props;
     if (show === null && label === undefined && icon === undefined)
       return h.div
-        .class('surface-empty')
-        .style({ width: `${width}px`, height: `${height}px`, background: '#1c1d23' })
+        .class('deck-key-empty')
+        .attr('style', vars({ w: width, h: height }))
         .children();
     const look: Look = AsyncResult.match(h.queries.face, {
       onInitial: () => ({ face: {}, activity: 'idle' }),
@@ -57,6 +57,3 @@ export const SurfacePreviewNoDeps = Html.component({
 });
 
 export const SurfacePreview = SurfacePreviewNoDeps.pipe(Component.provide(StudioFace.layer));
-
-/** The deck's own background, for frames around previews. */
-export const deckBackground = palette.background;

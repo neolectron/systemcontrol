@@ -2,6 +2,7 @@ import { Effect, Schema } from 'effect';
 import { AsyncResult } from 'effect/reactivity';
 import { Command, UiSchema } from 'effect/ui';
 import { Html } from 'effect/ui/html';
+import { pluginOf } from './Surface.ts';
 import { panelView } from '../ui/PanelView.ts';
 import { DeckBackend } from './DeckBackend.ts';
 import { OpenPanel } from './DeckState.ts';
@@ -54,6 +55,7 @@ export const DeckPanel = Html.component({
     return h.div
       .attrs({
         'data-surface': `panel:${panel.from}:${panel.span}`,
+        ...pluginOf(panel.operation),
         role: 'button',
         'aria-label': 'Panel: tap to close',
       })

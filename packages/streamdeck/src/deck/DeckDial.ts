@@ -4,6 +4,7 @@ import { Effect, Option, Schema, Stream } from 'effect';
 import { AsyncResult } from 'effect/reactivity';
 import { Command, Subscription, UiSchema } from 'effect/ui';
 import { Html } from 'effect/ui/html';
+import { pluginOf } from './Surface.ts';
 import { knobView } from '../ui/Knob.ts';
 import { faceView, overflow, type Activity, type Look } from '../ui/FaceView.ts';
 import { DeckBackend } from './DeckBackend.ts';
@@ -400,6 +401,7 @@ export const DeckDial = DeckDialDef.make({
         h.div
           .attrs({
             'data-surface': `dial:${index}`,
+            ...pluginOf(shown(dial)?.operation),
             'aria-label': name,
             ...(model.failure !== null ? { title: model.failure } : {}),
           })

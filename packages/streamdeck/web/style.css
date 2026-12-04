@@ -796,33 +796,31 @@ textarea.input {
 }
 
 /* ── Deck: use ─────────────────────────────────────────────────────── */
+/* How the deck looks is in src/deck/deck.css; here only how it is handled. */
 
-.deck-live,
-.deck-editing {
+.live-deck,
+.editing-deck {
   width: fit-content;
 }
-.deck-live {
-  display: flex;
-  justify-content: center;
-}
-.deck-live [data-surface] {
-  border-radius: 10px;
-  overflow: hidden;
+.mirror-key,
+.mirror-screen {
   cursor: pointer;
-  transition: transform 80ms var(--ease);
+  touch-action: none;
+  border-radius: 10px;
 }
-.deck-live [data-surface^='key']:active {
-  transform: scale(0.96);
+.mirror-knob {
+  cursor: grab;
+  touch-action: none;
+  border-radius: 50%;
 }
-.deck-live [data-surface^='dial'] {
-  border-radius: 0;
-}
-.deck-live [data-surface^='knob'] {
-  overflow: visible;
-  outline-offset: 4px;
-}
-.deck-live [data-surface^='knob']:active {
+.mirror-knob:active {
   cursor: grabbing;
+}
+.mirror-key:focus-visible,
+.mirror-screen:focus-visible,
+.mirror-knob:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
 }
 
 /* ── Deck: edit ────────────────────────────────────────────────────── */
@@ -842,13 +840,10 @@ textarea.input {
   top: calc(var(--header-height) + var(--space-5));
 }
 
-.deck-frame {
-  box-sizing: border-box;
-}
-
 .editor-grid {
   display: flex;
   flex-direction: column;
+  gap: var(--key-gap);
   border-radius: 18px;
 }
 .editor-grid:focus-visible {
@@ -856,9 +851,10 @@ textarea.input {
 }
 .editor-row {
   display: flex;
+  gap: var(--key-gap);
 }
-.editor-dials {
-  display: grid;
+.editor-grid > .editor-dials {
+  margin-top: calc(var(--screen-gap) - var(--key-gap));
 }
 .editor-knob {
   align-self: center;
@@ -879,7 +875,6 @@ textarea.input {
 .editor-cell {
   position: relative;
   border-radius: 10px;
-  overflow: hidden;
   cursor: pointer;
   outline: 0 solid transparent;
   transition: outline-color 100ms var(--ease);

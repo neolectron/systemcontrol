@@ -6,6 +6,7 @@ import type { SurfaceChange } from '../deck/Surface.ts';
 import { DeckView } from '../deck/DeckView.ts';
 import { DeckHost, type Frame } from '../render/DeckHost.ts';
 import { Raster } from '../render/Raster.ts';
+import { DeckStyle } from './DeckStyle.ts';
 
 const pointer = (x = 0) =>
   ({
@@ -98,6 +99,8 @@ export class Painter extends Context.Service<
   {
     /** Every surface now, then each one drawn or removed. */
     readonly surfaces: Stream.Stream<SurfaceChange>;
+    /** The stylesheet the surfaces are drawn with, now and as it changes. */
+    readonly css: Stream.Stream<string>;
     /** Input from anywhere but the device, delivered exactly as the device's. */
     readonly input: (input: Input) => Effect.Effect<void>;
   }
@@ -108,22 +111,24 @@ export class Painter extends Context.Service<
       const host = yield* DeckHost;
       const deck = yield* Deck;
       const raster = yield* Raster;
+      const style = yield* DeckStyle;
       yield* Renderer.mount(DeckView, {}, host.root);
 
       const paint = (frame: Frame) =>
         Effect.gen(function* () {
           const layout = yield* SubscriptionRef.get(deck.layout);
+          const css = yield* SubscriptionRef.get(style.css);
           const [kind, index] = frame.surface.split(':');
           const at = Number(index);
           if (kind === 'key')
-            return yield* Effect.flatMap(raster.rgb(frame.html, layout.key), (image) =>
+            return yield* Effect.flatMap(raster.rgb(frame.html, layout.key, css), (image) =>
               deck.key(at, image),
             );
           if ((kind === 'dial' || kind === 'panel') && layout.lcd) {
             const width = segmentWidth(layout);
             const span = kind === 'panel' ? Number(frame.surface.split(':')[2]) : 1;
             return yield* Effect.flatMap(
-              raster.rgb(frame.html, { width: span * width, height: layout.lcd.height }),
+              raster.rgb(frame.html, { width: span * width, height: layout.lcd.height }, css),
               (image) => deck.lcd(at * width, image),
             );
           }
@@ -135,12 +140,19 @@ export class Painter extends Context.Service<
         );
 
       yield* host.frames.pipe(Stream.runForEach(paint), Effect.forkScoped);
+      const repaint = Effect.flatMap(host.current, (frames) =>
+        Effect.forEach(frames, paint, { discard: true }),
+      );
+      // A new stylesheet (deck.css edited, a plugin added) redraws every surface.
+      yield* SubscriptionRef.changes(style.css).pipe(
+        Stream.drop(1),
+        Stream.runForEach(() => repaint),
+        Effect.forkScoped,
+      );
       yield* SubscriptionRef.changes(deck.status).pipe(
         Stream.runForEach((status) =>
           status._tag === 'Connected'
-            ? Effect.flatMap(host.current, (frames) =>
-                Effect.forEach(frames, paint, { discard: true }),
-              )
+            ? repaint
             : Effect.flatMap(SubscriptionRef.get(deck.layout), (layout) =>
                 // An unplugged deck holds nothing down.
                 Effect.sync(() => {
@@ -166,6 +178,7 @@ export class Painter extends Context.Service<
       );
       return {
         surfaces: host.watch,
+        css: SubscriptionRef.changes(style.css),
         input: (input) => Queue.offer(elsewhere, input).pipe(Effect.asVoid),
       };
     }),

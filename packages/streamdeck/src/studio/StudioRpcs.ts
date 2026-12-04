@@ -18,6 +18,7 @@ export class SaveFailed extends Schema.TaggedError<SaveFailed>()('SaveFailed', {
 export class StudioRpcs extends RpcGroup.make(
   Rpc.make('Snapshot', { success: Snapshot, stream: true }),
   Rpc.make('Surfaces', { success: SurfaceChange, stream: true }),
+  Rpc.make('DeckStyle', { success: Schema.String, stream: true }),
   Rpc.make('Input', { payload: { input: Input } }),
   Rpc.make('Face', {
     payload: { operation: Schema.String, input: Schema.Json },

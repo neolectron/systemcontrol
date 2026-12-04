@@ -38,8 +38,13 @@ const emojiFont = Config.String('STREAMDECK_EMOJI_FONT').pipe(Config.option);
 export class Raster extends Context.Service<
   Raster,
   {
-    readonly rgb: (html: string, size: Size) => Effect.Effect<Rgb, RasterError>;
-    readonly png: (html: string, size: Size) => Effect.Effect<Uint8Array, RasterError>;
+    /** Draws HTML at a size, styled by `css` (the deck's stylesheet). */
+    readonly rgb: (html: string, size: Size, css?: string) => Effect.Effect<Rgb, RasterError>;
+    readonly png: (
+      html: string,
+      size: Size,
+      css?: string,
+    ) => Effect.Effect<Uint8Array, RasterError>;
     /** The width each line takes when drawn, with the deck's fonts, in pixels. */
     readonly measure: (
       lines: ReadonlyArray<TextLine>,
@@ -83,13 +88,14 @@ export class Raster extends Context.Service<
       // Takumi's shared download store; one that can't be fetched is left out
       // rather than failing the whole key.
       const lock = yield* Semaphore.make(1);
-      const render = (html: string, size: Size, format: 'raw' | 'png') =>
+      const render = (html: string, size: Size, format: 'raw' | 'png', css = '') =>
         Semaphore.withPermit(lock)(
           Effect.tryPromise({
             try: async () => {
               const prepared = await renderer.prepare(html, {
                 ...size,
                 fontFamilies: families,
+                css: [css],
                 images: { throwOnError: false },
               });
               return renderer.render(prepared, { format });
@@ -119,9 +125,9 @@ export class Raster extends Context.Service<
         );
       return {
         measure,
-        png: (html, size) => render(html, size, 'png'),
-        rgb: (html, size) =>
-          Effect.map(render(html, size, 'raw'), (rgba) => {
+        png: (html, size, css) => render(html, size, 'png', css),
+        rgb: (html, size, css) =>
+          Effect.map(render(html, size, 'raw', css), (rgba) => {
             const data = new Uint8Array(size.width * size.height * 3);
             for (let from = 0, to = 0; to < data.length; from += 4, to += 3) {
               data[to] = rgba[from] ?? 0;

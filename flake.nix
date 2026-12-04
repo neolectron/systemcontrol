@@ -24,6 +24,8 @@
       devShells.${system}.default = pkgs.mkShell {
         STREAMDECK_CJK_FONT = "${pkgs.noto-fonts-cjk-sans}/share/fonts/opentype/noto-cjk/NotoSansCJK-VF.otf.ttc";
         STREAMDECK_EMOJI_FONT = "${pkgs.noto-fonts-color-emoji}/share/fonts/noto/NotoColorEmoji.ttf";
+        # The deck parity test draws surfaces in Chromium as well as with Takumi.
+        CHROMIUM = pkgs.lib.getExe pkgs.chromium;
         packages = [
           pkgs.nodejs_24
           pkgs.pnpm_12

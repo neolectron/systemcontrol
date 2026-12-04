@@ -28,3 +28,9 @@ export const SurfaceChange = Schema.Union([
   Schema.TaggedStruct('Removed', { surface: Schema.String }),
 ]);
 export type SurfaceChange = typeof SurfaceChange.Type;
+
+/** Marks a surface with the plugin it shows, so that plugin's scoped styles apply to it. */
+export const pluginOf = (operation: string | undefined) => {
+  const plugin = operation?.split('.')[0];
+  return plugin === undefined || plugin === '' ? {} : { 'data-plugin': plugin };
+};

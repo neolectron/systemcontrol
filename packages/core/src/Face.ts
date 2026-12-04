@@ -39,6 +39,11 @@ export const Face = Schema.Struct({
    * `media.now-playing`. The plugin decides when, the deck where.
    */
   opens: Schema.optional(Schema.Struct({ operation: Schema.String, input: Schema.Json })),
+  /**
+   * A look of the plugin's own, styled by the plugin's `styles`: drawn as
+   * `data-look`, inside an element marked with the plugin's id.
+   */
+  look: Schema.optional(Schema.String),
 });
 export type Face = typeof Face.Type;
 
@@ -58,6 +63,8 @@ export const Panel = Schema.Struct({
   art: Schema.optional(Schema.String),
   tone: Schema.optional(Tone),
   progress: Schema.optional(Schema.Number.check(Schema.isBetween({ minimum: 0, maximum: 1 }))),
+  /** As a Face's `look`. */
+  look: Schema.optional(Schema.String),
 });
 export type Panel = typeof Panel.Type;
 

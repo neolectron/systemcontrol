@@ -87,7 +87,7 @@ export const DeckScreenNoDeps = Html.component({
               .onMount(measure)
               .children(
                 h.div
-                  .class(mode === 'use' ? 'deck-live' : 'deck-editing')
+                  .class(mode === 'use' ? 'live-deck' : 'editing-deck')
                   .style({ zoom: String(fit(model.room, geometry(layout))) })
                   .children(
                     mode === 'use'

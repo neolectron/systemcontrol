@@ -11,6 +11,7 @@
   libusb1,
   noto-fonts-cjk-sans,
   noto-fonts-color-emoji,
+  chromium,
 }:
 stdenv.mkDerivation (finalAttrs: {
   pname = "systemcontrol";
@@ -93,6 +94,8 @@ stdenv.mkDerivation (finalAttrs: {
     # The deck tests are hermetic: an in-memory device, store and plugins.
     # The renderer tests check that emoji draw, with the font the wrapper sets.
     export STREAMDECK_EMOJI_FONT="${noto-fonts-color-emoji}/share/fonts/noto/NotoColorEmoji.ttf"
+    # The parity test draws the deck in Chromium too.
+    export CHROMIUM="${lib.getExe chromium}"
     pnpm --filter @systemcontrol/streamdeck exec vitest run
     runHook postCheck
   '';

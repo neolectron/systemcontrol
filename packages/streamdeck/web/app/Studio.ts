@@ -5,6 +5,7 @@ import { ToastProvider } from 'effect/ui/kit';
 import { ActivityScreen } from './activity/ActivityScreen.ts';
 import { ToastStack } from './components/Toasts.ts';
 import { Button } from './components/ui.ts';
+import { DeckStyleSheet } from './DeckStyleSheet.ts';
 import { DeckDraft, DeckDraftLayer } from './deck/DeckDraft.ts';
 import { DeckScreen } from './deck/DeckScreen.ts';
 import { Header } from './Header.ts';
@@ -46,6 +47,7 @@ export const StudioNoDeps = Html.component({
         DeckDraft(h, {
           view: () =>
             h.div.class('app').children(
+              DeckStyleSheet(h, {}),
               Header(h, { props: { route } }),
               h.main
                 .class('app-main')

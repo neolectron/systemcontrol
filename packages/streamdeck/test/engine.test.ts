@@ -35,11 +35,15 @@ const Lamp = Source.make('demo.lamp', {
     value: on ? 'On' : 'Off',
     tone: on ? 'active' : 'neutral',
     opens: { operation: 'demo.lamp', input: {} },
+    ...(on ? { look: 'lit' } : {}),
   }),
 });
 const Demo = Plugin.make('demo', {
   title: 'Demo',
   description: 'A lamp to toggle.',
+  // A plugin's own look: a lit lamp's key turns green, and only its key.
+  styles: `.deck-face { background-color: #0000ff; }
+.deck-face[data-look='lit'] { background-color: #00ff00; }`,
   actions: [
     Action.make('demo.toggle', {
       title: 'Toggle lamp',
@@ -488,9 +492,7 @@ it.live('the Studio sees every press, turn and hold the device makes, as it happ
         const angle = /^rotate\((-?\d+) 32 32\)$/.exec(rotor)?.[1];
         return {
           angle: angle === undefined ? undefined : Number(angle),
-          down: (all.find((element) => element.tag === 'svg')?.attrs['style'] ?? '').includes(
-            'scale(0.95)',
-          ),
+          down: all.find((element) => element.tag === 'svg')?.attrs['data-down'] !== undefined,
         };
       });
     const until = <A>(what: string, read: Effect.Effect<A>, check: (value: A) => boolean) =>
@@ -517,5 +519,46 @@ it.live('the Studio sees every press, turn and hold the device makes, as it happ
     yield* mock.input({ _tag: 'DialUp', dial: 1 });
     yield* until('knob 1 is released', knob(1), ({ down, angle }) => !down && angle === 30);
     assert.deepStrictEqual(yield* knob(0), { angle: 0, down: false });
+  }).pipe(Effect.scoped),
+);
+
+it.live('a plugin’s styles draw its own keys on the device, and nothing else', () =>
+  Effect.gen(function* () {
+    const mock = Mock.make();
+    const { layer: plugins } = yield* demo;
+    const context = yield* Layer.build(
+      Engine.layer({ scan: '10 millis' }).pipe(
+        Layer.provideMerge(plugins),
+        Layer.provideMerge(Registry.layer),
+        Layer.provide([mock.layer, Store.layerMemory, NodeServices.layer]),
+      ),
+    );
+    yield* Context.get(context, DeckState).save(profile);
+    /** The colour the device last got at a pixel of a key, near its left edge. */
+    const edge = (key: number) =>
+      Effect.sync(() => {
+        const write = mock.writes.findLast((each) => each.kind === 'key' && each.index === key);
+        if (write?.kind !== 'key') return undefined;
+        const at = (56 * write.image.width + 6) * 3;
+        return Array.from(write.image.data.subarray(at, at + 3));
+      });
+    const only = (channel: number) => (rgb: ReadonlyArray<number> | undefined) =>
+      rgb !== undefined &&
+      rgb.every((value, index) => (index === channel ? value > 200 : value < 60));
+    const green = only(1);
+    const blue = only(2);
+    yield* eventually(
+      'key 0 is drawn off, in the plugin’s blue',
+      Effect.map(edge(0), (rgb) => (blue(rgb) ? true : undefined)),
+    );
+    yield* mock.input({ _tag: 'KeyDown', key: 0 });
+    yield* mock.input({ _tag: 'KeyUp', key: 0 });
+    yield* eventually(
+      'the lit lamp’s key is green on the device',
+      Effect.map(edge(0), (rgb) => (green(rgb) ? true : undefined)),
+    );
+    // Key 1 opens a page (the deck plugin): the demo plugin's styles don't reach it.
+    assert.isDefined(yield* edge(1));
+    assert.isFalse(blue(yield* edge(1)));
   }).pipe(Effect.scoped),
 );

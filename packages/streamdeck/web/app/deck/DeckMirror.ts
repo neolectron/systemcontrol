@@ -3,7 +3,7 @@ import { AsyncResult } from 'effect/reactivity';
 import { Command, Component, Mount, Subscription, UiSchema, type View } from 'effect/ui';
 import { Html } from 'effect/ui/html';
 import { travel } from '../../../src/deck/DeckDial.ts';
-import { bezelStyle, casing, geometry, trayStyle } from '../../../src/deck/Geometry.ts';
+import { deckVars, geometry } from '../../../src/deck/Geometry.ts';
 import { holdAfter } from '../../../src/deck/Gesture.ts';
 import { SurfaceNode, type SurfaceChange } from '../../../src/deck/Surface.ts';
 import { Input, Layout } from '../../../src/device/Device.ts';
@@ -167,13 +167,13 @@ export const MirrorKnob = Html.component({
     const { dial, node: surface } = h.props;
     const label = labelOf(surface, `Dial ${dial + 1}`);
     return h.div
-      .class('mirror-knob')
+      .class('mirror-knob', 'deck-knob')
       .attrs({
         role: 'slider',
         tabindex: '0',
         'aria-label': `${label} knob: turn, press, hold, double press, turn while pressed`,
       })
-      .style({ gridRow: '5', gridColumn: String(dial + 2) })
+      .attr('style', `grid-column:${dial + 2}`)
       .onMount(KnobWheel({}).pipe(Mount.map((steps) => MirrorMessage.TurnedKnob({ steps }))))
       .on(
         'pointerdown',
@@ -265,14 +265,14 @@ export const MirrorScreen = Html.component({
   view: (h) => {
     const { from, span, node: drawn, surface } = h.props;
     return h.div
-      .class('mirror-screen')
+      .class('mirror-screen', 'deck-screen')
       .attrs({
         'data-mirror': surface,
         role: 'button',
         tabindex: '0',
         'aria-label': `${labelOf(drawn, 'Screen')}: tap, double tap, long press or right-click, swipe`,
       })
-      .style({ gridRow: '2', gridColumn: `${from + 2} / span ${span}` })
+      .attr('style', `grid-column:${from + 2} / span ${span}`)
       .on(
         'pointerdown',
         ({ button, x }) => (button === 0 ? MirrorMessage.PressedScreen({ x }) : undefined),
@@ -360,75 +360,52 @@ export const DeckMirrorNoDeps = Html.component({
     };
     return h.div
       .class('deck')
-      .attrs({ 'aria-label': layout.model, 'data-page': page })
-      .style({
-        ...casing,
-        display: 'flex',
-        flexDirection: 'column',
-        alignItems: 'center',
-        padding: `${g.frame}px`,
-        width: `${g.width}px`,
-        boxSizing: 'border-box',
-      })
+      .attrs({ 'aria-label': layout.model, 'data-page': page, style: deckVars(layout) })
       .children(
         h.div
           .class('deck-keys')
-          .style({
-            display: 'grid',
-            gridTemplateColumns: `repeat(${layout.columns}, ${layout.key.width}px)`,
-            gridAutoRows: `${layout.key.height}px`,
-            gap: `${g.keyGap}px`,
-          })
           .children(Array.from({ length: layout.columns * layout.rows }, (_, index) => key(index))),
         lcd !== null &&
           layout.dials > 0 &&
-          h.div
-            .class('deck-dials')
-            .style({
-              display: 'grid',
-              gridTemplateColumns: `${g.bezel}px repeat(${layout.dials}, ${g.segment}px) ${g.bezel}px`,
-              gridTemplateRows: `${g.bezel}px ${lcd.height}px ${g.bezel}px ${g.trayGap}px ${g.tray}px`,
-              marginTop: `${g.screenGap}px`,
-            })
-            .children(
-              h.div.style({ ...bezelStyle, gridRow: '1 / 4', gridColumn: '1 / -1' }).children(),
-              h.div.style({ ...trayStyle, gridRow: '5', gridColumn: '1 / -1' }).children(),
-              panel !== undefined &&
-                MirrorScreen(h, {
-                  key: panel,
-                  props: {
-                    surface: panel,
-                    from: panelFrom ?? 0,
-                    span: panelSpan ?? 1,
-                    segment: g.segment,
-                    height: lcd.height,
-                    zoom,
-                    ...optional(nodeOf(surfaces, panel)),
-                  },
-                }),
-              Array.from({ length: layout.dials }, (_, dial) =>
-                covered(dial)
-                  ? false
-                  : MirrorScreen(h, {
-                      key: `dial:${dial}`,
-                      props: {
-                        surface: `dial:${dial}`,
-                        from: dial,
-                        span: 1,
-                        segment: g.segment,
-                        height: lcd.height,
-                        zoom,
-                        ...optional(nodeOf(surfaces, `dial:${dial}`)),
-                      },
-                    }),
-              ),
-              Array.from({ length: layout.dials }, (_, dial) =>
-                MirrorKnob(h, {
-                  key: `knob:${dial}`,
-                  props: { dial, zoom, node: nodeOf(surfaces, `knob:${dial}`) },
-                }),
-              ),
+          h.div.class('deck-dials').children(
+            h.div.class('deck-bezel').children(),
+            h.div.class('deck-tray').children(),
+            panel !== undefined &&
+              MirrorScreen(h, {
+                key: panel,
+                props: {
+                  surface: panel,
+                  from: panelFrom ?? 0,
+                  span: panelSpan ?? 1,
+                  segment: g.segment,
+                  height: lcd.height,
+                  zoom,
+                  ...optional(nodeOf(surfaces, panel)),
+                },
+              }),
+            Array.from({ length: layout.dials }, (_, dial) =>
+              covered(dial)
+                ? false
+                : MirrorScreen(h, {
+                    key: `dial:${dial}`,
+                    props: {
+                      surface: `dial:${dial}`,
+                      from: dial,
+                      span: 1,
+                      segment: g.segment,
+                      height: lcd.height,
+                      zoom,
+                      ...optional(nodeOf(surfaces, `dial:${dial}`)),
+                    },
+                  }),
             ),
+            Array.from({ length: layout.dials }, (_, dial) =>
+              MirrorKnob(h, {
+                key: `knob:${dial}`,
+                props: { dial, zoom, node: nodeOf(surfaces, `knob:${dial}`) },
+              }),
+            ),
+          ),
       );
   },
 });

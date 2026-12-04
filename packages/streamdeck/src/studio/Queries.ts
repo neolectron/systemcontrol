@@ -109,3 +109,16 @@ export class SourceValue extends Query.StreamService<SourceValue>()('studio/Sour
     }),
   );
 }
+
+/** The stylesheet the deck is drawn with, the same one the device's renderer uses. */
+export class StudioDeckStyle extends Query.StreamService<StudioDeckStyle>()('studio/DeckStyle', {
+  success: Schema.String,
+  error: BackendError,
+}) {
+  static readonly layer = this.toLayer(
+    Effect.gen(function* () {
+      const client = yield* StudioClient;
+      return () => client.DeckStyle().pipe(Stream.mapError(lost));
+    }),
+  );
+}

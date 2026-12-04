@@ -1,22 +1,7 @@
-import type { Face, Tone } from '@systemcontrol/core/Face.ts';
+import type { Face } from '@systemcontrol/core/Face.ts';
 import type { Html } from 'effect/ui/html';
 import { icon } from './Icon.ts';
-import { fontFamily, type TextLine } from './Text.ts';
-
-/** The deck palette, shared by the device and the web preview. */
-export const palette = {
-  background: '#16171c',
-  key: '#24262e',
-  text: '#f2f3f5',
-  muted: '#9a9fab',
-  tones: {
-    neutral: '#c9ccd4',
-    active: '#7cb4ff',
-    positive: '#6fd39a',
-    warning: '#f0c36b',
-    danger: '#ff8a80',
-  } satisfies Record<Tone, string>,
-} as const;
+import type { TextLine } from './Text.ts';
 
 export type Activity = 'idle' | 'pressed' | 'running' | 'failed';
 
@@ -107,7 +92,6 @@ const boostColor = (amount: number) => {
   return `rgb(${from.map((channel, i) => Math.round(channel + ((to[i] ?? channel) - channel) * t)).join(',')})`;
 };
 
-const nominal = '#38e51e';
 /** The ring sweeps 270°, open at the bottom. */
 const start = 135;
 const sweep = 270;
@@ -130,10 +114,12 @@ const ring = <M>(
   const r = c - stroke / 2 - 1;
   const mark = gauge.mark ?? 1;
   const value = gauge.value;
-  const path = (d: string, color: string, width = stroke) =>
+  /** A ring path: its class gives its colour, or `color` when the view computes it. */
+  const path = (d: string, part: string, color?: string, width = stroke) =>
     h.el('path').attrs({
+      class: `deck-ring-${part}`,
       d,
-      stroke: color,
+      ...(color === undefined ? {} : { stroke: color }),
       'stroke-width': String(width),
       fill: 'none',
       'stroke-linecap': 'round',
@@ -146,32 +132,40 @@ const ring = <M>(
       viewBox: `0 0 ${diameter} ${diameter}`,
       'aria-hidden': 'true',
     })
-    .style({ position: 'absolute', left: '0px', top: '0px' })
+    .class('deck-face-ring-track')
     .children(
-      path(arc(c, r, 0, 1), '#3a3c46'),
-      value > 0 && path(arc(c, r, 0, Math.min(value, mark)), dim ? '#8a8d98' : nominal),
+      path(arc(c, r, 0, 1), 'track'),
+      value > 0 && path(arc(c, r, 0, Math.min(value, mark)), dim ? 'dim' : 'level'),
       ...Array.from({ length: steps }, (_, i) => {
         const from = mark + ((value - mark) * i) / steps;
         const to = mark + ((value - mark) * (i + 1)) / steps;
-        return path(arc(c, r, from, to), dim ? '#8a8d98' : boostColor((to - mark) / (1 - mark)));
+        return dim
+          ? path(arc(c, r, from, to), 'dim')
+          : path(arc(c, r, from, to), 'boost', boostColor((to - mark) / (1 - mark)));
       }),
       mark < 1 &&
         path(
           `M ${point(c, r - stroke, mark)} L ${point(c, r + stroke * 0.6, mark)}`,
-          '#d8d9df',
+          'mark',
+          undefined,
           1.5,
         ),
     );
 };
+
+/** Custom properties for a style attribute: only numbers the view computes, never looks. */
+export const vars = (values: Readonly<Record<string, string | number>>) =>
+  Object.entries(values)
+    .map(([name, value]) => `--${name}:${typeof value === 'number' ? `${value}px` : value}`)
+    .join(';');
 
 /** One line of text, scrolled slowly back and forth when it doesn't fit. */
 const line = <M>(
   h: Html.H<M>,
   text: string,
   options: {
+    readonly name: 'value' | 'title';
     readonly fontSize: number;
-    readonly color: string;
-    readonly bold: boolean;
     readonly width: number | undefined;
   },
   size: Size,
@@ -179,41 +173,22 @@ const line = <M>(
 ) => {
   const distance = excess(options.width, size);
   return h.div
-    .style({
-      width: `${lineWidth(size)}px`,
-      display: 'flex',
-      justifyContent: distance > 0 ? 'flex-start' : 'center',
-      overflow: 'hidden',
+    .class('deck-face-line')
+    .attrs({
+      ...(distance > 0 ? { 'data-scroll': '' } : {}),
+      style: vars({ size: options.fontSize, scroll: distance > 0 ? scrolled(tick, distance) : 0 }),
     })
-    .children(
-      h.span
-        .style({
-          fontSize: `${options.fontSize}px`,
-          fontWeight: options.bold ? '700' : '400',
-          color: options.color,
-          lineHeight: '1.15',
-          whiteSpace: 'nowrap',
-          flexShrink: '0',
-          marginLeft: `${-(distance > 0 ? scrolled(tick, distance) : 0)}px`,
-        })
-        .children(text),
-    );
+    .children(h.span.class(`deck-face-${options.name}`).children(text));
 };
 
 /**
- * A key or a touch-strip segment, drawn from a Face. Inline styles only and
- * flexbox layout, so Takumi on the deck and the browser draw it alike.
+ * A key or a touch-strip segment, drawn from a Face. The view decides what
+ * is drawn and computes its numbers; deck.css decides how it looks, for the
+ * device (Takumi) and the Studio alike.
  */
 export const faceView = <M>(h: Html.H<M>, look: Look, size: Size) => {
   const { face, activity } = look;
-  const tone = palette.tones[face.tone ?? 'neutral'];
   const scale = Math.min(size.width, size.height);
-  const accent =
-    activity === 'failed'
-      ? palette.tones.danger
-      : activity === 'running'
-        ? palette.tones.warning
-        : tone;
   const title = face.title ?? '';
   const value = look.note ?? face.value;
   const art = face.art !== undefined;
@@ -223,12 +198,7 @@ export const faceView = <M>(h: Html.H<M>, look: Look, size: Size) => {
     line(
       h,
       value,
-      {
-        fontSize: valueSize(face, size),
-        color: look.note ? palette.muted : art ? palette.text : accent,
-        bold: true,
-        width: look.widths?.value,
-      },
+      { name: 'value', fontSize: valueSize(face, size), width: look.widths?.value },
       size,
       tick,
     );
@@ -237,102 +207,58 @@ export const faceView = <M>(h: Html.H<M>, look: Look, size: Size) => {
     line(
       h,
       title,
-      {
-        fontSize: titleSize(face, size),
-        color: art ? '#d8dbe2' : face.gauge ? '#d8dbe2' : palette.muted,
-        bold: false,
-        width: look.widths?.title,
-      },
+      { name: 'title', fontSize: titleSize(face, size), width: look.widths?.title },
       size,
       tick,
     );
   const picture = (diameter: number) =>
     face.image !== undefined
       ? h.img
-          .attrs({ src: face.image, alt: '' })
-          .style({ width: `${diameter}px`, height: `${diameter}px` })
-      : face.icon !== undefined && icon(h, face.icon, diameter, accent);
+          .class('deck-face-image')
+          .attrs({ src: face.image, alt: '', style: vars({ d: diameter }) })
+      : face.icon !== undefined && icon(h, face.icon, diameter);
   const gauge = face.gauge;
   const ringSize = Math.round(scale * (size.width > size.height * 1.4 ? 0.7 : 0.6));
+  const ringValue =
+    value !== undefined &&
+    Math.floor(
+      Math.min(
+        ringSize * 0.27,
+        look.widths?.ring ? (ringSize * 0.62 * ringProbe) / look.widths.ring : ringSize * 0.2,
+      ),
+    );
   return h.div
-    .attr('data-activity', activity)
-    .style({
-      width: `${size.width}px`,
-      height: `${size.height}px`,
-      display: 'flex',
-      flexDirection: 'column',
-      alignItems: 'center',
-      justifyContent: art ? 'flex-end' : 'center',
-      gap: `${Math.round(scale * (gauge ? 0.02 : 0.04))}px`,
-      position: 'relative',
-      overflow: 'hidden',
-      background: activity === 'pressed' ? '#33363f' : palette.key,
-      color: palette.text,
-      fontFamily,
-      ...(art
-        ? {
-            backgroundImage: `url(${face.art})`,
-            backgroundSize: 'cover',
-            backgroundPosition: 'center',
-          }
-        : {}),
+    .class('deck-face')
+    .attrs({
+      'data-activity': activity,
+      'data-tone': face.tone ?? 'neutral',
+      ...(art ? { 'data-art': '' } : {}),
+      ...(face.gauge ? { 'data-gauge': '' } : {}),
+      ...(look.note !== undefined ? { 'data-note': '' } : {}),
+      ...(face.look !== undefined ? { 'data-look': face.look } : {}),
+      style: [
+        vars({ w: size.width, h: size.height, s: String(scale), line: lineWidth(size) }),
+        ...(art ? [`background-image:url(${face.art})`] : []),
+      ].join(';'),
     })
     .children(
       art &&
         face.icon !== undefined &&
         // A discreet badge, so the artwork stays visible.
-        h.div
-          .style({
-            position: 'absolute',
-            top: `${Math.round(scale * 0.05)}px`,
-            left: `${Math.round(scale * 0.05)}px`,
-            width: `${Math.round(scale * 0.22)}px`,
-            height: `${Math.round(scale * 0.22)}px`,
-            borderRadius: '50%',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            background: 'rgba(0,0,0,0.55)',
-          })
-          .children(icon(h, face.icon, Math.round(scale * 0.13), '#f2f3f5')),
+        h.div.class('deck-face-badge').children(icon(h, face.icon, Math.round(scale * 0.13))),
       art
-        ? h.div
-            .style({
-              width: `${size.width}px`,
-              display: 'flex',
-              flexDirection: 'column',
-              alignItems: 'center',
-              gap: '2px',
-              padding: `${Math.round(scale * 0.16)}px 0px ${Math.round(scale * 0.06)}px`,
-              backgroundImage: 'linear-gradient(rgba(0,0,0,0), rgba(0,0,0,0.85))',
-            })
-            .children(valueText, titleText)
+        ? h.div.class('deck-face-band').children(valueText, titleText)
         : gauge !== undefined
           ? [
               h.div
-                .style({
-                  width: `${ringSize}px`,
-                  height: `${ringSize}px`,
-                  position: 'relative',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  flexShrink: '0',
-                })
+                .class('deck-face-ring')
+                .attr('style', vars({ d: ringSize }))
                 .children(
                   ring(h, gauge, ringSize, face.tone === 'danger'),
                   look.reveal === true && value !== undefined
                     ? h.span
-                        .style({
-                          fontSize: `${Math.floor(Math.min(ringSize * 0.27, look.widths?.ring ? (ringSize * 0.62 * ringProbe) / look.widths.ring : ringSize * 0.2))}px`,
-                          fontWeight: '700',
-                          whiteSpace: 'nowrap',
-                          color: look.note
-                            ? palette.muted
-                            : face.tone === 'danger'
-                              ? palette.tones.danger
-                              : palette.text,
-                        })
+                        .class('deck-face-ring-value')
+                        .attr('style', vars({ size: ringValue === false ? 0 : ringValue }))
                         .children(value)
                     : picture(Math.round(ringSize * 0.46)),
                 ),
@@ -340,15 +266,6 @@ export const faceView = <M>(h: Html.H<M>, look: Look, size: Size) => {
             ]
           : [picture(Math.round(scale * (value ? 0.36 : 0.44))), valueText, titleText],
       face.progress !== undefined &&
-        h.div
-          .style({
-            position: 'absolute',
-            left: '0px',
-            bottom: '0px',
-            height: `${Math.max(3, Math.round(scale * 0.04))}px`,
-            width: `${Math.round(size.width * face.progress)}px`,
-            background: accent,
-          })
-          .children(),
+        h.div.class('deck-face-progress').attr('style', `--progress:${face.progress}`).children(),
     );
 };
