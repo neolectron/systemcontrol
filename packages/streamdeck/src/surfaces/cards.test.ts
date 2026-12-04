@@ -118,3 +118,15 @@ it.effect('a meter draws its level inside the ring, and its peak as a brighter t
     assert.include(playing.html, 'deck-ring-peak');
   }),
 );
+
+it.effect('a progress bar runs along the top edge, where the tilted deck shows it', () =>
+  Effect.gen(function* () {
+    const { at } = yield* draw({
+      face: { icon: 'cpu', title: 'CPU', value: '32 %', progress: 1 },
+      activity: 'idle',
+    });
+    // The bar's colour on the top row; the bottom row is the plain background.
+    assert.notDeepEqual(at(100, 1), strip);
+    assert.deepStrictEqual(at(100, 98), strip);
+  }),
+);

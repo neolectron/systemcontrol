@@ -225,10 +225,11 @@
   color: var(--danger);
 }
 
+/* Along the top edge: on the deck, tilted back, the bottom edge is hard to see. */
 .deck-face-progress {
   position: absolute;
   left: 0;
-  bottom: 0;
+  top: 0;
   height: calc(var(--s) * 0.04px);
   width: calc(var(--progress) * var(--w));
   background-color: var(--accent);
