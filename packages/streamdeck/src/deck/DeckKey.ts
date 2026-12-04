@@ -8,7 +8,8 @@ import { faceView, overflow, type Activity, type Look } from '../ui/FaceView.ts'
 import { DeckBackend } from './DeckBackend.ts';
 import * as Gesture from './Gesture.ts';
 import { Binding, Tile } from './Profile.ts';
-import { TileFace } from './Queries.ts';
+import { measured, widthArgs } from './Measure.ts';
+import { TextWidths, TileFace } from './Queries.ts';
 
 export const KeyMessage = UiSchema.TaggedEnum({
   PressedKey: {},
@@ -100,6 +101,11 @@ const DeckKeyDef = Html.component({
   message: KeyMessage,
   queries: {
     face: { query: TileFace, args: ({ props }) => shown(props.tile) },
+    widths: {
+      query: TextWidths,
+      args: ({ props, model, queries }) =>
+        widthArgs(lookOf(queries.face, props.tile, model.failure, 'idle'), props),
+    },
   },
 });
 
@@ -137,7 +143,10 @@ export const DeckKey = DeckKeyDef.make({
     TickedScroll: ($) => $.evolve({ tick: (tick) => tick + 1 }),
   },
   subscriptions: ({ model, props, queries }) => [
-    overflow(lookOf(queries.face, props.tile, model.failure, 'idle'), props) > 0 &&
+    overflow(
+      measured(lookOf(queries.face, props.tile, model.failure, 'idle'), props, queries.widths),
+      props,
+    ) > 0 &&
       Subscription.make('scroll', null, () =>
         Stream.tick(scrollEvery).pipe(Stream.map(() => KeyMessage.TickedScroll())),
       ),
@@ -167,7 +176,11 @@ export const DeckKey = DeckKeyDef.make({
           : pressed
             ? 'pressed'
             : 'idle';
-    const look = lookOf(h.queries.face, tile, model.failure, activity);
+    const look = measured(
+      lookOf(h.queries.face, tile, model.failure, activity),
+      { width, height },
+      h.queries.widths,
+    );
     const merged: Look = { ...look, tick: model.tick };
     return h.div
       .attrs({

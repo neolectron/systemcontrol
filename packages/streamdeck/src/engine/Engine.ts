@@ -1,10 +1,10 @@
 import { Layer } from 'effect';
 import { Deck, type Options } from '../device/Deck.ts';
-import { DeckBackend } from '../deck/DeckBackend.ts';
 import { DeckState } from '../deck/DeckState.ts';
 import { DeckHost } from '../render/DeckHost.ts';
 import { Raster } from '../render/Raster.ts';
 import * as DeckPlugin from './DeckPlugin.ts';
+import * as LocalBackend from './LocalBackend.ts';
 import * as Painter from './Painter.ts';
 
 /**
@@ -15,7 +15,7 @@ import * as Painter from './Painter.ts';
  */
 export const layer = (options: Options = {}) => {
   const core = Layer.mergeAll(Deck.layer(options), DeckState.layer);
-  const backend = DeckBackend.layerLocal.pipe(Layer.provideMerge(core));
+  const backend = LocalBackend.layer.pipe(Layer.provideMerge(core));
   return Layer.mergeAll(Painter.layer, DeckPlugin.layer).pipe(
     Layer.provideMerge(backend),
     Layer.provide(Layer.mergeAll(DeckHost.layer, Raster.layer)),

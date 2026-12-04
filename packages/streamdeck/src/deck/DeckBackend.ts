@@ -1,9 +1,10 @@
 import { Face, Panel } from '@systemcontrol/core/Face.ts';
-import { InvocationError, Live, Registry } from '@systemcontrol/core/Registry.ts';
-import { Context, Effect, Layer, Schema, Stream, SubscriptionRef } from 'effect';
-import { Deck, Status } from '../device/Deck.ts';
+import { InvocationError, Live } from '@systemcontrol/core/Registry.ts';
+import { Context, Effect, Schema, Stream } from 'effect';
+import { Status } from '../device/Deck.ts';
 import { Layout } from '../device/Device.ts';
-import { DeckState, OpenPanel } from './DeckState.ts';
+import { OpenPanel } from './DeckState.ts';
+import type { TextLine } from '../ui/Text.ts';
 import { Navigation, Profile } from './Profile.ts';
 
 /** Everything the deck view needs to draw a page. */
@@ -24,14 +25,6 @@ export class BackendError extends Schema.TaggedError<BackendError>()('BackendErr
   message: Schema.String,
 }) {}
 
-/** A failed operation shows as unavailable rather than ending the stream. */
-const unavailable = <A>(stream: Stream.Stream<Live<A>, InvocationError>) =>
-  stream.pipe(
-    Stream.catch((error) =>
-      Stream.succeed<Live<A>>({ _tag: 'Unavailable', message: error.message }),
-    ),
-  );
-
 /**
  * What the deck components need from the engine. The server provides it
  * from the Registry and the Store; the browser provides it over RPC. The
@@ -50,42 +43,13 @@ export class DeckBackend extends Context.Service<
       operation: string,
       input: Schema.Json,
     ) => Stream.Stream<Live<Panel>, BackendError>;
+    /** How wide lines are when drawn with the deck's fonts: the device's renderer measures. */
+    readonly textWidths: (
+      lines: ReadonlyArray<TextLine>,
+    ) => Effect.Effect<ReadonlyArray<number>, BackendError>;
     readonly invoke: (
       action: string,
       input: Schema.Json,
     ) => Effect.Effect<Schema.Json, InvocationError | BackendError>;
   }
->()('@systemcontrol/streamdeck/DeckBackend') {
-  static readonly layerLocal = Layer.effect(
-    DeckBackend,
-    Effect.gen(function* () {
-      const registry = yield* Registry;
-      const deck = yield* Deck;
-      const state = yield* DeckState;
-      const persisted = Stream.zipLatest(state.profile.changes, state.navigation.changes).pipe(
-        Stream.mapError((error) => new BackendError({ message: error.message })),
-      );
-      const device = Stream.zipLatest(
-        Stream.zipLatest(
-          SubscriptionRef.changes(deck.layout),
-          SubscriptionRef.changes(deck.status),
-        ),
-        SubscriptionRef.changes(state.panel),
-      );
-      return {
-        snapshot: Stream.zipLatest(persisted, device).pipe(
-          Stream.map(([[profile, navigation], [[layout, status], panel]]) => ({
-            profile,
-            navigation,
-            layout,
-            status,
-            panel,
-          })),
-        ),
-        face: (operation, input) => unavailable(registry.face(operation, input)),
-        panel: (operation, input) => unavailable(registry.panel(operation, input)),
-        invoke: registry.invoke,
-      };
-    }),
-  );
-}
+>()('@systemcontrol/streamdeck/DeckBackend') {}

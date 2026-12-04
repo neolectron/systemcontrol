@@ -9,7 +9,8 @@ import { faceView, overflow, type Activity, type Look } from '../ui/FaceView.ts'
 import { DeckBackend } from './DeckBackend.ts';
 import * as Gesture from './Gesture.ts';
 import { Binding, Dial } from './Profile.ts';
-import { TileFace } from './Queries.ts';
+import { measured, widthArgs } from './Measure.ts';
+import { TextWidths, TileFace } from './Queries.ts';
 
 /** Turns closer together than this become one call with their summed delta. */
 export const coalesce = '40 millis';
@@ -218,6 +219,11 @@ const DeckDialDef = Html.component({
   message: DialMessage,
   queries: {
     face: { query: TileFace, args: ({ props }) => shown(props.dial) },
+    widths: {
+      query: TextWidths,
+      args: ({ props, model, queries }) =>
+        widthArgs(lookOf(queries.face, props.dial, model.failure, 'idle'), props),
+    },
   },
 });
 
@@ -388,7 +394,10 @@ export const DeckDial = DeckDialDef.make({
       Subscription.make('reveal', model.touches, () =>
         Stream.fromEffect(Effect.as(Effect.sleep(revealFor), DialMessage.ElapsedReveal())),
       ),
-    overflow(lookOf(queries.face, props.dial, null, 'idle'), props) > 0 &&
+    overflow(
+      measured(lookOf(queries.face, props.dial, model.failure, 'idle'), props, queries.widths),
+      props,
+    ) > 0 &&
       Subscription.make('scroll', null, () =>
         Stream.tick(scrollEvery).pipe(Stream.map(() => DialMessage.TickedScroll())),
       ),
@@ -437,7 +446,11 @@ export const DeckDial = DeckDialDef.make({
           : Gesture.isDown(model.screen)
             ? 'pressed'
             : 'idle';
-    const look = lookOf(h.queries.face, dial, model.failure, activity);
+    const look = measured(
+      lookOf(h.queries.face, dial, model.failure, activity),
+      { width, height },
+      h.queries.widths,
+    );
     const name = dial?.label ?? look.face.title ?? `Dial ${index + 1}`;
     const knobDown = Gesture.isDown(model.knob) || model.dragging;
     const column = String(index + 2);

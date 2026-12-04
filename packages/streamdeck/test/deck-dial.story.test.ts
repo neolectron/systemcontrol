@@ -171,6 +171,7 @@ describe('DeckDial mixer slot', () => {
     Effect.gen(function* () {
       const s = yield* Story.make(DeckDial, { ...props(slot), index: 1, dials: 6 });
       s.loaded('face', spotify);
+      s.keepPending('widths');
       s.send(DialMessage.PressedScreen({ button: 0, x: 10 }))
         .send(DialMessage.ReleasedScreen({ x: 10 }))
         .expectExact(RunDialAction);
@@ -194,6 +195,7 @@ describe('DeckDial mixer slot', () => {
     Effect.gen(function* () {
       const s = yield* Story.make(DeckDial, { ...props(slot), index: 1, dials: 6 });
       s.loaded('face', spotify);
+      s.keepPending('widths');
       assert.isFalse(s.model.revealed);
       s.send(DialMessage.TurnedDial({ delta: 1 }));
       assert.isTrue(s.model.revealed);
@@ -201,6 +203,24 @@ describe('DeckDial mixer slot', () => {
       s.resolve(RunDialAction, DialMessage.SucceededAction());
       s.send(DialMessage.ElapsedReveal());
       assert.isFalse(s.model.revealed);
+    }),
+  );
+
+  it.effect('scrolls a name only when the renderer measured it wider than the screen', () =>
+    Effect.gen(function* () {
+      const s = yield* Story.make(DeckDial, { ...props(slot), index: 1, dials: 6 });
+      s.loaded('face', spotify);
+      // The lines a gauge face draws: the name, then the value inside the ring.
+      assert.deepStrictEqual(s.queryInfo.find((query) => query.name === 'widths')?.args, {
+        lines: [
+          { text: 'Spotify', size: 15, bold: false },
+          { text: '30 %', size: 100, bold: true },
+        ],
+      });
+      s.loaded('widths', [52, 190]);
+      assert.isFalse(s.subscriptions.some((key) => key.startsWith('scroll')));
+      s.loaded('widths', [260, 190]);
+      assert.isTrue(s.subscriptions.some((key) => key.startsWith('scroll')));
     }),
   );
 });

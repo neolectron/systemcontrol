@@ -2,6 +2,7 @@ import { Activity, InvocationError, Live, PluginInfo } from '@systemcontrol/core
 import { Schema } from 'effect';
 import { Rpc, RpcGroup } from 'effect/rpc';
 import { LiveFace, LivePanel, Snapshot } from '../deck/DeckBackend.ts';
+import { TextLine } from '../ui/Text.ts';
 import { Profile } from '../deck/Profile.ts';
 
 export class SaveFailed extends Schema.TaggedError<SaveFailed>()('SaveFailed', {
@@ -19,6 +20,10 @@ export class StudioRpcs extends RpcGroup.make(
     payload: { operation: Schema.String, input: Schema.Json },
     success: LiveFace,
     stream: true,
+  }),
+  Rpc.make('TextWidths', {
+    payload: { lines: Schema.Array(TextLine) },
+    success: Schema.Array(Schema.Number),
   }),
   Rpc.make('Panel', {
     payload: { operation: Schema.String, input: Schema.Json },

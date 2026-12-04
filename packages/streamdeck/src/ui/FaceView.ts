@@ -1,6 +1,7 @@
 import type { Face, Tone } from '@systemcontrol/core/Face.ts';
 import type { Html } from 'effect/ui/html';
 import { icon } from './Icon.ts';
+import { fontFamily, type TextLine } from './Text.ts';
 
 /** The deck palette, shared by the device and the web preview. */
 export const palette = {
@@ -31,13 +32,13 @@ export interface Look {
    * while its knob turns; otherwise the ring holds the icon alone.
    */
   readonly reveal?: boolean | undefined;
+  /** The measured width of each line, from `textLines`; a line not measured yet doesn't scroll. */
+  readonly widths?: Partial<Record<LineName, number>> | undefined;
 }
 
-type Size = { readonly width: number; readonly height: number };
+export type LineName = 'value' | 'title' | 'ring';
 
-/** Liberation Sans averages a little over half an em per character, bold a little more. */
-const textWidth = (text: string, fontSize: number, bold: boolean) =>
-  Math.ceil(text.length * fontSize * (bold ? 0.6 : 0.55));
+type Size = { readonly width: number; readonly height: number };
 
 const scaleOf = (size: Size) => Math.min(size.width, size.height);
 const valueSize = (face: Face, size: Size) =>
@@ -45,22 +46,42 @@ const valueSize = (face: Face, size: Size) =>
 const titleSize = (face: Face, size: Size) =>
   Math.round(scaleOf(size) * (face.art !== undefined ? 0.11 : face.gauge ? 0.15 : 0.13));
 const lineWidth = (size: Size) => size.width - 10;
-
-/** Pixels of a line that don't fit, 0 when it fits. */
-const excess = (text: string | undefined, fontSize: number, bold: boolean, size: Size) =>
-  text === undefined ? 0 : Math.max(0, textWidth(text, fontSize, bold) - lineWidth(size));
+/** The ring's value is measured at this size, then scaled to fit inside the ring. */
+const ringProbe = 100;
 
 /**
- * Whether a line of the face doesn't fit, so the view ticks to scroll it
- * slowly back and forth.
+ * The lines a face draws, named, for the renderer to measure: the value, the
+ * title, and the value inside a gauge's ring.
  */
-export const overflow = (look: Pick<Look, 'face' | 'note'>, size: Size) => {
-  const value = look.note ?? look.face.value;
-  return Math.max(
-    look.face.gauge === undefined ? excess(value, valueSize(look.face, size), true, size) : 0,
-    excess(look.face.title, titleSize(look.face, size), false, size),
-  );
+export const textLines = (
+  look: Pick<Look, 'face' | 'note'>,
+  size: Size,
+): ReadonlyArray<{ readonly name: LineName } & TextLine> => {
+  const { face } = look;
+  const value = look.note ?? face.value;
+  return [
+    ...(value !== undefined && face.gauge === undefined
+      ? [{ name: 'value' as const, text: value, size: valueSize(face, size), bold: true }]
+      : []),
+    ...(face.title !== undefined && face.title !== ''
+      ? [{ name: 'title' as const, text: face.title, size: titleSize(face, size), bold: false }]
+      : []),
+    ...(value !== undefined && face.gauge !== undefined
+      ? [{ name: 'ring' as const, text: value, size: ringProbe, bold: true }]
+      : []),
+  ];
 };
+
+/** Pixels of a line that don't fit, 0 when it fits or isn't measured yet. */
+const excess = (width: number | undefined, size: Size) =>
+  width === undefined ? 0 : Math.max(0, width - lineWidth(size));
+
+/** How far the longest line overflows, so the view ticks to scroll it while it does. */
+export const overflow = (look: Pick<Look, 'face' | 'widths'>, size: Size) =>
+  Math.max(
+    look.face.gauge === undefined ? excess(look.widths?.value, size) : 0,
+    excess(look.widths?.title, size),
+  );
 
 /** Where a scrolling line is at `tick`: it rests, slides to its end, rests and slides back. */
 export const scrolled = (tick: number, distance: number, step = 3, rest = 12) => {
@@ -147,11 +168,16 @@ const ring = <M>(
 const line = <M>(
   h: Html.H<M>,
   text: string,
-  options: { readonly fontSize: number; readonly color: string; readonly bold: boolean },
+  options: {
+    readonly fontSize: number;
+    readonly color: string;
+    readonly bold: boolean;
+    readonly width: number | undefined;
+  },
   size: Size,
   tick: number,
 ) => {
-  const distance = excess(text, options.fontSize, options.bold, size);
+  const distance = excess(options.width, size);
   return h.div
     .style({
       width: `${lineWidth(size)}px`,
@@ -201,6 +227,7 @@ export const faceView = <M>(h: Html.H<M>, look: Look, size: Size) => {
         fontSize: valueSize(face, size),
         color: look.note ? palette.muted : art ? palette.text : accent,
         bold: true,
+        width: look.widths?.value,
       },
       size,
       tick,
@@ -214,6 +241,7 @@ export const faceView = <M>(h: Html.H<M>, look: Look, size: Size) => {
         fontSize: titleSize(face, size),
         color: art ? '#d8dbe2' : face.gauge ? '#d8dbe2' : palette.muted,
         bold: false,
+        width: look.widths?.title,
       },
       size,
       tick,
@@ -239,7 +267,7 @@ export const faceView = <M>(h: Html.H<M>, look: Look, size: Size) => {
       overflow: 'hidden',
       background: activity === 'pressed' ? '#33363f' : palette.key,
       color: palette.text,
-      fontFamily: 'Liberation Sans, sans-serif',
+      fontFamily,
       ...(art
         ? {
             backgroundImage: `url(${face.art})`,
@@ -295,7 +323,7 @@ export const faceView = <M>(h: Html.H<M>, look: Look, size: Size) => {
                   look.reveal === true && value !== undefined
                     ? h.span
                         .style({
-                          fontSize: `${Math.round(Math.min(ringSize * 0.27, (ringSize * 0.62) / (value.length * 0.6)))}px`,
+                          fontSize: `${Math.floor(Math.min(ringSize * 0.27, look.widths?.ring ? (ringSize * 0.62 * ringProbe) / look.widths.ring : ringSize * 0.2))}px`,
                           fontWeight: '700',
                           whiteSpace: 'nowrap',
                           color: look.note

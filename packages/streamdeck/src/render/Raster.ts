@@ -10,12 +10,24 @@ import {
   Semaphore,
 } from 'effect';
 import type { Rgb, Size } from '../device/Device.ts';
+import { fontFamily, type TextLine } from '../ui/Text.ts';
 
 export class RasterError extends Schema.TaggedError<RasterError>()('RasterError', {
   message: Schema.String,
 }) {}
 const failure = (cause: unknown) =>
   new RasterError({ message: cause instanceof Error ? cause.message : String(cause) });
+
+const escape = (text: string) =>
+  text.replace(/[&<>"]/g, (character) =>
+    character === '&'
+      ? '&amp;'
+      : character === '<'
+        ? '&lt;'
+        : character === '>'
+          ? '&gt;'
+          : '&quot;',
+  );
 
 /** Nix supplies a CJK collection through this variable; without it Takumi's bundled font covers Latin text. */
 const cjkFont = Config.String('STREAMDECK_CJK_FONT').pipe(Config.option);
@@ -27,6 +39,10 @@ export class Raster extends Context.Service<
   {
     readonly rgb: (html: string, size: Size) => Effect.Effect<Rgb, RasterError>;
     readonly png: (html: string, size: Size) => Effect.Effect<Uint8Array, RasterError>;
+    /** The width each line takes when drawn, with the deck's fonts, in pixels. */
+    readonly measure: (
+      lines: ReadonlyArray<TextLine>,
+    ) => Effect.Effect<ReadonlyArray<number>, RasterError>;
   }
 >()('@systemcontrol/streamdeck/Raster') {
   static readonly layer = Layer.effect(
@@ -74,7 +90,28 @@ export class Raster extends Context.Service<
             catch: failure,
           }),
         );
+      const measure = (lines: ReadonlyArray<TextLine>) =>
+        Semaphore.withPermit(lock)(
+          Effect.tryPromise({
+            try: () =>
+              renderer.measure(
+                `<div style="display:flex;flex-direction:column;align-items:flex-start">${lines
+                  .map(
+                    (line) =>
+                      `<span style="font-family:${fontFamily};font-size:${line.size}px;font-weight:${line.bold ? 700 : 400};white-space:nowrap">${escape(line.text)}</span>`,
+                  )
+                  .join('')}</div>`,
+                { fontFamilies: families },
+              ),
+            catch: failure,
+          }),
+        ).pipe(
+          Effect.map((root) =>
+            lines.map((_, index) => Math.ceil(root.children[index]?.width ?? 0)),
+          ),
+        );
       return {
+        measure,
         png: (html, size) => render(html, size, 'png'),
         rgb: (html, size) =>
           Effect.map(render(html, size, 'raw'), (rgba) => {

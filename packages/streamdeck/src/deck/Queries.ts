@@ -1,4 +1,5 @@
-import { Effect, Schema } from 'effect';
+import { Effect, Schema, Stream } from 'effect';
+import { TextLine } from '../ui/Text.ts';
 import { Query } from 'effect/ui';
 import { BackendError, DeckBackend, LiveFace, LivePanel, Snapshot } from './DeckBackend.ts';
 
@@ -41,6 +42,24 @@ export class PanelView extends Query.StreamService<PanelView>()('deck/PanelView'
     Effect.gen(function* () {
       const backend = yield* DeckBackend;
       return ({ operation, input }) => backend.panel(operation, input);
+    }),
+  );
+}
+
+/**
+ * How wide lines of a key or a screen are, measured by the device's renderer
+ * with its fonts, so the device and the browser agree on what fits.
+ */
+export class TextWidths extends Query.StreamService<TextWidths>()('deck/TextWidths', {
+  args: { lines: Schema.Array(TextLine) },
+  success: Schema.Array(Schema.Number),
+  error: BackendError,
+  idleTimeToLive: '1 minute',
+}) {
+  static readonly layer = this.toLayer(
+    Effect.gen(function* () {
+      const backend = yield* DeckBackend;
+      return ({ lines }) => Stream.fromEffect(backend.textWidths(lines));
     }),
   );
 }

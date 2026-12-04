@@ -70,6 +70,8 @@ describe('DeckKey gestures', () => {
       s.resolve(RunKeyAction, KeyMessage.FailedAction({ reason: 'Unit not found' }));
       assert.strictEqual(s.model.failure, 'Unit not found');
       assert.include(s.subscriptions, 'failure:2');
+      // "Failed" is a line to measure now.
+      s.keepPending('widths');
       s.send(KeyMessage.ExpiredFailure());
       assert.isNull(s.model.failure);
     }),
