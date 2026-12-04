@@ -10,6 +10,7 @@
   udev,
   libusb1,
   noto-fonts-cjk-sans,
+  noto-fonts-color-emoji,
 }:
 stdenv.mkDerivation (finalAttrs: {
   pname = "systemcontrol";
@@ -75,6 +76,7 @@ stdenv.mkDerivation (finalAttrs: {
     # Node 24 runs the TypeScript sources directly (type stripping); there is no build step.
     makeWrapper ${lib.getExe nodejs_24} "$out/bin/systemcontrol" \
       --set STREAMDECK_CJK_FONT "${noto-fonts-cjk-sans}/share/fonts/opentype/noto-cjk/NotoSansCJK-VF.otf.ttc" \
+      --set STREAMDECK_EMOJI_FONT "${noto-fonts-color-emoji}/share/fonts/noto/NotoColorEmoji.ttf" \
       --add-flags "$directory/packages/streamdeck/src/main.ts" \
       --prefix LD_LIBRARY_PATH : ${
         lib.makeLibraryPath [
@@ -89,6 +91,8 @@ stdenv.mkDerivation (finalAttrs: {
   checkPhase = ''
     runHook preCheck
     # The deck tests are hermetic: an in-memory device, store and plugins.
+    # The renderer tests check that emoji draw, with the font the wrapper sets.
+    export STREAMDECK_EMOJI_FONT="${noto-fonts-color-emoji}/share/fonts/noto/NotoColorEmoji.ttf"
     pnpm --filter @systemcontrol/streamdeck exec vitest run
     runHook postCheck
   '';

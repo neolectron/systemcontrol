@@ -23,6 +23,7 @@
 
       devShells.${system}.default = pkgs.mkShell {
         STREAMDECK_CJK_FONT = "${pkgs.noto-fonts-cjk-sans}/share/fonts/opentype/noto-cjk/NotoSansCJK-VF.otf.ttc";
+        STREAMDECK_EMOJI_FONT = "${pkgs.noto-fonts-color-emoji}/share/fonts/noto/NotoColorEmoji.ttf";
         packages = [
           pkgs.nodejs_24
           pkgs.pnpm_12

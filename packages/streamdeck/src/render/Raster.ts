@@ -31,7 +31,8 @@ const escape = (text: string) =>
 
 /** Nix supplies a CJK collection through this variable; without it Takumi's bundled font covers Latin text. */
 const cjkFont = Config.String('STREAMDECK_CJK_FONT').pipe(Config.option);
-const families = ['Liberation Sans', 'Noto Sans CJK JP'];
+/** And a color emoji font (Noto Color Emoji), so emoji in titles draw instead of vanishing. */
+const emojiFont = Config.String('STREAMDECK_EMOJI_FONT').pipe(Config.option);
 
 /** Rasterises HTML with inline styles, as the deck views render it, with Takumi. */
 export class Raster extends Context.Service<
@@ -66,10 +67,16 @@ export class Raster extends Context.Service<
           catch: failure,
         });
       }
-      const cjk = yield* cjkFont;
-      if (Option.isSome(cjk)) {
-        const data = yield* fs.readFile(cjk.value);
-        yield* Effect.tryPromise({ try: () => renderer.registerFont(data), catch: failure });
+      // The fallback chain: Latin, then CJK, then emoji, each when Nix supplies it.
+      const families = ['Liberation Sans'];
+      for (const file of [yield* cjkFont, yield* emojiFont]) {
+        if (Option.isNone(file)) continue;
+        const data = yield* fs.readFile(file.value);
+        const registered = yield* Effect.tryPromise({
+          try: () => renderer.registerFont(data),
+          catch: failure,
+        });
+        families.push(...registered.map((family) => family.name));
       }
       // The native renderer is not reentrant. `prepare` fetches the remote
       // images a view draws (album art, game headers) and keeps them in

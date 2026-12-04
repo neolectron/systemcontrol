@@ -47,4 +47,32 @@ describe('Raster.measure', () => {
       assert.isAbove(value, 102);
     }).pipe(Effect.provide(layer)),
   );
+
+  it.effect('draws emoji in color and counts their width, as in track titles', () =>
+    Effect.gen(function* () {
+      const raster = yield* Raster;
+      const draw = (text: string) =>
+        raster.rgb(
+          `<div style="display:flex;width:240px;height:60px;background:#000;color:#fff;font-family:${fontFamily};font-size:40px">${text}</div>`,
+          { width: 240, height: 60 },
+        );
+      /** Pixels clearly not grey: white text never has them, emoji do. */
+      const colored = (image: { data: Uint8Array }) => {
+        let count = 0;
+        for (let i = 0; i < image.data.length; i += 3) {
+          const [r = 0, g = 0, b = 0] = [image.data[i], image.data[i + 1], image.data[i + 2]];
+          if (Math.max(r, g, b) - Math.min(r, g, b) > 40) count++;
+        }
+        return count;
+      };
+      assert.strictEqual(colored(yield* draw('Plain')), 0);
+      for (const emoji of ['😝', '🇫🇷', '⚜'])
+        assert.isAbove(colored(yield* draw(emoji)), 100, `${emoji} draws in color`);
+      const [plain = 0, withEmoji = 0] = yield* raster.measure([
+        { text: 'Song', size: 20, bold: false },
+        { text: 'Song 😝🇫🇷', size: 20, bold: false },
+      ]);
+      assert.isAbove(withEmoji, plain + 30);
+    }).pipe(Effect.provide(layer)),
+  );
 });
