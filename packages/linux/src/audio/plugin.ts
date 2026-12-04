@@ -3,6 +3,8 @@ import type { Face } from '@systemcontrol/core/Face.ts';
 import * as Plugin from '@systemcontrol/core/Plugin.ts';
 import * as Source from '@systemcontrol/core/Source.ts';
 import { Effect, Ref, Schema, Stream } from 'effect';
+import { Base64 } from 'effect/encoding';
+import { DesktopIcons } from '../desktop/icons.ts';
 import { keyForApplication } from '../media/spotify.ts';
 import * as State from '../state.ts';
 import { Audio, AudioError, type Application, type AudioState } from './audio.ts';
@@ -37,6 +39,15 @@ export const assign = (
   return [...keys.filter((key) => !last(key)), ...keys.filter(last)];
 };
 const TargetInput = Schema.Struct({ target: Target });
+/** Icon theme names for apps whose audio key differs from their icon. */
+const aliases: Readonly<Record<string, ReadonlyArray<string>>> = {
+  chrome: ['google-chrome', 'chromium'],
+  'google chrome': ['google-chrome'],
+  firefox: ['firefox'],
+  'com.spotify.client': ['spotify', 'spotify-client'],
+  spotifast: ['spotifast', 'spotify'],
+  vesktop: ['vesktop', 'discord'],
+};
 
 const AppStream = Schema.Struct({
   key: Schema.String,
@@ -48,12 +59,16 @@ const AppStream = Schema.Struct({
 });
 const Output = Schema.Struct({ name: Schema.String, volume: Percent, muted: Schema.Boolean });
 const Level = Schema.Struct({
+  /** The application key, or `master`. */
+  key: Schema.String,
   name: Schema.String,
   volume: Percent,
   muted: Schema.Boolean,
   max: Percent,
   /** The media player behind the app, such as `spotify`, when it is one. */
   player: Schema.optional(Schema.String),
+  /** The app's icon from the icon theme, as a data: URL. */
+  image: Schema.optional(Schema.String),
 });
 type Level = typeof Level.Type;
 
@@ -61,8 +76,12 @@ const levelFace = (level: Level): Face => ({
   icon: level.muted ? 'volume-x' : level.volume === 0 ? 'volume' : 'volume-2',
   title: level.name,
   value: level.muted ? 'Muted' : `${Math.round(level.volume)} %`,
-  progress: Math.min(1, Math.max(0, level.volume / level.max)),
+  gauge: {
+    value: level.muted ? 0 : Math.min(1, Math.max(0, level.volume / level.max)),
+    mark: Math.min(1, 100 / level.max),
+  },
   tone: level.muted ? 'danger' : 'neutral',
+  ...(level.image === undefined ? {} : { image: level.image }),
   ...(level.player === undefined
     ? {}
     : { opens: { operation: 'media.now-playing', input: { player: level.player } } }),
@@ -71,6 +90,7 @@ const levelOf = (state: AudioState, target: string): Level | null => {
   if (target === 'master')
     return state.master
       ? {
+          key: 'master',
           name: 'Master',
           volume: state.master.volume,
           muted: state.master.muted,
@@ -81,6 +101,7 @@ const levelOf = (state: AudioState, target: string): Level | null => {
   const player = app && keyForApplication(app.key);
   return app
     ? {
+        key: app.key,
         name: app.name,
         volume: app.volume,
         muted: app.muted,
@@ -110,6 +131,7 @@ const OutputSource = Source.make('audio.output', {
   present: (output) =>
     output
       ? levelFace({
+          key: 'master',
           name: 'Master',
           volume: output.volume,
           muted: output.muted,
@@ -180,6 +202,7 @@ export const plugin = Plugin.make('audio', {
 export const layer = plugin.toLayer(
   Effect.gen(function* () {
     const audio = yield* Audio;
+    const icons = yield* DesktopIcons;
     const order = yield* Ref.make<ReadonlyArray<string>>([]);
     const ordered = (state: AudioState) =>
       Ref.updateAndGet(order, (previous) => assign(previous, state.applications));
@@ -190,6 +213,16 @@ export const layer = plugin.toLayer(
       slotOf(target) === undefined
         ? Effect.succeed(target)
         : Effect.map(Effect.flatMap(audio.state, ordered), (keys) => resolve(target, keys));
+    // An app's icon: its key or name as an icon theme name, first match.
+    const appIcon = (key: string) =>
+      Effect.gen(function* () {
+        const names = [...new Set([key, key.toLowerCase(), ...(aliases[key.toLowerCase()] ?? [])])];
+        for (const name of names) {
+          const found = yield* icons.resolve(name);
+          if (found) return `data:${found.contentType};base64,${Base64.encode(found.bytes)}`;
+        }
+        return undefined;
+      });
     const master = (change: { readonly delta: number; readonly toggles: number }) =>
       Effect.flatMap(audio.master, (target) =>
         target
@@ -239,7 +272,16 @@ export const layer = plugin.toLayer(
           ),
         ),
       'audio.volume': ({ target }) =>
-        states.pipe(Stream.map(({ state, keys }) => levelOf(state, resolve(target, keys)))),
+        states.pipe(
+          Stream.map(({ state, keys }) => levelOf(state, resolve(target, keys))),
+          Stream.mapEffect((level) =>
+            level === null || target === 'master'
+              ? Effect.succeed(level)
+              : Effect.map(appIcon(level.key), (image) =>
+                  image === undefined ? level : { ...level, image },
+                ),
+          ),
+        ),
     };
   }),
 );

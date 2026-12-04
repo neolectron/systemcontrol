@@ -2,6 +2,17 @@ import { assert, it } from '@effect/vitest';
 import { Effect, Layer } from 'effect';
 import { TestClock } from 'effect/testing';
 import * as AudioPlugin from '../src/audio/plugin.ts';
+import { DesktopIcons } from '../src/desktop/icons.ts';
+
+/** The icon theme has only Discord's icon. */
+const icons = Layer.succeed(DesktopIcons, {
+  resolve: (name: string) =>
+    Effect.succeed(
+      name === 'discord'
+        ? { bytes: new TextEncoder().encode('<svg/>'), contentType: 'image/svg+xml' }
+        : undefined,
+    ),
+});
 import { audio, input } from './audio-fixture.ts';
 import { first, ready, registryOf } from './registry-fixture.ts';
 
@@ -9,7 +20,9 @@ it.effect('audio plugin lists streams and drives app and master volume through t
   Effect.scoped(
     Effect.gen(function* () {
       const fake = audio();
-      const registry = yield* registryOf(AudioPlugin.layer.pipe(Layer.provide(fake.layer)));
+      const registry = yield* registryOf(
+        AudioPlugin.layer.pipe(Layer.provide([fake.layer, icons])),
+      );
       const [streams] = yield* first(registry.watch('audio.streams', {}));
       assert.deepStrictEqual(
         streams?._tag === 'Ready' &&
@@ -29,7 +42,7 @@ it.effect('audio plugin lists streams and drives app and master volume through t
             icon: 'volume-x',
             title: 'Master',
             value: 'Muted',
-            progress: 50 / 150,
+            gauge: { value: 0, mark: 100 / 150 },
             tone: 'danger' as const,
           }),
         ],
@@ -54,7 +67,9 @@ it.effect('audio slots keep the mixer order: stable slots, new apps appended, pl
         input(2, 'Firefox', [32768]),
         input(3, 'Discord', [65536]),
       ]);
-      const registry = yield* registryOf(AudioPlugin.layer.pipe(Layer.provide(fake.layer)));
+      const registry = yield* registryOf(
+        AudioPlugin.layer.pipe(Layer.provide([fake.layer, icons])),
+      );
       const keys = Effect.map(first(registry.watch('audio.streams', {})), ([state]) =>
         state?._tag === 'Ready'
           ? (state.value as ReadonlyArray<{ key: string }>).map(({ key }) => key)
@@ -80,7 +95,15 @@ it.effect('audio slots keep the mixer order: stable slots, new apps appended, pl
         [muted.value.title, muted.value.value, muted.value.tone],
         ['Spotify', 'Muted', 'danger'],
       );
-      assert.closeTo(muted.value.progress ?? 0, 0.1, 0.001);
+      // Muted reads as an empty ring; a music player's slot opens what it plays.
+      assert.deepStrictEqual(muted.value.gauge, { value: 0, mark: 0.5 });
+      assert.deepStrictEqual(muted.value.opens, {
+        operation: 'media.now-playing',
+        input: { player: 'spotify' },
+      });
+      const [discord] = yield* first(registry.face('audio.volume', { target: 'slot:0' }));
+      assert.ok(discord?._tag === 'Ready');
+      assert.strictEqual(discord.value.image, 'data:image/svg+xml;base64,PHN2Zy8+');
       assert.deepStrictEqual(
         yield* first(registry.face('audio.toggle-mute', { target: 'slot:4' })),
         [ready({ title: 'No app', tone: 'neutral' as const })],

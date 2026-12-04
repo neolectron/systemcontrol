@@ -2,6 +2,7 @@ import { Layer } from 'effect';
 import { FetchHttpClient } from 'effect/http';
 import * as Appearance from './appearance/plugin.ts';
 import * as Audio from './audio/plugin.ts';
+import { DesktopIcons } from './desktop/icons.ts';
 import * as Clipboard from './clipboard/plugin.ts';
 import * as Counters from './counters/plugin.ts';
 import { Dbus } from './dbus/dbus.ts';
@@ -87,7 +88,7 @@ const system = Layer.mergeAll(
 
 const applications = (options: Options) =>
   Layer.mergeAll(
-    Audio.layer.pipe(Layer.provide(Runtime.audio)),
+    Audio.layer.pipe(Layer.provide([Runtime.audio, DesktopIcons.layer])),
     Media.layer.pipe(Layer.provide(Runtime.media)),
     Discord.layer.pipe(Layer.provide(Runtime.discord(options.discordConnectionFile))),
     Obs.layer.pipe(Layer.provide(Runtime.obs)),

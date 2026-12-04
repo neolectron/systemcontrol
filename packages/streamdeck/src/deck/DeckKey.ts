@@ -2,7 +2,9 @@ import { Effect, Schema, Stream } from 'effect';
 import { AsyncResult } from 'effect/reactivity';
 import { Command, Subscription, UiSchema } from 'effect/ui';
 import { Html } from 'effect/ui/html';
-import { faceView, type Activity, type Look } from '../ui/FaceView.ts';
+import type { Face } from '@systemcontrol/core/Face.ts';
+import type { Live } from '@systemcontrol/core/Registry.ts';
+import { faceView, overflow, scrolled, type Activity, type Look } from '../ui/FaceView.ts';
 import { DeckBackend } from './DeckBackend.ts';
 import * as Gesture from './Gesture.ts';
 import { Binding, Tile } from './Profile.ts';
@@ -17,6 +19,7 @@ export const KeyMessage = UiSchema.TaggedEnum({
   SucceededAction: {},
   FailedAction: { reason: Schema.String },
   ExpiredFailure: {},
+  TickedScroll: {},
 });
 export type KeyMessage = typeof KeyMessage.Type;
 
@@ -45,6 +48,39 @@ export const shown = (tile: Tile | undefined) => {
   return show ? { operation: show.operation, input: show.input } : undefined;
 };
 
+/** How often a value line too long for its key moves a step. */
+const scrollEvery = '100 millis';
+
+/**
+ * How a key looks: its face with the tile's label and icon on top. Artwork
+ * keeps the face's own title and icon, drawn small, so the art stays visible.
+ */
+const lookOf = (
+  face: AsyncResult.AsyncResult<Live<Face>, unknown>,
+  tile: Tile | undefined,
+  failure: string | null,
+  activity: Activity,
+): Look => {
+  const look: Look = AsyncResult.match(face, {
+    onInitial: () => ({ face: {}, activity }),
+    onFailure: () => ({ face: {}, note: 'Offline', activity }),
+    onSuccess: ({ value }) =>
+      value._tag === 'Ready'
+        ? { face: value.value, activity }
+        : { face: {}, note: 'Unavailable', activity },
+  });
+  const art = look.face.art !== undefined;
+  return {
+    ...look,
+    face: {
+      ...look.face,
+      ...(tile?.icon !== undefined && !art ? { icon: tile.icon } : {}),
+      ...(tile?.label !== undefined && !art ? { title: tile.label } : {}),
+    },
+    note: failure !== null ? 'Failed' : look.note,
+  };
+};
+
 const DeckKeyDef = Html.component({
   name: 'DeckKey',
   props: Schema.Struct({
@@ -58,6 +94,8 @@ const DeckKeyDef = Html.component({
     /** Counts presses, so each one gets its own hold and double-press timers. */
     presses: Schema.Int,
     failure: Schema.NullOr(Schema.String),
+    /** Steps of the value line's slow scroll, when it doesn't fit. */
+    tick: Schema.Int,
   }),
   message: KeyMessage,
   queries: {
@@ -69,7 +107,7 @@ const run = (bindings: ReadonlyArray<Binding>) =>
   bindings.map((binding) => RunKeyAction.make({ binding }));
 
 export const DeckKey = DeckKeyDef.make({
-  init: () => ({ phase: Gesture.idle, presses: 0, failure: null }),
+  init: () => ({ phase: Gesture.idle, presses: 0, failure: null, tick: 0 }),
   update: {
     PressedKey: ($) => {
       const step = Gesture.pressed($.model.phase, $.props.tile ?? {}, true);
@@ -96,8 +134,13 @@ export const DeckKey = DeckKeyDef.make({
     SucceededAction: ($) => $.model,
     FailedAction: ($, { reason }) => $.evolve({ failure: reason }),
     ExpiredFailure: ($) => $.evolve({ failure: null }),
+    TickedScroll: ($) => $.evolve({ tick: (tick) => tick + 1 }),
   },
-  subscriptions: ({ model, props }) => [
+  subscriptions: ({ model, props, queries }) => [
+    overflow(lookOf(queries.face, props.tile, model.failure, 'idle'), props) > 0 &&
+      Subscription.make('scroll', null, () =>
+        Stream.tick(scrollEvery).pipe(Stream.map(() => KeyMessage.TickedScroll())),
+      ),
     Gesture.awaitsHold(model.phase, props.tile ?? {}) &&
       Subscription.make('hold', model.presses, () =>
         Stream.fromEffect(Effect.as(Effect.sleep(Gesture.holdAfter), KeyMessage.ElapsedHold())),
@@ -124,24 +167,9 @@ export const DeckKey = DeckKeyDef.make({
           : pressed
             ? 'pressed'
             : 'idle';
-    const face = h.queries.face;
-    const look: Look = AsyncResult.match(face, {
-      onInitial: () => ({ face: {}, activity }),
-      onFailure: () => ({ face: {}, note: 'Offline', activity }),
-      onSuccess: ({ value }) =>
-        value._tag === 'Ready'
-          ? { face: value.value, activity }
-          : { face: {}, note: 'Unavailable', activity },
-    });
-    const merged: Look = {
-      ...look,
-      face: {
-        ...look.face,
-        ...(tile?.icon !== undefined ? { icon: tile.icon } : {}),
-        ...(tile?.label !== undefined ? { title: tile.label } : {}),
-      },
-      note: model.failure !== null ? 'Failed' : look.note,
-    };
+    const look = lookOf(h.queries.face, tile, model.failure, activity);
+    const distance = overflow(look, { width, height });
+    const merged: Look = distance > 0 ? { ...look, scroll: scrolled(model.tick, distance) } : look;
     return h.div
       .attrs({
         'data-surface': `key:${index}`,

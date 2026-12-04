@@ -16,7 +16,7 @@ import { TextTransform, TextModel, codex } from '../src/openai/text-transform.ts
 import { SelectionBackend, make, wayland, type Selection } from '../src/openai/text-selection.ts';
 import { IntegrationError } from '../src/errors.ts';
 
-const original = { window: 7, text: '  Bonjour 👋\nLe monde.  ' };
+const original = { window: 7, text: '  Hi 👋\nThe world.  ' };
 const setup = (
   transform: (text: string, prompt: string) => Effect.Effect<string, IntegrationError>,
 ) =>
@@ -223,7 +223,7 @@ done
           { mode: 0o700 },
         );
         const api = yield* codex(executable);
-        const text = 'Bonjour $(ne-pas-exécuter)\n👋';
+        const text = 'Hi $(do-not-run)\n👋';
         assert.strictEqual(yield* api.transform({ text, prompt: 'Translate' }), 'Hello 👋\nWorld.');
         assert.deepStrictEqual(JSON.parse(yield* fs.readFileString(`${directory}/input`)), {
           instruction: 'Translate',

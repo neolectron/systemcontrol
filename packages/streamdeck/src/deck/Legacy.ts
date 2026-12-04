@@ -42,6 +42,35 @@ const open = (applications: ReadonlyArray<string>, windows: ReadonlyArray<string
   bind('desktop.open-app', { applications: [...applications], windows: [...windows] });
 const text = (value: unknown) => (typeof value === 'string' ? value : '');
 
+/** The old Studio's French defaults, in English; anything else is kept as written. */
+const translations: Readonly<Record<string, string>> = {
+  'Zone principale': 'Main',
+  Raccourcis: 'Shortcuts',
+  Outils: 'Tools',
+  Retour: 'Back',
+  Compteur: 'Counter',
+  'Sombre / clair': 'Light / dark',
+  'Média précédent': 'Previous',
+  'Média lecture / pause': 'Play / pause',
+  'Média suivant': 'Next',
+  'Piste précédente': 'Previous track',
+  'Lecture / pause': 'Play / pause',
+  'Piste suivante': 'Next track',
+  'Partager l’écran': 'Share screen',
+  "Partager l'écran": 'Share screen',
+  'Parler au dot': 'Talk to Dot',
+  'Ouvrir Discord': 'Discord',
+  'Hello depuis Effect': 'Hello from Effect',
+  'argument avec espaces': 'argument with spaces',
+  '$(pas un shell)': '$(not a shell)',
+};
+export const english = (phrase: string): string => {
+  const numbered = /^(.+) (\d+)$/.exec(phrase);
+  return (
+    translations[phrase] ?? (numbered ? `${english(numbered[1] ?? '')} ${numbered[2]}` : phrase)
+  );
+};
+
 /** The old plugin commands, as new actions. Unknown commands are dropped rather than guessed. */
 const commands: Record<string, (input: Record<string, unknown>) => Omit<Tile, 'label'>> = {
   'appearance/toggle': () => ({ tap: bind('appearance.toggle-theme') }),
@@ -80,7 +109,7 @@ const commands: Record<string, (input: Record<string, unknown>) => Omit<Tile, 'l
 
 const tile = (entry: Entry, pages: (zone: string) => Option.Option<string>): Tile | undefined => {
   const { label, action, parameters } = entry.binding;
-  const keep = (rest: Omit<Tile, 'label'>): Tile => ({ label, ...rest });
+  const keep = (rest: Omit<Tile, 'label'>): Tile => ({ label: english(label), ...rest });
   switch (action) {
     case 'plugin': {
       const command = commands[`${text(parameters['plugin'])}/${text(parameters['command'])}`];
@@ -92,7 +121,9 @@ const tile = (entry: Entry, pages: (zone: string) => Option.Option<string>): Til
       return keep({
         tap: bind('script.run', {
           command: text(parameters['executable']),
-          args: Array.isArray(parameters['arguments']) ? parameters['arguments'].map(text) : [],
+          args: Array.isArray(parameters['arguments'])
+            ? parameters['arguments'].map((argument) => english(text(argument)))
+            : [],
           ...(text(parameters['directory']) ? { cwd: text(parameters['directory']) } : {}),
         }),
       });
@@ -171,7 +202,7 @@ export const convert = (old: V2): Profile => {
       (_, index) => ({
         zone,
         id: `${zone.id}-${index + 2}`,
-        name: `${zone.name} ${index + 2}`,
+        name: `${english(zone.name)} ${index + 2}`,
         items: zone.items.slice((index + 1) * capacity, (index + 2) * capacity),
       }),
     );
@@ -198,7 +229,7 @@ export const convert = (old: V2): Profile => {
   };
   const paged: ReadonlyArray<Page> = extra.map((page) => ({
     id: page.id,
-    name: page.name,
+    name: english(page.name),
     keys: {
       ...keys(
         page.zone.keys.map((key, slot) => [key, page.items[slot]] as const),
@@ -210,7 +241,7 @@ export const convert = (old: V2): Profile => {
   }));
   const folders: ReadonlyArray<Page> = old.folders.map((folder) => ({
     id: folder.id,
-    name: folder.name,
+    name: english(folder.name),
     keys: {
       '0': back,
       ...keys(

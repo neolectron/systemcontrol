@@ -18,6 +18,17 @@ export const Face = Schema.Struct({
   tone: Schema.optional(Tone),
   /** 0 to 1, drawn as a bar or an arc. */
   progress: Schema.optional(Schema.Number.check(Schema.isBetween({ minimum: 0, maximum: 1 }))),
+  /**
+   * A level drawn as a ring around the icon, 0 to 1. Past `mark` (the
+   * nominal level, such as 100 % of a volume that boosts to 200 %) it turns
+   * yellow, then red.
+   */
+  gauge: Schema.optional(
+    Schema.Struct({
+      value: Schema.Number.check(Schema.isBetween({ minimum: 0, maximum: 1 })),
+      mark: Schema.optional(Schema.Number.check(Schema.isBetween({ minimum: 0, maximum: 1 }))),
+    }),
+  ),
   /** A picture drawn in place of the icon, such as an app icon (data: or http: URL). */
   image: Schema.optional(Schema.String),
   /** Artwork filling the whole tile, such as album art; text sits on a dark band over it. */

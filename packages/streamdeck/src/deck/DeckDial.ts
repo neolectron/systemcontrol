@@ -4,7 +4,8 @@ import { Effect, Option, Queue, Schema, Stream } from 'effect';
 import { AsyncResult } from 'effect/reactivity';
 import { Command, Mount, Subscription, UiSchema } from 'effect/ui';
 import { Html } from 'effect/ui/html';
-import { faceView, palette, type Activity, type Look } from '../ui/FaceView.ts';
+import { knobView } from '../ui/Knob.ts';
+import { faceView, type Activity, type Look } from '../ui/FaceView.ts';
 import { DeckBackend } from './DeckBackend.ts';
 import * as Gesture from './Gesture.ts';
 import { Binding, Dial } from './Profile.ts';
@@ -470,38 +471,14 @@ export const DeckDial = DeckDialDef.make({
           .on('keyup', ({ key }) =>
             key === 'Enter' || key === ' ' ? DialMessage.ReleasedKnob() : undefined,
           )
-          .children(knobView(h, model.rotation, knobDown, knob)),
+          .children(
+            knobView(h, {
+              size: knob,
+              rotation: model.rotation,
+              down: knobDown,
+              id: h.id(`knob-${index}`),
+            }),
+          ),
       );
   },
 });
-
-/** A knob seen from the front, its mark turning with the steps. */
-const knobView = <M>(h: Html.H<M>, rotation: number, down: boolean, size: number) =>
-  h.div
-    .style({
-      width: `${size}px`,
-      height: `${size}px`,
-      borderRadius: '50%',
-      position: 'relative',
-      background: down
-        ? 'radial-gradient(circle at 50% 45%, #2b2d35, #16171b)'
-        : 'radial-gradient(circle at 50% 30%, #4a4d57, #1c1d22 70%)',
-      boxShadow: down
-        ? 'inset 0 3px 8px rgba(0,0,0,0.8)'
-        : '0 6px 10px rgba(0,0,0,0.7), inset 0 1px 0 rgba(255,255,255,0.12)',
-      transform: `rotate(${rotation * 15}deg) scale(${down ? 0.96 : 1})`,
-      transition: 'transform 80ms ease-out',
-    })
-    .children(
-      h.div
-        .style({
-          position: 'absolute',
-          left: `${Math.round(size / 2 - 2)}px`,
-          top: `${Math.round(size * 0.08)}px`,
-          width: '4px',
-          height: `${Math.round(size * 0.18)}px`,
-          borderRadius: '2px',
-          background: palette.tones.active,
-        })
-        .children(),
-    );

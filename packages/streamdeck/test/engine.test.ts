@@ -5,11 +5,25 @@ import * as Plugin from '@systemcontrol/core/Plugin.ts';
 import { Registry } from '@systemcontrol/core/Registry.ts';
 import * as Source from '@systemcontrol/core/Source.ts';
 import { Store } from '@systemcontrol/core/Store.ts';
-import { Context, Effect, Layer, Ref, Schedule, Schema, SubscriptionRef } from 'effect';
+import {
+  Context,
+  Effect,
+  Layer,
+  Option,
+  Ref,
+  Schedule,
+  Schema,
+  Stream,
+  SubscriptionRef,
+} from 'effect';
 import { DeckState } from '../src/deck/DeckState.ts';
 import type { Profile } from '../src/deck/Profile.ts';
 import type { Input } from '../src/device/Device.ts';
 import * as Mock from '../src/device/Mock.ts';
+import { DeckBackend } from '../src/deck/DeckBackend.ts';
+import { DeckHost } from '../src/render/DeckHost.ts';
+import { DeckView } from '../src/deck/DeckView.ts';
+import { Renderer } from 'effect/ui';
 import * as Engine from '../src/engine/Engine.ts';
 
 const Lamp = Source.make('demo.lamp', {
@@ -333,4 +347,74 @@ it.live(
         Effect.map(SubscriptionRef.get(state.panel), (open) => (open === null ? true : undefined)),
       );
     }).pipe(Effect.scoped),
+);
+
+it.live('works with the deck unplugged: the views, presses from the browser and every action', () =>
+  Effect.gen(function* () {
+    const mock = Mock.make();
+    yield* mock.unplug;
+    const { layer: plugins, toggles } = yield* demo;
+    const context = yield* Layer.build(
+      Engine.layer({ scan: '10 millis' }).pipe(
+        Layer.provideMerge(plugins),
+        Layer.provideMerge(Registry.layer),
+        Layer.provide([mock.layer, Store.layerMemory, NodeServices.layer]),
+      ),
+    );
+    const state = Context.get(context, DeckState);
+    const registry = Context.get(context, Registry);
+    const backend = Context.get(context, DeckBackend);
+    yield* state.save(profile);
+    // A second deck view over the same backend, as the browser mounts it.
+    const browser = yield* Layer.build(DeckHost.layer);
+    const host = Context.get(browser, DeckHost);
+    yield* Renderer.mount(DeckView, {}, host.root).pipe(
+      Effect.provideService(DeckBackend, backend),
+      Effect.provide(browser),
+    );
+    // The web view gets the page with the deck's layout, marked unplugged.
+    const snapshot = yield* eventually(
+      'a snapshot of the saved page',
+      backend.snapshot.pipe(
+        Stream.filter((value) => value.profile.pages.length === 2),
+        Stream.runHead,
+        Effect.map(Option.getOrUndefined),
+      ),
+    );
+    assert.strictEqual(snapshot.status._tag, 'Disconnected');
+    assert.strictEqual(snapshot.layout.columns, 9);
+    // A click in the browser presses the key; actions run without the device.
+    yield* eventually(
+      'key 0 is on screen',
+      Effect.sync(() => (host.names().includes('key:0') ? true : undefined)),
+    );
+    host.fire('key:0', 'pointerdown', {
+      button: 0,
+      x: 0,
+      y: 0,
+      shift: false,
+      ctrl: false,
+      alt: false,
+      meta: false,
+      pointerId: 1,
+      pointerType: 'mouse',
+    });
+    yield* eventually(
+      'the lamp toggles',
+      Effect.map(Ref.get(toggles), (count) => (count === 1 ? true : undefined)),
+    );
+    yield* registry.invoke('deck.set-brightness', { percent: 40 });
+    yield* registry.invoke('deck.open-page', { page: 'music' });
+    assert.lengthOf(mock.writes, 0);
+    // Plugged in, the deck shows the page it is on.
+    yield* mock.plug;
+    yield* eventually(
+      'every key is drawn',
+      Effect.sync(() => (keyWrites(mock, 0) > 0 && keyWrites(mock, 35) > 0 ? true : undefined)),
+    );
+    assert.strictEqual(
+      Option.getOrUndefined(yield* backend.snapshot.pipe(Stream.runHead))?.navigation.stack.at(-1),
+      'music',
+    );
+  }).pipe(Effect.scoped),
 );

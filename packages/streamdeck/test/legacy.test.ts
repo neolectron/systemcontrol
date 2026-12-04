@@ -79,6 +79,12 @@ const old = {
 };
 
 describe('Legacy profile import', () => {
+  it('brings the old French defaults in English and keeps the user’s own words', () => {
+    assert.strictEqual(Legacy.english('Média lecture / pause'), 'Play / pause');
+    assert.strictEqual(Legacy.english('Raccourcis 2'), 'Shortcuts 2');
+    assert.strictEqual(Legacy.english('My key'), 'My key');
+  });
+
   it('keeps every key it can translate, in place, and drops the rest', () => {
     const profile = Legacy.convert(Schema.decodeUnknownSync(Schema.Any)(old));
     assert.doesNotThrow(() => Schema.decodeUnknownSync(Profile)(profile));

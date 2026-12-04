@@ -16,7 +16,7 @@ import { CodexBackend, CodexPrompt, codex, make } from '../src/openai/codex-prom
 import { IntegrationError } from '../src/errors.ts';
 
 const request = {
-  prompt: 'Réponds bonjour.\nKeep this literal: $(false)',
+  prompt: 'Reply hello to José.\nKeep this literal: $(false)',
   directory: '',
   access: 'read-only' as const,
 };

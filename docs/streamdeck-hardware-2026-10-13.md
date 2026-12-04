@@ -1,82 +1,81 @@
-# Premier essai USB — 13 octobre 2026
+# First USB trial — October 13, 2026
 
-**Résultat final : premiers essais USB réussis.** Manuel a confirmé HELLO → OK
-vert → HELLO sur la première touche et HELLO/jauge mobile sur la bande LCD.
-Le journal confirme boutons, rotations signées, clics de potards, appuis courts
-et glissements tactiles. Les appuis longs ne sont pas validés dans les preuves.
+**Final result: first USB trials succeeded.** Manuel confirmed HELLO → green
+OK → HELLO on the first key, and HELLO/moving gauge on the LCD strip. The log
+confirms buttons, signed rotations, dial clicks, short taps and touch swipes.
+Long presses are not validated in this evidence.
 
-## Reprise préservée
+## Preserved resume point
 
-- Préparation source propre : `/home/neolectron/Documents/Codex/2026-10-12/task-7/nixfiles-streamdeck`, branche `feat/streamdeck-usb-hello`, HEAD `3ba42d0110902d10dfc375719c354d3a183b322b`.
-- Clone indépendant avec `git clone --no-hardlinks --single-branch` dans `/home/neolectron/Documents/Codex/2026-10-13/task-11/nixfiles-streamdeck`, même branche et même base.
-- Le clone a pour origin la préparation locale ; aucune publication, fusion ou modification du dépôt principal `/home/neolectron/dev/nixfiles`.
-- Aucun attachement au projet desktop confirmé. Rangement manuel de la conversation possible ; aucun registre privé modifié.
+- Clean source preparation: `/home/neolectron/Documents/Codex/2026-10-12/task-7/nixfiles-streamdeck`, branch `feat/streamdeck-usb-hello`, HEAD `3ba42d0110902d10dfc375719c354d3a183b322b`.
+- Independent clone with `git clone --no-hardlinks --single-branch` in `/home/neolectron/Documents/Codex/2026-10-13/task-11/nixfiles-streamdeck`, same branch and same base.
+- The clone's origin is the local preparation; nothing was published, merged or changed in the main repository `/home/neolectron/dev/nixfiles`.
+- No confirmed attachment to the desktop project. The conversation can be filed manually; no private registry was changed.
 
-## Détection réelle
+## Real detection
 
-`lsusb -d 0fd9:` dans le shell Nix existant :
+`lsusb -d 0fd9:` in the existing Nix shell:
 
 ```text
 Bus 001 Device 012: ID 0fd9:00c6 Elgato Systems GmbH Stream Deck + XL
 ```
 
-Sysfs confirme `idVendor=0fd9`, `idProduct=00c6`, `product=Stream Deck + XL` et `authorized=1`.
-`pnpm streamdeck list` reconnaît `/dev/hidraw8` comme `Stream Deck + XL`.
-Les capacités détaillées sont le résultat
-réel de l'énumération par `@elgato-stream-deck/node` 7.8.0, sans ouverture HID :
+Sysfs confirms `idVendor=0fd9`, `idProduct=00c6`, `product=Stream Deck + XL` and `authorized=1`.
+`pnpm streamdeck list` recognizes `/dev/hidraw8` as `Stream Deck + XL`.
+The detailed capabilities are the real result of enumeration by
+`@elgato-stream-deck/node` 7.8.0, without opening HID:
 
-| Contrôle          | Capacités données par le pilote                                          |
-| ----------------- | ------------------------------------------------------------------------ |
-| Touches LCD       | 36, indices 0–35, quatre rangées de neuf, images de 112×112              |
-| Potards           | Six, indices 0–5, rotation et clic disponibles dans le contrat du pilote |
-| Bande LCD tactile | Un segment, indice 0, 1200×100, régions dessinables                      |
+| Control         | Capabilities reported by the driver                                   |
+| --------------- | --------------------------------------------------------------------- |
+| LCD keys        | 36, indices 0–35, four rows of nine, 112×112 images                   |
+| Dials           | Six, indices 0–5, rotation and click available in the driver contract |
+| Touch LCD strip | One segment, index 0, 1200×100, drawable regions                      |
 
-Ces données identifient le matériel et les capacités reconnues. Les essais
-ci-dessous valident ensuite l'affichage et plusieurs entrées physiques, sans
-prétendre couvrir individuellement les 36 touches et six potards. Le numéro de
-série n'est pas conservé dans ces preuves.
+This data identifies the hardware and the recognized capabilities. The trials
+below then validate the display and several physical inputs, without claiming
+to cover each of the 36 keys and six dials individually. The serial number is
+not kept in this evidence.
 
-## Blocage initial, levé
+## Initial blocker, lifted
 
-Commande réellement tentée, durée maximale cinq secondes :
+Command actually attempted, five-second maximum duration:
 
 ```sh
 nix develop --command pnpm streamdeck hello --path /dev/hidraw8 --duration 5
 ```
 
-Sortie 1 :
+Exit 1:
 
 ```text
 Stream Deck : cannot open device with path /dev/hidraw8: Failed to open a device with path '/dev/hidraw8': Permission denied
 ```
 
-`getfacl /dev/hidraw8` confirmait `root:root`, `user::rw-`, `group::---`,
-`other::---`, sans ACL pour `neolectron`. `udevadm info` donne `TAGS=:seat:` et
-`CURRENT_TAGS=:seat:` ; aucun tag `uaccess`. Le sandbox cache les nœuds hidraw et
-empêche l'accès au daemon Nix ; la vérification effectuée hors sandbox montre
-que l'ouverture reste refusée par les permissions de la machine elle-même.
-Aucune écriture LCD ni événement réel pendant cette première tentative refusée.
+`getfacl /dev/hidraw8` confirmed `root:root`, `user::rw-`, `group::---`,
+`other::---`, with no ACL for `neolectron`. `udevadm info` gives `TAGS=:seat:` and
+`CURRENT_TAGS=:seat:`; no `uaccess` tag. The sandbox hides hidraw nodes and
+blocks access to the Nix daemon; the check run outside the sandbox shows that
+opening is still refused by the machine's own permissions.
+No LCD write or real event during this first refused attempt.
 
-## ACL temporaire et essais réels
+## Temporary ACL and real trials
 
-Après nouvelle vérification du VID:PID, Manuel a exécuté lui-même :
+After checking the VID:PID again, Manuel ran this himself:
 
 ```sh
 sudo setfacl -m u:neolectron:rw /dev/hidraw8
 ```
 
-Il a confirmé « c'est bon ». La vérification suivante montre
-`user:neolectron:rw-`, et le pilote ouvre réellement l'appareil. Cet accès est
-perdu au débranchement ; aucune configuration globale n'a été activée. Après
-reconnexion, refaire la détection avant toute ACL.
+He confirmed "it's good". The next check shows `user:neolectron:rw-`, and the
+driver actually opens the device. This access is lost on unplug; no global
+configuration was enabled. After reconnecting, redo detection before any ACL.
 
-L'[exemple Nix inactif](../packages/streamdeck/permissions/nixos-udev-package.nix.example)
-est désormais limité au modèle confirmé `0fd9:00c6`. Il ajoute `uaccess` avant
-`73-seat-late.rules`, sans permission universelle ni groupe input. Il n'est pas
-importé et aucune activation système n'a été faite. Une intégration persistante
-appartient au host et suit le workflow du dépôt, coordonné par le parent.
+The [inactive Nix example](../packages/streamdeck/permissions/nixos-udev-package.nix.example)
+is now limited to the confirmed model `0fd9:00c6`. It adds `uaccess` before
+`73-seat-late.rules`, with no universal permission and no input group. It is not
+imported and no system activation was done. A persistent integration belongs to
+the host and follows the repository workflow, coordinated by the parent.
 
-Commandes réellement exécutées ensuite :
+Commands actually run next:
 
 ```sh
 nix develop
@@ -84,40 +83,38 @@ pnpm streamdeck hello --path /dev/hidraw8 --duration 300
 pnpm streamdeck hello --lcd --path /dev/hidraw8 --duration 300
 ```
 
-Les deux processus ont été fermés proprement par SIGTERM, avec code de sortie 0,
-avant de libérer leur handle HID. Les dernières images restent affichées.
+Both processes were closed cleanly with SIGTERM, exit code 0, before releasing
+their HID handle. The last images stay on screen.
 
-- Première démo : Manuel confirme HELLO/OK. Les extraits d'événements prouvent les boutons 0/1, rotations positives/négatives sur potards 0/3/4/5 et clics de potards 3/4. Le flux de sortie du premier essai a été tronqué ; ces extraits ne sont pas un journal exhaustif.
-- Deuxième démo : journal complet et résumé. 324 écritures terminées (162 touche, 162 bande), 121 rotations, 20 événements down et 20 up, sept gestes tactiles (appuis courts et glissements). Manuel confirme HELLO lisible sur la bande et jauge mobile en tournant le potard. Aucun événement d'erreur.
+- First demo: Manuel confirms HELLO/OK. The event excerpts prove buttons 0/1, positive/negative rotations on dials 0/3/4/5 and clicks on dials 3/4. The first trial's output stream was truncated; these excerpts are not an exhaustive log.
+- Second demo: full log and summary. 324 writes completed (162 key, 162 strip), 121 rotations, 20 down and 20 up events, seven touch gestures (short taps and swipes). Manuel confirms HELLO readable on the strip and the gauge moving when turning the dial. No error events.
 
-Le nouveau mode explicite `hello --lcd` dessine seulement la première touche et
-la première bande LCD aux dimensions détectées. La bande reste intacte par défaut.
-Les écritures touche/bande sont sérialisées et journalisées après achèvement.
-La jauge est simulée ; aucun volume système n'est changé. Aucun diagnostic HID
-brut n'a finalement été nécessaire : les événements tactiles sont arrivés pendant
-la fin du second essai.
+The new explicit `hello --lcd` mode draws only the first key and the first LCD
+strip at the detected dimensions. The strip is left untouched by default.
+Key/strip writes are serialized and logged after completion. The gauge is
+simulated; no system volume is changed. No raw HID diagnostics were needed in
+the end: touch events arrived near the end of the second trial.
 
-## Vérifications et suivi
+## Checks and follow-up
 
-Reprise initiale : `pnpm test` réussit avec **31 tests** (9 Stream Deck et 22 veille),
-`pnpm typecheck` et `pnpm build` réussissent. `nix flake check --no-write-lock-file`
-sort avec le code 0 : configurations évaluées, zéro check de build exécuté,
-avertissements de sorties non standard existants. L'exemple Nix est parsé avec
-`nix-instantiate --parse` et `git diff --check` est propre.
-Aucune dépendance, aucun package veille,
-aucune configuration MCP, aucune racine GC ni installation existante n'a été modifiée.
-Après ajout de `--lcd`, les **13 tests Stream Deck** passent, ainsi que son
-typecheck et son build. Les quatre nouveaux tests couvrent les dimensions du + XL,
-l'ordre des écritures et leur état capturé, la bande inactive par défaut, les
-modèles sans bande, l'échec d'écriture et le refus de `events --lcd`. Les 22 tests
-veille de la reprise restent applicables à ses sources inchangées : **35 tests
-validés au total**. Les tests du mode LCD ont été relancés après la dernière
-correction de capture des trames en file d'attente.
-Aucun micro, enregistrement OBS, commande Discord ou changement audio/focus activé.
-Aucun changement à Formula production.
+Initial resume: `pnpm test` passes with **31 tests** (9 Stream Deck and 22 keep-awake),
+`pnpm typecheck` and `pnpm build` pass. `nix flake check --no-write-lock-file`
+exits with code 0: configurations evaluated, zero build checks run, existing
+non-standard output warnings. The Nix example parses with
+`nix-instantiate --parse` and `git diff --check` is clean.
+No dependency, keep-awake package, MCP configuration, GC root or existing
+installation was changed.
+After adding `--lcd`, the **13 Stream Deck tests** pass, as do its typecheck
+and build. The four new tests cover the + XL dimensions, write order and
+captured state, the strip inactive by default, models without a strip, write
+failure and the rejection of `events --lcd`. The 22 keep-awake tests from the
+resume still apply to its unchanged sources: **35 tests validated in total**.
+The LCD mode tests were rerun after the last fix to capturing queued frames.
+No microphone, OBS recording, Discord command or audio/focus change was enabled.
+No change to Formula production.
 
-Jalon à reporter par le parent dans le [ticket Notion](https://app.notion.com/p/3f70d92ce4cc8112a450fe5058bf4cee) :
-**matériel + XL identifié ; ACL temporaire accordée par Manuel ; HELLO/OK,
-boutons, rotations/clics de potards, bande LCD et gestes tactiles validés.
-35 tests validés ; permissions persistantes Nix encore inactives.** Le ticket
-n'a pas été modifié depuis cette conversation.
+Milestone for the parent to report in the [Notion ticket](https://app.notion.com/p/3f70d92ce4cc8112a450fe5058bf4cee):
+**+ XL hardware identified; temporary ACL granted by Manuel; HELLO/OK, buttons,
+dial rotations/clicks, LCD strip and touch gestures validated. 35 tests
+validated; persistent Nix permissions still inactive.** The ticket has not been
+changed since this conversation.

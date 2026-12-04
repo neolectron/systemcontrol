@@ -9,6 +9,7 @@ import { direction, neighbour, Selection, step, surfaceName } from '../../../src
 import { findPage } from '../../../src/studio/ProfileOps.ts';
 import { StudioCatalogue } from '../../../src/studio/Queries.ts';
 import { titleOf } from '../../../src/studio/Catalogue.ts';
+import { knobView } from '../../../src/ui/Knob.ts';
 import { bezelStyle, casing, geometry, trayStyle } from '../../../src/deck/Geometry.ts';
 import { DeckDraft, DeckDraftMessage } from './DeckDraft.ts';
 import { SurfacePreview } from './SurfacePreview.ts';
@@ -178,7 +179,9 @@ export const EditorGridNoDeps = Html.component({
           height: `${g.knob}px`,
         })
         .on('click', EditorGridMessage.ClickedSurface({ selection: target }))
-        .children();
+        .children(
+          knobView(h, { size: g.knob, rotation: 0, down: false, id: h.id(`knob-${index}`) }),
+        );
     };
 
     return h.div
