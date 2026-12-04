@@ -21,7 +21,7 @@ const operation = (id: string) => {
 };
 
 const layout = snapshot().layout;
-const light = { state: 'connected', label: 'Connected' } as const;
+const light = { state: 'connected', caption: '', label: 'Connected' } as const;
 const share = (overrides: Partial<DeckDraftShare> = {}): DeckDraftShare => ({
   draft: profile as Profile,
   page: 'home',

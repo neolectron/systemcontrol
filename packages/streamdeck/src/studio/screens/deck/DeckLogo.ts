@@ -6,6 +6,8 @@ import type { Snapshot } from '../../../surfaces/DeckBackend.ts';
 /** How the deck is doing, as its logo's light shows it. */
 export const DeckLight = Schema.Struct({
   state: Schema.Literals(['connected', 'unplugged', 'offline', 'connecting']),
+  /** Written beside the logo when it isn't connected. */
+  caption: Schema.String,
   label: Schema.String,
 });
 export type DeckLight = typeof DeckLight.Type;
@@ -13,12 +15,20 @@ export type DeckLight = typeof DeckLight.Type;
 /** The light from what the engine says: green connected, red unplugged or unreachable. */
 export const lightOf = (snapshot: AsyncResult.AsyncResult<Snapshot, unknown>): DeckLight =>
   AsyncResult.match(snapshot, {
-    onInitial: () => ({ state: 'connecting', label: 'Connecting…' }),
-    onFailure: () => ({ state: 'offline', label: 'Deck engine unreachable' }),
+    onInitial: () => ({ state: 'connecting', caption: 'Connecting…', label: 'Connecting…' }),
+    onFailure: () => ({
+      state: 'offline',
+      caption: 'Deck engine offline',
+      label: 'Deck engine offline',
+    }),
     onSuccess: ({ value: { status, layout } }) =>
       status._tag === 'Connected'
-        ? { state: 'connected', label: `${layout.model}: connected` }
-        : { state: 'unplugged', label: `${layout.model}: unplugged (${status.reason})` },
+        ? { state: 'connected', caption: '', label: `${layout.model}: connected` }
+        : {
+            state: 'unplugged',
+            caption: 'Unplugged',
+            label: `${layout.model}: unplugged (${status.reason})`,
+          },
   });
 
 /** Elgato's mark, Simple Icons (CC0). */
@@ -39,4 +49,6 @@ export const deckLogo = <M>(h: Html.H<M>, light: DeckLight) =>
       h.svg
         .attrs({ viewBox: '0 0 24 24', 'aria-hidden': 'true' })
         .children(h.el('path').attrs({ d: mark, fill: 'currentColor' })),
+      light.state !== 'connected' &&
+        h.span.class('deck-logo-caption').attr('aria-hidden', 'true').children(light.caption),
     );

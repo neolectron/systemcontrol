@@ -6,7 +6,7 @@ import { Command, Component, Router, UiSchema } from 'effect/ui';
 import { Html } from 'effect/ui/html';
 import { titleOf } from '../../editor/Catalogue.ts';
 import { StudioActivity, StudioCatalogue } from '../../rpc/Queries.ts';
-import { Badge, EmptyState, Icon, Notice } from '../components/ui.ts';
+import { Badge, EmptyState, Icon } from '../components/ui.ts';
 import { Outcome, StudioRoute } from '../routes.ts';
 
 const DeckRoute = StudioRoute.subset(['Deck']);
@@ -114,8 +114,9 @@ export const ActivityScreenNoDeps = Html.component({
           ),
       ),
       AsyncResult.match(h.queries.activity, {
-        onInitial: () => h.p.class('muted').children('Loading activity…'),
-        onFailure: () => Notice(h, 'danger', 'The deck engine is unreachable.'),
+        // The deck's logo says when the engine isn't there.
+        onInitial: () => h.div.children(),
+        onFailure: () => h.div.children(),
         onSuccess: ({ value }) => {
           const shown = value.filter((entry) => outcome === undefined || entry.outcome === outcome);
           return shown.length === 0

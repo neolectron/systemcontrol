@@ -151,7 +151,7 @@ describe('Studio deck in Use', () => {
     page: 'music',
     zoom: 1,
     route,
-    light: { state: 'connected', label: 'Connected' } as const,
+    light: { state: 'connected', caption: '', label: 'Connected' } as const,
   };
 
   it.effect('a double click is two presses, as the device reports a double press', () =>

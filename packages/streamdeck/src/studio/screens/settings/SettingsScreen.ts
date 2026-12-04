@@ -7,7 +7,7 @@ import { SourceValue, StudioSnapshot } from '../../rpc/Queries.ts';
 import { keyCount } from '../../../device/Device.ts';
 import { StudioClient } from '../../rpc/StudioClient.ts';
 import { toast } from '../components/Toasts.ts';
-import { Icon, Notice } from '../components/ui.ts';
+import { Icon } from '../components/ui.ts';
 import { StudioRoute } from '../routes.ts';
 import { ProfileStorage } from './ProfileStorage.ts';
 
@@ -110,8 +110,9 @@ export const SettingsScreenNoDeps = Html.component({
       h.section.class('panel').children(
         h.h2.class('panel-title').children('Device'),
         AsyncResult.match(h.queries.snapshot, {
-          onInitial: () => h.p.class('muted').children('Connecting…'),
-          onFailure: () => Notice(h, 'danger', 'The deck engine is unreachable.'),
+          // The deck's logo says when the engine isn't there.
+          onInitial: () => h.div.children(),
+          onFailure: () => h.div.children(),
           onSuccess: ({ value: { layout, status } }) =>
             h.dl
               .class('facts')

@@ -16,7 +16,7 @@ import { findPage } from '../../editor/ProfileOps.ts';
 import { uses, type Slot } from '../../editor/Gestures.ts';
 import { PresetSetup } from '../deck/PresetSetup.ts';
 import { ItemEditor } from './ItemEditor.ts';
-import { Icon, IconButton, Notice, operationIcon } from '../components/ui.ts';
+import { Icon, IconButton, operationIcon } from '../components/ui.ts';
 import { DeckDraft, DeckDraftMessage, SurfaceEdit } from '../deck/DeckDraft.ts';
 import { ActionCard } from './ActionCard.ts';
 import { SourceCard } from './SourceCard.ts';
@@ -274,8 +274,9 @@ export const LibraryNoDeps = Html.component({
             .on('input', ({ value }) => LibraryMessage.UpdatedSearch({ text: value })),
         ),
         AsyncResult.match(h.queries.catalogue, {
-          onInitial: () => h.p.class('muted').children('Loading plugins…'),
-          onFailure: () => Notice(h, 'danger', 'The deck engine is unreachable.'),
+          // The deck's logo says when the engine isn't there.
+          onInitial: () => h.div.children(),
+          onFailure: () => h.div.children(),
           onSuccess: ({ value }) => {
             // The plugins the selection uses first, in catalogue order otherwise.
             const found = searchPlugins(value, model.text).toSorted(

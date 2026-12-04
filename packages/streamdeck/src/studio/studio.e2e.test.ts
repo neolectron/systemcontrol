@@ -474,6 +474,10 @@ it.live(
           'its logo says it is still connecting',
           Locator.and(Locator.className('deck-logo'), Locator.attr('data-status', 'connecting')),
         );
+        yield* see(
+          'and says so beside it',
+          Locator.inside(Locator.className('deck-logo'), Locator.text('Connecting…')),
+        );
         // The + XL's 36 keys and 6 knobs, empty but there.
         yield* see('the last key is drawn', Locator.attr('data-mirror', 'key:35'));
         yield* see('the knobs are drawn', HtmlLocator.role('slider', { name: /^Dial 6 knob/ }));
@@ -487,7 +491,13 @@ it.live(
             router.navigate(StudioRoute.Deck.href({ search: { mode: 'use', pane } })),
           );
         yield* tab('Activity', 'activity');
-        yield* see('the activity tab', Locator.text('Loading activity…'));
+        yield* see(
+          'the activity tab',
+          Locator.and(
+            HtmlLocator.role('link', { name: 'Activity' }),
+            Locator.attr('aria-current', 'page'),
+          ),
+        );
         yield* see('the deck is still there', Locator.attr('data-mirror', 'key:0'));
         yield* tab('Settings', 'settings');
         yield* see('the settings tab', HtmlLocator.role('heading', { name: 'Brightness' }));

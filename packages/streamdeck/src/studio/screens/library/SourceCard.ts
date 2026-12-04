@@ -58,7 +58,7 @@ export const SourceCardNoDeps = Html.component({
         h.p
           .class('muted')
           .children(waiting ? 'Waiting for a value…' : 'Fill in the settings to watch it.'),
-      onFailure: () => h.p.class('field-error').children('Lost the engine.'),
+      onFailure: () => h.div.children(),
       onSuccess: ({ value }) =>
         value._tag === 'Ready'
           ? h.div
