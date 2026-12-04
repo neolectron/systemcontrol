@@ -41,9 +41,6 @@ const Brightness = Source.make('deck.brightness', {
   }),
 });
 
-/** How long a panel stays open when nothing says otherwise. */
-const panelSeconds = 15;
-
 export const plugin = Plugin.make('deck', {
   title: 'Stream Deck',
   description: 'Pages, folders and backlight of the Stream Deck.',
@@ -92,7 +89,8 @@ export const plugin = Plugin.make('deck', {
           description: 'How many segments it covers; up to the end by default.',
         }),
         seconds: Schema.optional(Schema.Int.check(Schema.isGreaterThanOrEqualTo(0))).annotate({
-          description: `How long it stays open; ${panelSeconds} by default, 0 until it is tapped.`,
+          description:
+            'Close it on its own after this many seconds. Without it, it stays open until it is tapped, the page changes or another panel opens.',
         }),
       }),
     }),
@@ -170,7 +168,7 @@ export const layer = plugin.toLayer(
             from,
             span,
           });
-          const seconds = options.seconds ?? panelSeconds;
+          const seconds = options.seconds ?? 0;
           if (seconds > 0)
             yield* Effect.sleep(`${seconds} seconds`).pipe(
               Effect.andThen(close(id)),
