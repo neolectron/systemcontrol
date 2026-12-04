@@ -146,7 +146,13 @@ describe('Studio touch screen, driven with a mouse', () => {
 
 describe('Studio deck in Use', () => {
   const route = StudioRoute.Deck({ search: { mode: 'use', pane: 'library' } });
-  const props = { layout: snapshot().layout, page: 'music', zoom: 1, route };
+  const props = {
+    layout: snapshot().layout,
+    page: 'music',
+    zoom: 1,
+    route,
+    light: { state: 'connected', label: 'Connected' } as const,
+  };
 
   it.effect('a double click is two presses, as the device reports a double press', () =>
     Effect.gen(function* () {

@@ -7,7 +7,6 @@ import { Button } from './components/ui.ts';
 import { DeckStyleSheet } from './DeckStyleSheet.ts';
 import { DeckDraft, DeckDraftLayer } from './deck/DeckDraft.ts';
 import { DeckScreen } from './deck/DeckScreen.ts';
-import { Header } from './Header.ts';
 import { StudioRoute } from './routes.ts';
 
 const Navigation = Router.navigable(StudioRoute);
@@ -45,7 +44,6 @@ export const StudioNoDeps = Html.component({
           view: () =>
             h.div.class('app').children(
               DeckStyleSheet(h, {}),
-              Header(h, { props: { route } }),
               h.main
                 .class('app-main')
                 .attr('id', 'main')

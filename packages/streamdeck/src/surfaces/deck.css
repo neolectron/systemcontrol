@@ -369,8 +369,10 @@
 /* ── The casing, drawn by the Studio around the surfaces ───────────── */
 
 .deck {
+  position: relative;
   width: var(--width);
   padding: var(--frame);
+  padding-top: calc(var(--frame) + var(--head));
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
@@ -419,4 +421,29 @@
   grid-row: 5;
   align-self: center;
   justify-self: center;
+}
+
+/* The logo in the casing's top: its light is the deck's state. */
+.deck-logo {
+  position: absolute;
+  top: calc((var(--frame) + var(--head)) / 2);
+  left: 50%;
+  width: var(--head);
+  height: var(--head);
+  transform: translate(-50%, -50%);
+  color: #b29970;
+}
+.deck-logo svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.deck-logo[data-status='connected'] {
+  color: #6fd39a;
+  filter: drop-shadow(0 0 6px rgb(111 211 154 / 45%));
+}
+.deck-logo[data-status='unplugged'],
+.deck-logo[data-status='offline'] {
+  color: #ed6b67;
+  filter: drop-shadow(0 0 6px rgb(237 107 103 / 45%));
 }

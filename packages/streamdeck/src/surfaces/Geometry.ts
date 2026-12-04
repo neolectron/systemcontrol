@@ -19,6 +19,8 @@ export const geometry = (layout: Layout) => {
       : Math.round(layout.key.width * gapRatio);
   const grid = keys + (layout.columns - 1) * keyGap;
   const frame = Math.round(layout.key.width * 0.36);
+  /** The casing's top, above the keys, where the logo sits. */
+  const head = Math.round(layout.key.width * 0.28);
   const screenGap = Math.round(layout.key.width * 0.4);
   const trayGap = Math.round(layout.key.width * 0.3);
   const tray = Math.round(layout.key.width * 1.3);
@@ -42,8 +44,9 @@ export const geometry = (layout: Layout) => {
     knob: Math.round(layout.key.width * 0.8),
     /** The casing around everything. */
     frame,
+    head,
     width: Math.max(grid, (layout.lcd?.width ?? 0) + 2 * bezel) + 2 * frame,
-    height: rows + dials + 2 * frame,
+    height: rows + dials + 2 * frame + head,
   };
 };
 export type Geometry = ReturnType<typeof geometry>;
@@ -54,6 +57,7 @@ export const deckVars = (layout: Layout) => {
   return vars({
     width: g.width,
     frame: g.frame,
+    head: g.head,
     columns: String(layout.columns),
     'key-w': layout.key.width,
     'key-h': layout.key.height,

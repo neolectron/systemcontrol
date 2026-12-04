@@ -2,6 +2,7 @@ import { Option, Schema } from 'effect';
 import { AsyncResult } from 'effect/reactivity';
 import { Component, UiSchema } from 'effect/ui';
 import { Html } from 'effect/ui/html';
+import { DeckLight, deckLogo } from './DeckLogo.ts';
 import { Layout } from '../../../device/Device.ts';
 import { empty } from '../../../profile/Profile.ts';
 import { direction, neighbour, Selection, step, surfaceName } from '../../editor/Grid.ts';
@@ -44,7 +45,7 @@ const handled = (key: string) =>
  */
 export const EditorGridNoDeps = Html.component({
   name: 'EditorGrid',
-  props: Schema.Struct({ layout: Layout }),
+  props: Schema.Struct({ layout: Layout, light: DeckLight }),
   model: Schema.Null,
   message: EditorGridMessage,
   reads: { draft: DeckDraft },
@@ -225,6 +226,7 @@ export const EditorGridNoDeps = Html.component({
       .class('deck', 'deck-frame')
       .attr('style', deckVars(layout))
       .children(
+        deckLogo(h, h.props.light),
         h.div
           .class('editor-grid')
           .attrs({

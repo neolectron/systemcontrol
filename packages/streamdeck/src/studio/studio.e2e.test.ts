@@ -180,7 +180,7 @@ it.live(
         // ── Use: the live deck view shows faces from the engine.
         yield* see(
           'the deck connects',
-          Locator.and(Locator.className('status-pill'), Locator.text('Connected')),
+          Locator.and(Locator.className('deck-logo'), Locator.attr('data-status', 'connected')),
         );
         yield* see(
           'key 0 shows the lamp face',
@@ -405,10 +405,7 @@ it.live(
         yield* see('the browser deck shows the folder', Locator.attr('data-page', 'lights'));
         yield* see(
           'the breadcrumb follows',
-          Locator.inside(
-            HtmlLocator.role('navigation', { name: 'Page on the deck' }),
-            Locator.text('Lights'),
-          ),
+          Locator.inside(HtmlLocator.role('navigation', { name: 'Pages' }), Locator.text('Lights')),
         );
 
         // ── A profile from a file, in Settings → Storage: loaded into Edit, applied with ✓.
@@ -473,7 +470,10 @@ it.live(
         const see = (what: string, locator: Locator.Locator) =>
           eventually(what, play.expect(locator).toExist());
         const router = yield* Router.Router;
-        yield* see('it says it is connecting', Locator.text('Connecting…'));
+        yield* see(
+          'its logo says it is still connecting',
+          Locator.and(Locator.className('deck-logo'), Locator.attr('data-status', 'connecting')),
+        );
         // The + XL's 36 keys and 6 knobs, empty but there.
         yield* see('the last key is drawn', Locator.attr('data-mirror', 'key:35'));
         yield* see('the knobs are drawn', HtmlLocator.role('slider', { name: /^Dial 6 knob/ }));

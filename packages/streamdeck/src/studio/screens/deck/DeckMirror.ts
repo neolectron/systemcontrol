@@ -3,6 +3,7 @@ import { AsyncResult } from 'effect/reactivity';
 import { Command, Component, Mount, Router, Subscription, UiSchema, type View } from 'effect/ui';
 import { StudioRoute } from '../routes.ts';
 import { Html } from 'effect/ui/html';
+import { DeckLight, deckLogo } from './DeckLogo.ts';
 import { travel } from '../../../surfaces/DeckDial.ts';
 import { deckVars, geometry } from '../../../surfaces/Geometry.ts';
 import { holdAfter } from '../../../surfaces/Gesture.ts';
@@ -324,6 +325,7 @@ export const DeckMirrorNoDeps = Html.component({
     layout: Layout,
     page: Schema.String,
     zoom: Schema.Number,
+    light: DeckLight,
     /** The page's route, to switch to Edit on a right-click. */
     route: StudioRoute.subset(['Deck']),
   }),
@@ -399,6 +401,7 @@ export const DeckMirrorNoDeps = Html.component({
       .class('deck')
       .attrs({ 'aria-label': layout.model, 'data-page': page, style: deckVars(layout) })
       .children(
+        deckLogo(h, h.props.light),
         h.div
           .class('deck-keys')
           .children(Array.from({ length: layout.columns * layout.rows }, (_, index) => key(index))),

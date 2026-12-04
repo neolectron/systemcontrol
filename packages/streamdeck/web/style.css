@@ -51,7 +51,6 @@
   --font: system-ui, -apple-system, 'Segoe UI', 'Liberation Sans', sans-serif;
   --mono: ui-monospace, 'JetBrains Mono', 'Liberation Mono', monospace;
   --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
-  --header-height: 56px;
   --library-width: 360px;
 }
 
@@ -127,41 +126,8 @@ pre,
   /* Its own containing block, so absolutely placed descendants (visually hidden labels) can't stretch the page. */
   position: relative;
   display: grid;
-  grid-template-rows: var(--header-height) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
   min-width: 1100px;
-}
-
-.app-header {
-  position: sticky;
-  top: 0;
-  z-index: 10;
-  display: grid;
-  grid-template-columns: auto auto 1fr auto;
-  align-items: center;
-  gap: var(--space-5);
-  padding: 0 var(--space-5);
-  background: rgb(17 18 22 / 92%);
-  backdrop-filter: blur(8px);
-  border-bottom: 1px solid var(--border);
-}
-
-.brand {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  font-weight: 650;
-  text-decoration: none;
-  white-space: nowrap;
-}
-.brand svg {
-  color: var(--accent);
-}
-
-.device {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  min-width: 0;
 }
 
 .status-pill {
@@ -179,48 +145,6 @@ pre,
   color: var(--muted);
   flex-shrink: 0;
 }
-.status-pill.is-connected {
-  background: var(--positive-soft);
-  color: var(--positive);
-}
-.status-pill.is-unplugged {
-  background: var(--warning-soft);
-  color: var(--warning);
-}
-.status-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: currentColor;
-}
-
-.device-model {
-  color: var(--muted);
-  white-space: nowrap;
-}
-
-.breadcrumb ol {
-  display: flex;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  min-width: 0;
-  overflow: hidden;
-}
-.breadcrumb li {
-  white-space: nowrap;
-  color: var(--muted);
-}
-.breadcrumb li + li::before {
-  content: '›';
-  padding: 0 6px;
-  color: var(--faint);
-}
-.breadcrumb li[aria-current] {
-  color: var(--text);
-  font-weight: 600;
-}
-
 .dirty-dot {
   width: 8px;
   height: 8px;
@@ -251,11 +175,29 @@ pre,
   padding: var(--space-5);
 }
 .studio-deck {
-  /* The deck column and the side column, both the window's full height. */
+  /* The deck column, the handle and the side column, all the window's full height. */
   flex: 1;
   min-height: 0;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) var(--library-width);
+  grid-template-columns: minmax(0, 1fr) 6px var(--library-width);
+}
+.studio-deck.is-resizing {
+  cursor: col-resize;
+  user-select: none;
+}
+/* Between the deck and the side column: drag it to resize the column. */
+.pane-resizer {
+  cursor: col-resize;
+  touch-action: none;
+  background: transparent;
+  border-left: 1px solid var(--border);
+  transition: background-color 120ms;
+}
+.pane-resizer:hover,
+.pane-resizer:focus-visible,
+.is-resizing .pane-resizer {
+  background: var(--accent);
+  outline: none;
 }
 
 .screen-title {
@@ -720,6 +662,8 @@ textarea.input {
   overscroll-behavior: contain;
   display: flex;
   flex-direction: column;
+  /* The deck in the middle of its column, both ways. */
+  justify-content: safe center;
   gap: var(--space-3);
   padding: var(--space-4) var(--space-5) var(--space-5);
 }
@@ -888,7 +832,6 @@ textarea.input {
   min-height: 0;
   display: flex;
   flex-direction: column;
-  border-left: 1px solid var(--border);
   background: var(--surface);
 }
 .pane-tabs {

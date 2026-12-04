@@ -21,6 +21,7 @@ const operation = (id: string) => {
 };
 
 const layout = snapshot().layout;
+const light = { state: 'connected', label: 'Connected' } as const;
 const share = (overrides: Partial<DeckDraftShare> = {}): DeckDraftShare => ({
   draft: profile as Profile,
   page: 'home',
@@ -104,7 +105,7 @@ describe('ItemEditor', () => {
 describe('EditorGrid', () => {
   it.effect('arrows move the selection, Alt+arrows move the key, Delete clears it', () =>
     Effect.gen(function* () {
-      const s = yield* Story.make(EditorGrid, { layout });
+      const s = yield* Story.make(EditorGrid, { layout, light });
       s.keepPending('catalogue');
       s.shared(DeckDraft, share());
       s.send(EditorGridMessage.PressedGridKey({ key: 'ArrowRight', alt: false })).sent(
@@ -136,7 +137,7 @@ describe('EditorGrid', () => {
 describe('EditorGrid drops', () => {
   it.effect('an action or source dropped from the library goes on that key or dial', () =>
     Effect.gen(function* () {
-      const s = yield* Story.make(EditorGrid, { layout });
+      const s = yield* Story.make(EditorGrid, { layout, light });
       s.loaded('catalogue', catalogue);
       s.shared(DeckDraft, share());
       const target = Selection.Dial({ index: 2 });
@@ -295,7 +296,7 @@ describe('Presets in the editor', () => {
         .send(LibraryMessage.ClickedPlacePreset({ id: 'demo.slot' }))
         .sent(DeckDraft, DeckDraftMessage.PlacedPreset({ preset, target: null }));
 
-      const grid = yield* Story.make(EditorGrid, { layout });
+      const grid = yield* Story.make(EditorGrid, { layout, light });
       grid.loaded('catalogue', catalogue);
       grid.shared(DeckDraft, share());
       const target = Selection.Dial({ index: 3 });
