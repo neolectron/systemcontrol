@@ -120,54 +120,58 @@ export const DeckScreenNoDeps = Html.component({
       .class('studio-deck', `mode-${mode}`, model.drag !== null && 'is-resizing')
       .attr('style', `--library-width:${model.pane}px`)
       .children(
-        h.div
-          .class('workspace-main')
-          .onMount(measure)
-          .children(
-            h.div
-              .key('canvas')
-              .class('editor-canvas')
-              .children(
-                h.div
-                  .class(mode === 'use' ? 'live-deck' : 'editing-deck')
-                  .style({ zoom: String(zoom) })
-                  .children(
-                    mode === 'use'
-                      ? DeckMirror(h, {
-                          props: { layout, page: onDeck, zoom, light, route: h.props.route },
-                        })
-                      : EditorGrid(h, { props: { layout, light } }),
-                  ),
-              ),
-            // The pages, and in Edit the tools of the one being edited, in one slim row.
-            h.div.class('page-row').children(
-              h.div.class('zoom-control').children(
-                h.label.class('sr-only').attr('for', zoomId).children('Deck size'),
-                Icon(h, 'zoom-in', 14),
-                h.input
-                  .class('zoom-slider')
-                  .attrs({
-                    id: zoomId,
-                    type: 'range',
-                    min: String(deckZoom.min),
-                    max: String(deckZoom.max),
-                    step: String(deckZoom.step),
-                    title: `${Math.round(model.zoom * 100)} %`,
-                  })
-                  .value(String(model.zoom))
-                  .on('input', ({ value }) =>
-                    DeckScreenMessage.ChangedZoom({ zoom: Number(value) }),
-                  ),
-              ),
+        // The deck's area: the deck, centred and scrolling, and its size control fixed in the corner.
+        h.div.class('stage').children(
+          h.div
+            .class('workspace-main')
+            .onMount(measure)
+            .children(
               h.div
-                .class('page-center')
+                .key('canvas')
+                .class('editor-canvas')
                 .children(
-                  PageDots(h, { props: { mode, saved: profile, onDeck } }),
-                  EditControls(h, { props: { route: h.props.route } }),
+                  h.div
+                    .class(mode === 'use' ? 'live-deck' : 'editing-deck')
+                    .style({ zoom: String(zoom) })
+                    .children(
+                      mode === 'use'
+                        ? DeckMirror(h, {
+                            props: { layout, page: onDeck, zoom, light, route: h.props.route },
+                          })
+                        : EditorGrid(h, { props: { layout, light } }),
+                    ),
                 ),
-              mode === 'edit' ? PageBar(h, {}) : h.span.children(),
+              // The pages, and in Edit the tools of the one being edited, in one slim row.
+              h.div
+                .class('page-row')
+                .children(
+                  h.span.children(),
+                  h.div
+                    .class('page-center')
+                    .children(
+                      PageDots(h, { props: { mode, saved: profile, onDeck } }),
+                      EditControls(h, { props: { route: h.props.route } }),
+                    ),
+                  mode === 'edit' ? PageBar(h, {}) : h.span.children(),
+                ),
             ),
+          h.div.class('zoom-control').children(
+            h.label.class('sr-only').attr('for', zoomId).children('Deck size'),
+            Icon(h, 'zoom-in', 14),
+            h.input
+              .class('zoom-slider')
+              .attrs({
+                id: zoomId,
+                type: 'range',
+                min: String(deckZoom.min),
+                max: String(deckZoom.max),
+                step: String(deckZoom.step),
+                title: `${Math.round(model.zoom * 100)} %`,
+              })
+              .value(String(model.zoom))
+              .on('input', ({ value }) => DeckScreenMessage.ChangedZoom({ zoom: Number(value) })),
           ),
+        ),
         h.div
           .class('pane-resizer')
           .attrs({
