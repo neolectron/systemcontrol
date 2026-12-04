@@ -1,4 +1,5 @@
 /** A Valve KeyValues (VDF/ACF) node: quoted keys mapping to strings or nested tables. */
+// oxlint-disable-next-line systemcontrol/schema-data -- recursive, and the parser below is its boundary.
 export interface Table {
   readonly [key: string]: string | Table;
 }

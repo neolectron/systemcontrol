@@ -14,35 +14,38 @@ export class AudioError extends Schema.TaggedError<AudioError>()('AudioError', {
   operation: Schema.String,
   message: Schema.String,
 }) {}
-export interface PlaybackStream {
-  readonly index: number;
-  readonly serial: string;
-  readonly app: string;
-  readonly name: string;
-  readonly channels: ReadonlyArray<number>;
-  readonly muted: boolean;
-  readonly paused: boolean;
-}
-export interface Application {
-  readonly key: string;
-  readonly name: string;
-  readonly streams: ReadonlyArray<PlaybackStream>;
-  readonly volume: number;
-  readonly muted: boolean;
-  readonly mixedMute: boolean;
-  readonly paused: boolean;
-}
-export interface Change {
-  readonly delta: number;
-  readonly toggles: number;
-}
-export interface Master {
-  readonly name: string;
-  readonly serial: string;
-  readonly channels: ReadonlyArray<number>;
-  readonly volume: number;
-  readonly muted: boolean;
-}
+export const PlaybackStream = Schema.Struct({
+  index: Schema.Number,
+  serial: Schema.String,
+  app: Schema.String,
+  name: Schema.String,
+  channels: Schema.Array(Schema.Number),
+  muted: Schema.Boolean,
+  paused: Schema.Boolean,
+});
+export type PlaybackStream = typeof PlaybackStream.Type;
+/** An application's audio, its streams mixed into one level. */
+export const Application = Schema.Struct({
+  key: Schema.String,
+  name: Schema.String,
+  streams: Schema.Array(PlaybackStream),
+  volume: Schema.Number,
+  muted: Schema.Boolean,
+  mixedMute: Schema.Boolean,
+  paused: Schema.Boolean,
+});
+export type Application = typeof Application.Type;
+/** A relative change: a volume step and how many mute toggles. */
+export const Change = Schema.Struct({ delta: Schema.Number, toggles: Schema.Number });
+export type Change = typeof Change.Type;
+export const Master = Schema.Struct({
+  name: Schema.String,
+  serial: Schema.String,
+  channels: Schema.Array(Schema.Number),
+  volume: Schema.Number,
+  muted: Schema.Boolean,
+});
+export type Master = typeof Master.Type;
 export class AudioBackend extends Context.Service<
   AudioBackend,
   {
@@ -432,21 +435,12 @@ const makeMockLayer = (extraApps: boolean) =>
 
 /** Eight inert apps for exercising physical swipe/knob routing without changing real sound. */
 
-export interface Commands {
-  readonly setApplication?: (
-    key: string,
-    volume?: number,
-    muted?: boolean,
-  ) => Effect.Effect<void, AudioError>;
-  readonly list: Effect.Effect<ReadonlyArray<Application>, AudioError>;
-  readonly master: Effect.Effect<Master | undefined, AudioError>;
-  readonly change: (key: string, change: Change) => Effect.Effect<void, AudioError>;
-  readonly changeMaster: (target: Master, change: Change) => Effect.Effect<void, AudioError>;
-}
-export interface AudioState {
-  readonly applications: ReadonlyArray<Application>;
-  readonly master: Master | undefined;
-}
+export type Commands = AudioBackend['Service'];
+export const AudioState = Schema.Struct({
+  applications: Schema.Array(Application),
+  master: Schema.UndefinedOr(Master),
+});
+export type AudioState = typeof AudioState.Type;
 /** Observable system service; legacy fresh reads and relative writes preserve existing mixer semantics. */
 export const make = (backend: Commands) =>
   Effect.gen(function* () {

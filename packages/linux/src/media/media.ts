@@ -10,15 +10,18 @@ const priority = (state: Player) =>
 const Players = Schema.Array(
   Schema.Struct({ name: Schema.String, process: Schema.optional(Schema.NullOr(Schema.String)) }),
 );
-export interface Player {
-  readonly busName: string;
-  readonly name: string;
-  readonly playback: Mpris.State;
-}
-export interface State extends Player {
+export const Player = Schema.Struct({
+  busName: Schema.String,
+  name: Schema.String,
+  playback: Mpris.State,
+});
+export type Player = typeof Player.Type;
+export const State = Schema.Struct({
+  ...Player.fields,
   /** Every controllable player, the active one first. */
-  readonly players: ReadonlyArray<Player>;
-}
+  players: Schema.Array(Player),
+});
+export type State = typeof State.Type;
 /** Global media controls select one active player, independent of Spotify and window focus. */
 export const make = Effect.gen(function* () {
   const transport = yield* Mpris.MprisTransport;

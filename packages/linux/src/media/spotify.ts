@@ -14,10 +14,9 @@ export const keyForApplication = (key: string) =>
 const identity = (key: string, name: string): Identity =>
   key === 'spotify' ? { key, name, aliases: ['com.spotify.client'] } : { key, name };
 
-export interface Controller extends Mpris.Controller {
-  readonly forApplication?: (key: string) => Effect.Effect<Mpris.State, IntegrationError>;
-  readonly applications?: Effect.Effect<ReadonlyArray<Identity>>;
-}
+/** A player's controls, and for Spotify and Spotifast, each app's own state. */
+export type Controller = Mpris.Controller &
+  Partial<Pick<Effect.Success<ReturnType<typeof make>>, 'forApplication' | 'applications'>>;
 /** Spotify and Spotifast share actions, but retain separate metadata for their own LCD cards. */
 export const make = (override?: string) =>
   Effect.gen(function* () {

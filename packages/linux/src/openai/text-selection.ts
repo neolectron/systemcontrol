@@ -14,10 +14,9 @@ import { ChildProcess, ChildProcessSpawner } from 'effect/process';
 import { IntegrationError } from '../errors.ts';
 import { TextTransform } from './text-transform.ts';
 
-export interface Selection {
-  readonly window: number;
-  readonly text: string;
-}
+/** Text selected in a window, to replace there once transformed. */
+export const Selection = Schema.Struct({ window: Schema.Number, text: Schema.String });
+export type Selection = typeof Selection.Type;
 export class SelectionBackend extends Context.Service<
   SelectionBackend,
   {

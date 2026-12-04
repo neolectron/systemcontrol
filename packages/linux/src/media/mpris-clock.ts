@@ -1,11 +1,15 @@
+import { Schema } from 'effect';
+
+export const Status = Schema.Literals(['Playing', 'Paused', 'Stopped']);
 /** Pure playback clock, shared by MPRIS bindings and browser presentation. */
-export interface Sample {
-  readonly status: 'Playing' | 'Paused' | 'Stopped';
-  readonly positionMicros: number | null;
-  readonly sampledAt: number;
-  readonly rate: number;
-  readonly durationMicros: number | null;
-}
+export const Sample = Schema.Struct({
+  status: Status,
+  positionMicros: Schema.NullOr(Schema.Number),
+  sampledAt: Schema.Number,
+  rate: Schema.Number,
+  durationMicros: Schema.NullOr(Schema.Number),
+});
+export type Sample = typeof Sample.Type;
 export const positionAt = (state: Sample, now: number) => {
   if (state.positionMicros === null) return null;
   const value =

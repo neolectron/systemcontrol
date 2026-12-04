@@ -4,21 +4,24 @@ import { Command } from '../process/command.ts';
 export const Bus = Schema.Literals(['system', 'session']);
 export type Bus = typeof Bus.Type;
 
-export interface ObjectRef {
-  readonly bus: Bus;
-  readonly service: string;
-  readonly path: string;
-  readonly interface: string;
-}
+/** An object's interface on a bus. */
+export const ObjectRef = Schema.Struct({
+  bus: Bus,
+  service: Schema.String,
+  path: Schema.String,
+  interface: Schema.String,
+});
+export type ObjectRef = typeof ObjectRef.Type;
 
-export interface SignalMatch {
-  readonly bus: Bus;
+export const SignalMatch = Schema.Struct({
+  bus: Bus,
   /** Omitted to accept the signal from any sender. */
-  readonly service?: string;
-  readonly path: string;
-  readonly interface: string;
-  readonly member: string;
-}
+  service: Schema.optionalKey(Schema.String),
+  path: Schema.String,
+  interface: Schema.String,
+  member: Schema.String,
+});
+export type SignalMatch = typeof SignalMatch.Type;
 
 export type Properties = Readonly<Record<string, unknown>>;
 export type Argument = string | number | boolean;
@@ -62,11 +65,13 @@ const parse = (operation: string) => (output: string) =>
     Effect.mapError((cause) => new DbusError({ operation, message: cause.message })),
   );
 
-export interface Monitored {
-  readonly kind: string;
-  readonly member: string;
-  readonly body: ReadonlyArray<unknown>;
-}
+/** A message `busctl monitor` saw: its kind, member and arguments. */
+export const Monitored = Schema.Struct({
+  kind: Schema.String,
+  member: Schema.String,
+  body: Schema.Array(Schema.Unknown),
+});
+export type Monitored = typeof Monitored.Type;
 const MonitoredMessage = Schema.fromJsonString(
   Schema.Struct({
     type: Schema.String,

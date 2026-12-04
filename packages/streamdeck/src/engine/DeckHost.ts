@@ -1,7 +1,7 @@
-import { Context, Effect, Layer, PubSub, Stream } from 'effect';
+import { Context, Effect, Layer, PubSub, Schema, Stream } from 'effect';
 import { Renderer } from 'effect/ui';
 import { Html } from 'effect/ui/html';
-import type { SurfaceChange, SurfaceNode } from '../surfaces/Surface.ts';
+import { SurfaceNode, type SurfaceChange } from '../surfaces/Surface.ts';
 
 interface Element {
   readonly tag: string;
@@ -12,6 +12,7 @@ interface Element {
     | { readonly handlers: Record<string, unknown>; readonly dispatch: Renderer.Dispatch }
     | undefined;
 }
+// oxlint-disable-next-line systemcontrol/schema-data -- a mutable node of the in-memory tree, not data that crosses a boundary.
 interface Text {
   text: string;
   parent: Element | undefined;
@@ -24,11 +25,12 @@ const isElement = (node: Node): node is Element => 'tag' in node;
 export const surface = 'data-surface';
 
 /** A surface as the painter rasterises it (`html`) and as the Studio rebuilds it (`node`). */
-export interface Frame {
-  readonly surface: string;
-  readonly html: string;
-  readonly node: SurfaceNode;
-}
+export const Frame = Schema.Struct({
+  surface: Schema.String,
+  html: Schema.String,
+  node: SurfaceNode,
+});
+export type Frame = typeof Frame.Type;
 
 const escape = (text: string) =>
   text

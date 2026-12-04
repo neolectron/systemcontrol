@@ -109,12 +109,13 @@ export const Event = Schema.Union([
 export type Event = typeof Event.Type;
 const decodeEvent = Schema.decodeUnknownOption(Schema.fromJsonString(Event));
 
-export interface State {
-  readonly desktop: Desktop;
-  readonly layouts: ReadonlyArray<string>;
+export const State = Schema.Struct({
+  desktop: Desktop,
+  layouts: Schema.Array(Schema.String),
   /** Both initial snapshots (workspaces and windows) were received. */
-  readonly ready: { readonly workspaces: boolean; readonly windows: boolean };
-}
+  ready: Schema.Struct({ workspaces: Schema.Boolean, windows: Schema.Boolean }),
+});
+export type State = typeof State.Type;
 export const initial: State = {
   desktop: { workspaces: [], windows: [], overview: false, keyboardLayout: null },
   layouts: [],

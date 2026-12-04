@@ -201,6 +201,7 @@ export const plugin = Plugin.make('media', {
   sources: [NowPlaying, Players, Shuffle, LoopSource],
 });
 
+/** What every player target offers; each returns its own result, which callers ignore. */
 interface Controls {
   readonly observe: Stream.Stream<
     Result.Result<{ readonly name: string; readonly playback: Mpris.State }, IntegrationError>

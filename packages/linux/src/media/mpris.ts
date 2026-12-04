@@ -55,25 +55,23 @@ const reply = Schema.Struct({
     }),
   ]),
 });
-export interface State {
-  readonly status: 'Playing' | 'Paused' | 'Stopped';
-  readonly title: string;
-  readonly artists: ReadonlyArray<string>;
-  readonly canControl: boolean;
-  readonly canNext: boolean;
-  readonly canPrevious: boolean;
-  readonly canPlay: boolean;
-  readonly canPause: boolean;
-  readonly canSeek: boolean;
-  readonly shuffle: boolean | null;
-  readonly loop: 'None' | 'Track' | 'Playlist' | null;
-  readonly trackId: string | null;
-  readonly durationMicros: number | null;
-  readonly positionMicros: number | null;
-  readonly sampledAt: number;
-  readonly rate: number;
-  readonly artUrl: string | null;
-}
+/** A player's playback as MPRIS reports it, with its clock sample. */
+export const State = Schema.Struct({
+  ...PlaybackClock.Sample.fields,
+  title: Schema.String,
+  artists: Schema.Array(Schema.String),
+  canControl: Schema.Boolean,
+  canNext: Schema.Boolean,
+  canPrevious: Schema.Boolean,
+  canPlay: Schema.Boolean,
+  canPause: Schema.Boolean,
+  canSeek: Schema.Boolean,
+  shuffle: Schema.NullOr(Schema.Boolean),
+  loop: Schema.NullOr(Schema.Literals(['None', 'Track', 'Playlist'])),
+  trackId: Schema.NullOr(Schema.String),
+  artUrl: Schema.NullOr(Schema.String),
+});
+export type State = typeof State.Type;
 const micros = Schema.Struct({
   type: Schema.Literal('x'),
   data: Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: Number.MAX_SAFE_INTEGER })),
@@ -86,7 +84,8 @@ const microValue = (value: unknown) => {
 export const positionAt = (state: State, now: number) => {
   return PlaybackClock.positionAt(state, now);
 };
-export type Command = 'PlayPause' | 'Play' | 'Pause' | 'Stop' | 'Next' | 'Previous';
+export const Command = Schema.Literals(['PlayPause', 'Play', 'Pause', 'Stop', 'Next', 'Previous']);
+export type Command = typeof Command.Type;
 /** Replaceable D-Bus boundary. busctl JSON avoids parsing GVariant text or invoking a shell. */
 export class MprisTransport extends Context.Service<
   MprisTransport,

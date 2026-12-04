@@ -1,8 +1,7 @@
 import { Option } from 'effect';
 import { AsyncResult } from 'effect/reactivity';
+import type { Size } from '../device/Device.ts';
 import { textLines, type LineName, type Look } from './FaceView.ts';
-
-type Size = { readonly width: number; readonly height: number };
 
 /** The `TextWidths` args for the lines a look draws; none while it draws no text. */
 export const widthArgs = (look: Look, size: Size) => {

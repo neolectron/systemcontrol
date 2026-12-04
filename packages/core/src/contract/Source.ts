@@ -58,6 +58,7 @@ export const make = <const Id extends string, A extends Codec, I extends Codec =
 });
 
 /** A source with its input: what a tile or a feedback link watches. */
+// oxlint-disable-next-line systemcontrol/schema-data -- holds a Source definition, which no Schema describes.
 export interface Ref {
   readonly source: Any;
   readonly input: unknown;

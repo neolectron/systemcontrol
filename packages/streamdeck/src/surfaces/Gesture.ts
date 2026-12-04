@@ -1,5 +1,5 @@
 import { Schema } from 'effect';
-import type { Binding } from '../profile/Profile.ts';
+import { Binding, type Tile } from '../profile/Profile.ts';
 
 /** Long enough that a firm tap is not a hold; short enough not to feel stuck. */
 export const holdAfter = '500 millis';
@@ -22,18 +22,12 @@ export type Phase = typeof Phase.Type;
 
 export const idle: Phase = { _tag: 'Idle' };
 
-/** What each way of pressing runs. */
-export interface Gestures {
-  readonly tap?: Binding | undefined;
-  readonly hold?: Binding | undefined;
-  readonly double?: Binding | undefined;
-  readonly release?: Binding | undefined;
-}
+/** What each way of pressing runs: a key's own gestures, which dials map theirs onto. */
+export type Gestures = Pick<Tile, 'tap' | 'hold' | 'double' | 'release'>;
 
-export interface Step {
-  readonly phase: Phase;
-  readonly run: ReadonlyArray<Binding>;
-}
+/** A gesture's next phase, and the bindings it runs now. */
+export const Step = Schema.Struct({ phase: Phase, run: Schema.Array(Binding) });
+export type Step = typeof Step.Type;
 
 const step = (phase: Phase, ...run: ReadonlyArray<Binding | undefined>): Step => ({
   phase,

@@ -19,12 +19,14 @@ export type Layout = typeof Layout.Type;
 
 export const keyCount = (layout: Layout) => layout.columns * layout.rows;
 
-export interface DeviceInfo {
-  readonly path: string;
-  readonly vendorId: number;
-  readonly productId: number;
-  readonly layout: Layout;
-}
+/** A deck found on USB, with the layout its product id means. */
+export const DeviceInfo = Schema.Struct({
+  path: Schema.String,
+  vendorId: Schema.Int,
+  productId: Schema.Int,
+  layout: Layout,
+});
+export type DeviceInfo = typeof DeviceInfo.Type;
 
 /** The Stream Deck + XL this setup is built around; assumed until a device is found. */
 export const plusXl: Layout = {
@@ -49,11 +51,12 @@ export const Input = Schema.Union([
 export type Input = typeof Input.Type;
 
 /** Packed RGB pixels, the format the HID writer takes. */
-export interface Rgb {
-  readonly width: number;
-  readonly height: number;
-  readonly data: Uint8Array;
-}
+export const Rgb = Schema.Struct({
+  width: Schema.Int,
+  height: Schema.Int,
+  data: Schema.Uint8Array,
+});
+export type Rgb = typeof Rgb.Type;
 
 export class DeviceError extends Schema.TaggedError<DeviceError>()('DeviceError', {
   operation: Schema.String,

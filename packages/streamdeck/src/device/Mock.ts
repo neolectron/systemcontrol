@@ -1,4 +1,4 @@
-import { Effect, Layer } from 'effect';
+import { Effect, Layer, Schema } from 'effect';
 import {
   DeviceError,
   Driver,
@@ -7,13 +7,16 @@ import {
   type DeviceInfo,
   type Input,
   type Observer,
-  type Rgb,
+  Rgb,
 } from './Device.ts';
 
-export type Write =
-  | { readonly kind: 'key'; readonly index: number; readonly image: Rgb }
-  | { readonly kind: 'lcd'; readonly x: number; readonly image: Rgb }
-  | { readonly kind: 'brightness'; readonly percent: number };
+/** What the mock deck was told to show, in order. */
+export const Write = Schema.Union([
+  Schema.Struct({ kind: Schema.Literal('key'), index: Schema.Int, image: Rgb }),
+  Schema.Struct({ kind: Schema.Literal('lcd'), x: Schema.Int, image: Rgb }),
+  Schema.Struct({ kind: Schema.Literal('brightness'), percent: Schema.Number }),
+]);
+export type Write = typeof Write.Type;
 
 export const device: DeviceInfo = {
   path: 'mock://plus-xl',

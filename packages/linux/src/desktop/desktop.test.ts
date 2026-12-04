@@ -2,7 +2,7 @@ import { assert, it } from '@effect/vitest';
 import { NodeCrypto, NodeServices } from '@effect/platform-node';
 import { ConfigProvider, Effect, FileSystem, Layer, Ref, Result } from 'effect';
 import { TestClock } from 'effect/testing';
-import { Desktop, DesktopBackend, discover, make, type Window } from './desktop.ts';
+import { Desktop, DesktopBackend, discover, make, type Window, type Target } from './desktop.ts';
 import * as DesktopPlugin from './plugin.ts';
 import { IntegrationError } from '../errors.ts';
 import { DesktopIcons, make as makeIcons } from './icons.ts';
@@ -14,7 +14,7 @@ const application = {
   file: '/desktop/discord.desktop',
   windowClass: 'discord',
 };
-const target = { applications: ['discord.desktop'], windows: ['discord'] };
+const target: Target = { applications: ['discord.desktop'], windows: ['discord'] };
 
 it.effect(
   'Desktop focus follows the focused window, clears on failure and recovers without focusing any app',

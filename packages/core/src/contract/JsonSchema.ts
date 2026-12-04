@@ -1,7 +1,9 @@
-import { Predicate } from 'effect';
+import { Predicate, Schema } from 'effect';
 import type { Operation } from '../registry/Registry.ts';
 
-export type JsonObject = { readonly [key: string]: unknown };
+/** A JSON object, such as a JSON Schema document. */
+export const JsonObject = Schema.Record(Schema.String, Schema.Unknown);
+export type JsonObject = typeof JsonObject.Type;
 
 const record = (value: unknown): JsonObject =>
   Predicate.isObject(value) ? (value as JsonObject) : {};
@@ -23,12 +25,14 @@ export const objectSchema = (
     : { type: 'object' };
 };
 
-export interface Field {
-  readonly name: string;
-  readonly kind: 'string' | 'number' | 'integer' | 'boolean' | 'enum' | 'json';
-  readonly choices: ReadonlyArray<string>;
-  readonly description: string | undefined;
-}
+/** One CLI flag of an input: its name, how it parses, its choices. */
+export const Field = Schema.Struct({
+  name: Schema.String,
+  kind: Schema.Literals(['string', 'number', 'integer', 'boolean', 'enum', 'json']),
+  choices: Schema.Array(Schema.String),
+  description: Schema.UndefinedOr(Schema.String),
+});
+export type Field = typeof Field.Type;
 
 /** An optional field is `anyOf [T, null]`, a JSON number `anyOf [number, "NaN"…]`: flags use the first variant. */
 const primary = (schema: JsonObject): JsonObject => {

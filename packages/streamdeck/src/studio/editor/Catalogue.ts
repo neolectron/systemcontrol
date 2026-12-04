@@ -1,4 +1,5 @@
-import type { Operation, PluginInfo } from '@systemcontrol/core/registry/Registry.ts';
+import { Operation, PluginInfo } from '@systemcontrol/core/registry/Registry.ts';
+import { Schema } from 'effect';
 
 /** Lookups and search over the Registry catalogue, as the Studio shows it. */
 
@@ -30,11 +31,13 @@ export const matches = (query: string, ...haystack: ReadonlyArray<string | undef
   return words.every((word) => text.includes(word));
 };
 
-export interface PluginMatch {
-  readonly plugin: PluginInfo;
-  readonly actions: ReadonlyArray<Operation>;
-  readonly sources: ReadonlyArray<Operation>;
-}
+/** A plugin a search found, with the operations that matched. */
+export const PluginMatch = Schema.Struct({
+  plugin: PluginInfo,
+  actions: Schema.Array(Operation),
+  sources: Schema.Array(Operation),
+});
+export type PluginMatch = typeof PluginMatch.Type;
 
 /**
  * The plugins and operations a search shows. A plugin whose own title or

@@ -1,5 +1,5 @@
 import type { SecureRandom } from 'effect/crypto';
-import { Config, Context, Effect, Layer, Redacted, Result } from 'effect';
+import { Config, Context, Effect, Layer, Redacted, Result, Schema } from 'effect';
 import { IntegrationError } from '../errors.ts';
 import { JsonSocket, type Message } from '../json-socket.ts';
 import * as Rpc from './rpc.ts';
@@ -9,16 +9,18 @@ const offline = () =>
   new IntegrationError({
     message: 'OBS is offline: start OBS and enable its WebSocket server.',
   });
-export interface Status {
-  readonly connected: true;
-  readonly recording?: boolean;
-  readonly paused?: boolean;
-  readonly streaming?: boolean;
-  readonly virtualCamera?: boolean;
-  readonly replayBuffer?: boolean;
-  readonly currentScene?: string;
-  readonly inputMute?: Readonly<Record<string, boolean>>;
-}
+/** What OBS reported so far; each part arrives with its own event. */
+export const Status = Schema.Struct({
+  connected: Schema.Literal(true),
+  recording: Schema.optionalKey(Schema.Boolean),
+  paused: Schema.optionalKey(Schema.Boolean),
+  streaming: Schema.optionalKey(Schema.Boolean),
+  virtualCamera: Schema.optionalKey(Schema.Boolean),
+  replayBuffer: Schema.optionalKey(Schema.Boolean),
+  currentScene: Schema.optionalKey(Schema.String),
+  inputMute: Schema.optionalKey(Schema.Record(Schema.String, Schema.Boolean)),
+});
+export type Status = typeof Status.Type;
 /** Activation is independent of connectivity. The scope owns reconnects and sockets. */
 export const make = (options: Parameters<typeof Rpc.make>[0]) =>
   Effect.gen(function* () {

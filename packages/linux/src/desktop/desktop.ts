@@ -3,30 +3,42 @@ import { ChildProcess, ChildProcessSpawner } from 'effect/process';
 import { IntegrationError } from '../errors.ts';
 import * as State from '../state.ts';
 
-export interface Application {
-  readonly id: string;
-  readonly name: string;
-  readonly file: string;
-  readonly windowClass?: string;
-  readonly icon?: string;
-}
-export interface Target {
-  /** Ordered preference, e.g. Spotifast before Spotify. */
-  readonly applications: ReadonlyArray<string>;
-  /** Window app IDs that belong to the target besides the applications' own. */
-  readonly windows?: ReadonlyArray<string>;
-}
-export interface Window {
-  readonly id: number;
-  readonly app_id: string | null;
-  readonly is_focused?: boolean;
-  readonly title?: string;
-}
-export interface Status {
-  readonly application: Application | null;
-  readonly windows: ReadonlyArray<Window>;
-  readonly running: boolean;
-}
+/** An installed application, from its desktop entry. */
+export const Application = Schema.Struct({
+  id: Schema.String,
+  name: Schema.String,
+  file: Schema.String,
+  windowClass: Schema.optionalKey(Schema.String),
+  icon: Schema.optionalKey(Schema.String),
+});
+export type Application = typeof Application.Type;
+/** An app to launch or focus: its desktop entries in order of preference, and its windows. */
+export const Target = Schema.Struct({
+  applications: Schema.NonEmptyArray(Schema.String).annotate({
+    description:
+      'Desktop IDs in order of preference, e.g. ["spotifast.desktop", "spotify.desktop"].',
+  }),
+  windows: Schema.optionalKey(
+    Schema.Array(Schema.String).annotate({
+      description: 'Extra window app IDs that belong to the app.',
+    }),
+  ),
+});
+export type Target = typeof Target.Type;
+/** A window as the compositor lists it. */
+export const Window = Schema.Struct({
+  id: Schema.Number,
+  app_id: Schema.NullOr(Schema.String),
+  is_focused: Schema.optionalKey(Schema.Boolean),
+  title: Schema.optionalKey(Schema.String),
+});
+export type Window = typeof Window.Type;
+export const Status = Schema.Struct({
+  application: Schema.NullOr(Application),
+  windows: Schema.Array(Window),
+  running: Schema.Boolean,
+});
+export type Status = typeof Status.Type;
 
 /** XDG precedence and stable desktop IDs; discovery never launches anything. */
 export const discover = Effect.gen(function* () {

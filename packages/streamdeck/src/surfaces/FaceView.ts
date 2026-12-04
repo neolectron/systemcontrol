@@ -1,29 +1,33 @@
-import type { Face } from '@systemcontrol/core/contract/Face.ts';
+import { Face } from '@systemcontrol/core/contract/Face.ts';
+import { Schema } from 'effect';
 import type { Html } from 'effect/ui/html';
+import type { Size } from '../device/Device.ts';
 import { icon } from './Icon.ts';
 import type { TextLine } from './Text.ts';
 
-export type Activity = 'idle' | 'pressed' | 'running' | 'failed';
+export const Activity = Schema.Literals(['idle', 'pressed', 'running', 'failed']);
+export type Activity = typeof Activity.Type;
 
-export interface Look {
-  readonly face: Face;
+export const LineName = Schema.Literals(['value', 'title', 'ring']);
+export type LineName = typeof LineName.Type;
+
+/** What a key or a screen segment shows, and how it is being used. */
+export const Look = Schema.Struct({
+  face: Face,
   /** Shown when the face is unavailable or still loading. */
-  readonly note?: string | undefined;
-  readonly activity: Activity;
+  note: Schema.optional(Schema.String),
+  activity: Activity,
   /** Steps of the slow scroll of lines that don't fit; 0 keeps them at their start. */
-  readonly tick?: number | undefined;
+  tick: Schema.optional(Schema.Int),
   /**
    * A gauge shows its value inside the ring instead of the icon, such as
    * while its knob turns; otherwise the ring holds the icon alone.
    */
-  readonly reveal?: boolean | undefined;
+  reveal: Schema.optional(Schema.Boolean),
   /** The measured width of each line, from `textLines`; a line not measured yet doesn't scroll. */
-  readonly widths?: Partial<Record<LineName, number>> | undefined;
-}
-
-export type LineName = 'value' | 'title' | 'ring';
-
-type Size = { readonly width: number; readonly height: number };
+  widths: Schema.optional(Schema.Record(LineName, Schema.optional(Schema.Number))),
+});
+export type Look = typeof Look.Type;
 
 const scaleOf = (size: Size) => Math.min(size.width, size.height);
 const valueSize = (face: Face, size: Size) =>

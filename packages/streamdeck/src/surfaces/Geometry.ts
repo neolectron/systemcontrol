@@ -7,29 +7,11 @@ import { vars } from './FaceView.ts';
  * hardware: the key grid spans the screen's bezel, the screen is inset in
  * it, and each knob sits under the middle of its screen segment.
  */
-export interface Geometry {
-  /** Between keys, both ways. */
-  readonly keyGap: number;
-  /** The black glass around the touch screen. */
-  readonly bezel: number;
-  /** From the key grid to the screen's bezel. */
-  readonly screenGap: number;
-  readonly segment: number;
-  /** From the screen's bezel to the knob tray. */
-  readonly trayGap: number;
-  readonly tray: number;
-  readonly knob: number;
-  /** The casing around everything. */
-  readonly frame: number;
-  readonly width: number;
-  readonly height: number;
-}
-
 const bezel = 16;
 /** Decks without a screen keep the same spacing ratio as the + XL. */
 const gapRatio = 0.25;
 
-export const geometry = (layout: Layout): Geometry => {
+export const geometry = (layout: Layout) => {
   const keys = layout.columns * layout.key.width;
   const keyGap =
     layout.lcd !== null && layout.columns > 1
@@ -46,19 +28,25 @@ export const geometry = (layout: Layout): Geometry => {
       ? screenGap + layout.lcd.height + 2 * bezel + trayGap + tray
       : 0;
   return {
+    /** Between keys, both ways. */
     keyGap,
+    /** The black glass around the touch screen. */
     bezel,
+    /** From the key grid to the screen's bezel. */
     screenGap,
     segment:
       layout.lcd !== null && layout.dials > 0 ? Math.floor(layout.lcd.width / layout.dials) : 0,
+    /** From the screen's bezel to the knob tray. */
     trayGap,
     tray,
     knob: Math.round(layout.key.width * 0.8),
+    /** The casing around everything. */
     frame,
     width: Math.max(grid, (layout.lcd?.width ?? 0) + 2 * bezel) + 2 * frame,
     height: rows + dials + 2 * frame,
   };
 };
+export type Geometry = ReturnType<typeof geometry>;
 
 /** The deck's layout numbers as custom properties, for deck.css's casing rules. */
 export const deckVars = (layout: Layout) => {

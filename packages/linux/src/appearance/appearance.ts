@@ -5,10 +5,11 @@ import * as State from '../state.ts';
 
 export const Mode = Schema.Literals(['dark', 'light']);
 export type Mode = typeof Mode.Type;
-export interface Appearance {
-  readonly mode: Mode;
-  readonly preference: 'default' | 'prefer-dark' | 'prefer-light';
-}
+export const Appearance = Schema.Struct({
+  mode: Mode,
+  preference: Schema.Literals(['default', 'prefer-dark', 'prefer-light']),
+});
+export type Appearance = typeof Appearance.Type;
 export const decodePreference = (raw: string): Appearance => {
   const preference = raw.trim().replace(/^'|'$/g, '');
   if (preference !== 'default' && preference !== 'prefer-dark' && preference !== 'prefer-light')

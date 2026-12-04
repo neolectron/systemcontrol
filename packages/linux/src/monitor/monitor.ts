@@ -31,14 +31,16 @@ export class MonitorError extends Schema.TaggedError<MonitorError>()('MonitorErr
   message: Schema.String,
 }) {}
 
-export interface Sample {
-  readonly at: number;
-  readonly cpu: { readonly busy: number; readonly total: number };
-  readonly memory: Usage['memory'];
-  readonly network: { readonly rx: number; readonly tx: number };
-  readonly temperatures: ReadonlyArray<Temperature>;
-  readonly gpu: Gpu | null;
-}
+/** One reading of the counters, in jiffies and bytes, to diff with the next. */
+export const Sample = Schema.Struct({
+  at: Schema.Number,
+  cpu: Schema.Struct({ busy: Schema.Number, total: Schema.Number }),
+  memory: Usage.fields.memory,
+  network: Schema.Struct({ rx: Schema.Number, tx: Schema.Number }),
+  temperatures: Usage.fields.temperatures,
+  gpu: Usage.fields.gpu,
+});
+export type Sample = typeof Sample.Type;
 
 /** First line of /proc/stat: user nice system idle iowait irq softirq steal… jiffies. */
 export const parseCpu = (stat: string): Sample['cpu'] => {

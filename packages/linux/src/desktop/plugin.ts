@@ -6,20 +6,9 @@ import { Effect, Schema, Stream } from 'effect';
 import { Base64 } from 'effect/encoding';
 import { IntegrationError } from '../errors.ts';
 import * as State from '../state.ts';
-import { Desktop, statusOf, type Application, type Window } from './desktop.ts';
+import { Desktop, statusOf, Target, type Application, type Window } from './desktop.ts';
 import { DesktopIcons } from './icons.ts';
 
-const Target = Schema.Struct({
-  applications: Schema.NonEmptyArray(Schema.String).annotate({
-    description:
-      'Desktop IDs in order of preference, e.g. ["spotifast.desktop", "spotify.desktop"].',
-  }),
-  windows: Schema.optionalKey(
-    Schema.Array(Schema.String).annotate({
-      description: 'Extra window app IDs that belong to the app.',
-    }),
-  ),
-});
 const AppState = Schema.Struct({
   name: Schema.NullOr(Schema.String),
   installed: Schema.Boolean,

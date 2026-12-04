@@ -59,9 +59,10 @@
     "effect/noModuleMocks": "error",
     "effect/noEffectRunInTests": "error",
     "effect/noRunCollectOnUnboundedStream": "error",
-    "oxc/no-map-spread": "off"
+    "oxc/no-map-spread": "off",
+    "systemcontrol/schema-data": "error"
   },
-  "jsPlugins": ["oxlint-plugin-effect/plugin"],
+  "jsPlugins": ["oxlint-plugin-effect/plugin", "./tools/oxlint-plugin-systemcontrol.mjs"],
   "overrides": [
     {
       "files": ["**/web/main.ts"],

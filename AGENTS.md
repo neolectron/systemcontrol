@@ -35,6 +35,11 @@ diagnostics are errors. Editors get the same diagnostics with
   `node:` imports and globals Effect replaces (`JSON`, `process.env`, timers,
   `fetch`, `console`); use `@systemcontrol/core/contract/Json.ts`, `Config`, `Clock`,
   `HttpClient`, `Console`. Only `src/main.ts` touches Node directly.
+- Data is declared once, as a Schema, with its type derived
+  (`type X = typeof X.Type`); service shapes are inferred from their
+  implementation (`Effect.Success<typeof make>`). The `systemcontrol/schema-data`
+  lint rule (`tools/oxlint-plugin-systemcontrol.mjs`) reports hand-written data
+  shapes; a shape no Schema can express says why in its disable comment.
 - Everything a user can do is a plugin operation with Schemas; adapters derive
   forms, flags and tools from them. Sources that a key shows define `present`;
   toggles link `feedback` to the source that shows their state.

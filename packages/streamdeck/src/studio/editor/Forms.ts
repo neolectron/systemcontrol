@@ -7,14 +7,15 @@ import { Predicate, Schema } from 'effect';
  * model cannot express becomes a JSON text field.
  */
 
-interface Common {
+const Common = Schema.Struct({
   /** Property names from the input's root. */
-  readonly path: ReadonlyArray<string>;
-  readonly name: string;
-  readonly label: string;
-  readonly description: string | undefined;
-  readonly required: boolean;
-}
+  path: Schema.Array(Schema.String),
+  name: Schema.String,
+  label: Schema.String,
+  description: Schema.UndefinedOr(Schema.String),
+  required: Schema.Boolean,
+});
+type Common = typeof Common.Type;
 
 export type FormField =
   | (Common & {
@@ -38,10 +39,9 @@ export type FormField =
   | (Common & { readonly kind: 'object'; readonly fields: ReadonlyArray<FormField> })
   | (Common & { readonly kind: 'json' });
 
-export interface Problem {
-  readonly path: ReadonlyArray<string>;
-  readonly message: string;
-}
+/** What is wrong with a form's value, and where. */
+export const Problem = Schema.Struct({ path: Schema.Array(Schema.String), message: Schema.String });
+export type Problem = typeof Problem.Type;
 
 const record = (value: unknown): JsonObject =>
   Predicate.isObject(value) ? (value as JsonObject) : {};
@@ -156,10 +156,8 @@ export const formFields = (
   return root['type'] === 'object' ? objectFields(root, []) : [];
 };
 
-export interface Choice {
-  readonly value: string;
-  readonly label: string;
-}
+export const Choice = Schema.Struct({ value: Schema.String, label: Schema.String });
+export type Choice = typeof Choice.Type;
 
 /**
  * Turns top-level text fields into choices the Studio knows better than the
