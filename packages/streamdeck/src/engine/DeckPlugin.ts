@@ -1,12 +1,12 @@
-import * as Action from '@systemcontrol/core/Action.ts';
-import * as Plugin from '@systemcontrol/core/Plugin.ts';
-import * as Source from '@systemcontrol/core/Source.ts';
-import * as Json from '@systemcontrol/core/Json.ts';
-import { Store } from '@systemcontrol/core/Store.ts';
+import * as Action from '@systemcontrol/core/contract/Action.ts';
+import * as Plugin from '@systemcontrol/core/contract/Plugin.ts';
+import * as Source from '@systemcontrol/core/contract/Source.ts';
+import * as Json from '@systemcontrol/core/contract/Json.ts';
+import { Store } from '@systemcontrol/core/store/Store.ts';
 import { Effect, Schema, Stream, SubscriptionRef } from 'effect';
 import { Deck, Status } from '../device/Deck.ts';
-import { DeckState } from '../deck/DeckState.ts';
-import { page } from '../deck/Profile.ts';
+import { DeckState } from '../profile/DeckState.ts';
+import { page } from '../profile/Profile.ts';
 
 const Percent = Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 100 }));
 const Settings = Schema.Struct({ brightness: Percent });

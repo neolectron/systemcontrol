@@ -1,7 +1,7 @@
-import * as Action from '@systemcontrol/core/Action.ts';
-import * as Plugin from '@systemcontrol/core/Plugin.ts';
-import * as Source from '@systemcontrol/core/Source.ts';
-import type { Face } from '@systemcontrol/core/Face.ts';
+import * as Action from '@systemcontrol/core/contract/Action.ts';
+import * as Plugin from '@systemcontrol/core/contract/Plugin.ts';
+import * as Source from '@systemcontrol/core/contract/Source.ts';
+import type { Face } from '@systemcontrol/core/contract/Face.ts';
 import { Effect, Schema, Stream } from 'effect';
 import { DbusError } from '../dbus/dbus.ts';
 import { LogEntry, Systemd, Unit, UnitRef, UnitScope, type Verb } from './systemd.ts';

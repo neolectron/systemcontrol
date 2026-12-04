@@ -102,14 +102,14 @@ Research and candidates: [system integrations catalog](../../docs/system-integra
 plugins from `runtime.ts`) as `layer({ discordConnectionFile })`, and lists their
 definitions as `plugins`. It needs the platform services (`NodeServices.layer`,
 `SecureRandom`, `Digest`), the core `Registry` and `Store`, the only persistence:
-notes and counters are `Store.document`s. Missing tools do not fail the build: `test/plugins.test.ts` builds it on fake
+notes and counters are `Store.document`s. Missing tools do not fail the build: `src/plugins.test.ts` builds it on fake
 platform services where every spawn fails, and sources report `Unavailable`.
 
 Shared building blocks:
 
 - `process/command.ts`: `Command`, the only process boundary (`run` with timeout, `lines`
   for long-running processes killed when the stream stops). Tests replace it with
-  `test/command-fixture.ts`.
+  `src/testing/command.ts`.
 - `dbus/dbus.ts`: `Dbus` over `busctl --json`: `call`, `get`, `getAll`, `set` (with
   polkit `interactive`), `signals` and `properties`. Signals use
   `busctl wait --limit-messages=infinity`, which registers a plain match and works

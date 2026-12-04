@@ -1,4 +1,4 @@
-import { Store } from '@systemcontrol/core/Store.ts';
+import { Store } from '@systemcontrol/core/store/Store.ts';
 import { Context, Effect, Layer, Option, Schema, Stream } from 'effect';
 import { Id, Note, Update, appendText } from './contract.ts';
 

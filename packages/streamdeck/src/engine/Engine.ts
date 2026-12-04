@@ -1,8 +1,8 @@
 import { Layer } from 'effect';
 import { Deck, type Options } from '../device/Deck.ts';
-import { DeckState } from '../deck/DeckState.ts';
-import { DeckHost } from '../render/DeckHost.ts';
-import { Raster } from '../render/Raster.ts';
+import { DeckState } from '../profile/DeckState.ts';
+import { DeckHost } from './DeckHost.ts';
+import { Raster } from './Raster.ts';
 import * as DeckPlugin from './DeckPlugin.ts';
 import { DeckStyle } from './DeckStyle.ts';
 import * as LocalBackend from './LocalBackend.ts';

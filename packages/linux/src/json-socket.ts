@@ -2,7 +2,7 @@ import { NodeSocket } from '@effect/platform-node';
 import { Context, Deferred, Effect, Layer, Scope, Schema, type Duration } from 'effect';
 import { Socket } from 'effect/socket';
 
-import * as Json from '@systemcontrol/core/Json.ts';
+import * as Json from '@systemcontrol/core/contract/Json.ts';
 import { IntegrationError } from './errors.ts';
 export type Message = Readonly<Record<string, unknown>>;
 const decode = Schema.decodeUnknownEffect(Schema.Record(Schema.String, Schema.Unknown));

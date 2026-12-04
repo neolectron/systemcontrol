@@ -1,7 +1,7 @@
-import * as Action from '@systemcontrol/core/Action.ts';
-import type { Face, Panel } from '@systemcontrol/core/Face.ts';
-import * as Plugin from '@systemcontrol/core/Plugin.ts';
-import * as Source from '@systemcontrol/core/Source.ts';
+import * as Action from '@systemcontrol/core/contract/Action.ts';
+import type { Face, Panel } from '@systemcontrol/core/contract/Face.ts';
+import * as Plugin from '@systemcontrol/core/contract/Plugin.ts';
+import * as Source from '@systemcontrol/core/contract/Source.ts';
 import { Effect, Result, Schema, Stream } from 'effect';
 import { IntegrationError } from '../errors.ts';
 import * as State from '../state.ts';

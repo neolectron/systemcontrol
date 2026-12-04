@@ -1,4 +1,4 @@
-import { Store } from '@systemcontrol/core/Store.ts';
+import { Store } from '@systemcontrol/core/store/Store.ts';
 import { Context, Effect, Layer, Schema, Stream } from 'effect';
 import { IntegrationError } from '../errors.ts';
 

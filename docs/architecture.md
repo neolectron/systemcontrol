@@ -27,7 +27,7 @@ same `Registry`.
 
 ## Plugins
 
-A plugin is a contract plus a Layer (see `packages/core/src/Plugin.ts`):
+A plugin is a contract plus a Layer (see `packages/core/src/contract/Plugin.ts`):
 
 - **Action**: an operation with Schemas for input, output and typed error,
   `danger: 'confirm'` when adapters must ask first.

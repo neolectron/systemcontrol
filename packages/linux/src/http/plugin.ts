@@ -1,9 +1,9 @@
-import * as Action from '@systemcontrol/core/Action.ts';
-import * as Plugin from '@systemcontrol/core/Plugin.ts';
-import * as Source from '@systemcontrol/core/Source.ts';
+import * as Action from '@systemcontrol/core/contract/Action.ts';
+import * as Plugin from '@systemcontrol/core/contract/Plugin.ts';
+import * as Source from '@systemcontrol/core/contract/Source.ts';
 import { Effect, Schedule, Schema, Stream } from 'effect';
 import { HttpBody, HttpClient, HttpClientRequest } from 'effect/http';
-import * as Json from '@systemcontrol/core/Json.ts';
+import * as Json from '@systemcontrol/core/contract/Json.ts';
 
 export class HttpError extends Schema.TaggedError<HttpError>()('HttpError', {
   message: Schema.String,

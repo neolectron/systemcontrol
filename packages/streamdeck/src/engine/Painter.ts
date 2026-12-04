@@ -2,10 +2,10 @@ import { Context, Effect, Layer, Queue, Stream, SubscriptionRef } from 'effect';
 import { Renderer } from 'effect/ui';
 import { Deck } from '../device/Deck.ts';
 import { keyCount, type Input, type Layout } from '../device/Device.ts';
-import type { SurfaceChange } from '../deck/Surface.ts';
-import { DeckView } from '../deck/DeckView.ts';
-import { DeckHost, type Frame } from '../render/DeckHost.ts';
-import { Raster } from '../render/Raster.ts';
+import type { SurfaceChange } from '../surfaces/Surface.ts';
+import { DeckView } from '../surfaces/DeckView.ts';
+import { DeckHost, type Frame } from './DeckHost.ts';
+import { Raster } from './Raster.ts';
 import { DeckStyle } from './DeckStyle.ts';
 
 const pointer = (x = 0) =>

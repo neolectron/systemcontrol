@@ -1,6 +1,6 @@
-import * as Action from '@systemcontrol/core/Action.ts';
-import * as Plugin from '@systemcontrol/core/Plugin.ts';
-import * as Source from '@systemcontrol/core/Source.ts';
+import * as Action from '@systemcontrol/core/contract/Action.ts';
+import * as Plugin from '@systemcontrol/core/contract/Plugin.ts';
+import * as Source from '@systemcontrol/core/contract/Source.ts';
 import { Clock, Effect, Schema, Stream } from 'effect';
 import * as Bridge from '../bridge.ts';
 import { IntegrationError } from '../errors.ts';

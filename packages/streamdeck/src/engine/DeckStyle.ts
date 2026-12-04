@@ -1,4 +1,4 @@
-import { Registry, type PluginInfo } from '@systemcontrol/core/Registry.ts';
+import { Registry, type PluginInfo } from '@systemcontrol/core/registry/Registry.ts';
 import { Context, Effect, FileSystem, Layer, Path, Stream, SubscriptionRef } from 'effect';
 
 /**
@@ -28,7 +28,7 @@ export class DeckStyle extends Context.Service<
       const fs = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
       const registry = yield* Registry;
-      const file = yield* path.fromFileUrl(new URL('../deck/deck.css', import.meta.url));
+      const file = yield* path.fromFileUrl(new URL('../surfaces/deck.css', import.meta.url));
       const read = fs.readFileString(file);
       const base = yield* SubscriptionRef.make(yield* read);
       const css = yield* SubscriptionRef.make('');

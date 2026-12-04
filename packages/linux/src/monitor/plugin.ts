@@ -1,6 +1,6 @@
-import * as Plugin from '@systemcontrol/core/Plugin.ts';
-import * as Source from '@systemcontrol/core/Source.ts';
-import type { Face } from '@systemcontrol/core/Face.ts';
+import * as Plugin from '@systemcontrol/core/contract/Plugin.ts';
+import * as Source from '@systemcontrol/core/contract/Source.ts';
+import type { Face } from '@systemcontrol/core/contract/Face.ts';
 import { Effect, Schema, Stream } from 'effect';
 import { Gpu, Monitor, Temperature, Usage } from './monitor.ts';
 

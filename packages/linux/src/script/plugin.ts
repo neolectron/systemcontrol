@@ -1,5 +1,5 @@
-import * as Action from '@systemcontrol/core/Action.ts';
-import * as Plugin from '@systemcontrol/core/Plugin.ts';
+import * as Action from '@systemcontrol/core/contract/Action.ts';
+import * as Plugin from '@systemcontrol/core/contract/Plugin.ts';
 import { Effect, Schema } from 'effect';
 import { Command, CommandError, Output } from '../process/command.ts';
 

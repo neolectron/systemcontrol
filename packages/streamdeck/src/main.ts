@@ -1,15 +1,15 @@
 import { NodeCrypto, NodeHttpServer, NodeRuntime, NodeServices } from '@effect/platform-node';
 import { createServer } from 'node:http';
-import * as Cli from '@systemcontrol/core/Cli.ts';
-import { Registry } from '@systemcontrol/core/Registry.ts';
-import { Store } from '@systemcontrol/core/Store.ts';
+import * as Cli from '@systemcontrol/core/adapters/Cli.ts';
+import { Registry } from '@systemcontrol/core/registry/Registry.ts';
+import { Store } from '@systemcontrol/core/store/Store.ts';
 import * as Plugins from '@systemcontrol/linux/plugins.ts';
 import { Config, Effect, Layer, Option, Path, Stdio } from 'effect';
 import { Command, Flag } from 'effect/cli';
 import * as Hid from './device/Hid.ts';
 import * as Mock from './device/Mock.ts';
 import * as Engine from './engine/Engine.ts';
-import * as Server from './studio/Server.ts';
+import * as Server from './studio/rpc/Server.ts';
 
 const platform = Layer.mergeAll(
   NodeServices.layer,

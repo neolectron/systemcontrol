@@ -1,0 +1,262 @@
+import { NodeHttpServer, NodeServices, NodeSocket } from '@effect/platform-node';
+import { assert, it } from '@effect/vitest';
+import * as Action from '@systemcontrol/core/contract/Action.ts';
+import * as Plugin from '@systemcontrol/core/contract/Plugin.ts';
+import { Registry } from '@systemcontrol/core/registry/Registry.ts';
+import * as Source from '@systemcontrol/core/contract/Source.ts';
+import { Store } from '@systemcontrol/core/store/Store.ts';
+import { Context, Effect, Exit, Layer, Ref, Schema, SubscriptionRef } from 'effect';
+import { HttpRouter, HttpServer } from 'effect/http';
+import { RpcClient, RpcSerialization } from 'effect/rpc';
+import { Router } from 'effect/ui';
+import { HtmlLocator, HtmlPlay } from 'effect/ui/html/testing';
+import { Locator, TestHost } from 'effect/ui/testing';
+import { createServer } from 'node:http';
+import { DeckState } from '../profile/DeckState.ts';
+import type { Profile } from '../profile/Profile.ts';
+import * as Mock from '../device/Mock.ts';
+import * as Engine from '../engine/Engine.ts';
+import * as Server from './rpc/Server.ts';
+import { StudioClient } from './rpc/StudioClient.ts';
+import { StudioRpcs } from './rpc/StudioRpcs.ts';
+import { StudioRoute } from './screens/routes.ts';
+import { Studio } from './screens/Studio.ts';
+
+/**
+ * The whole Studio, as a user drives it: the real engine on the mock deck,
+ * the real RPC server on a socket, and the Studio app mounted on the test
+ * host with `StudioClient` over a real websocket.
+ */
+
+const Lamp = Source.make('demo.lamp', {
+  title: 'Lamp',
+  description: 'A lamp.',
+  value: Schema.Boolean,
+  present: (on) => ({
+    icon: 'lamp',
+    title: 'Lamp',
+    value: on ? 'On' : 'Off',
+    tone: on ? 'active' : 'neutral',
+  }),
+});
+const Demo = Plugin.make('demo', {
+  title: 'Demo',
+  description: 'A lamp to toggle.',
+  icon: 'lamp',
+  actions: [
+    Action.make('demo.toggle', {
+      title: 'Toggle lamp',
+      description: 'Turns the lamp on or off.',
+      icon: 'lamp',
+      feedback: () => Source.ref(Lamp, {}),
+    }),
+  ],
+  sources: [Lamp],
+});
+
+const profile: Profile = {
+  home: 'home',
+  pages: [
+    {
+      id: 'home',
+      name: 'Home',
+      keys: { '0': { tap: { action: 'demo.toggle', input: {} } } },
+      // A turn-only dial shows its action's feedback face, asked with no rotation.
+      dials: { '0': { turn: { action: 'deck.adjust-brightness', input: {} } } },
+    },
+  ],
+};
+
+const keyWrites = (mock: ReturnType<typeof Mock.make>, key: number) =>
+  mock.writes.filter((write) => write.kind === 'key' && write.index === key).length;
+
+/** Retries a check until it passes: the engine answers over a real socket, outside the test host's settle. */
+const eventually = <A, E>(what: string, check: Effect.Effect<A, E>) =>
+  Effect.gen(function* () {
+    let last: Exit.Exit<A, E> | undefined;
+    for (let attempt = 0; attempt < 250; attempt++) {
+      last = yield* Effect.exit(check);
+      if (Exit.isSuccess(last)) return last.value;
+      yield* Effect.sleep('20 millis');
+    }
+    return yield* Effect.die(new Error(`Timed out waiting until ${what}: ${String(last)}`));
+  });
+const until = (what: string, predicate: () => boolean) =>
+  eventually(
+    what,
+    Effect.suspend(() => (predicate() ? Effect.void : Effect.fail('pending' as const))),
+  );
+
+const surface = (name: string) => Locator.attr('data-surface', name);
+
+it.live(
+  'a user presses keys, edits the profile, saves it and follows the deck from the browser',
+  () =>
+    Effect.gen(function* () {
+      // The engine and its RPC server.
+      const mock = Mock.make();
+      const lamp = yield* SubscriptionRef.make(false);
+      const toggles = yield* Ref.make(0);
+      const demo = Demo.toLayer(
+        Effect.succeed({
+          'demo.toggle': () =>
+            Effect.andThen(
+              Ref.update(toggles, (n) => n + 1),
+              SubscriptionRef.update(lamp, (on) => !on),
+            ),
+          'demo.lamp': () => SubscriptionRef.changes(lamp),
+        }),
+      );
+      const engine = Engine.layer({ scan: '10 millis' }).pipe(
+        Layer.provideMerge(demo),
+        Layer.provideMerge(Registry.layer),
+        Layer.provide([mock.layer, Store.layerMemory, NodeServices.layer]),
+      );
+      const server = yield* Layer.build(
+        HttpRouter.serve(Server.routes({ port: 0 })).pipe(
+          Layer.provideMerge(engine),
+          Layer.provideMerge(NodeHttpServer.layer(createServer, { port: 0, host: '127.0.0.1' })),
+        ),
+      );
+      const state = Context.get(server, DeckState);
+      const { address } = Context.get(server, HttpServer.HttpServer);
+      yield* state.save(profile);
+      const port = 'port' in address ? address.port : 0;
+
+      // The browser side: what web/main.ts provides, with a memory Router and Node's WebSocket.
+      const client = Layer.effect(StudioClient, RpcClient.make(StudioRpcs)).pipe(
+        Layer.provide(RpcClient.layerProtocolSocket({ retryTransientErrors: true })),
+        Layer.provide([
+          NodeSocket.layerWebSocket(`ws://127.0.0.1:${port}/rpc`),
+          RpcSerialization.layerJson,
+        ]),
+      );
+      const browser = yield* Layer.build(
+        Layer.mergeAll(Router.memory({ routes: StudioRoute, url: '/' }), client).pipe(
+          Layer.provideMerge(TestHost.layer()),
+        ),
+      );
+
+      yield* Effect.gen(function* () {
+        const play = yield* HtmlPlay.make(Studio, Router.props(StudioRoute));
+        const see = (what: string, locator: Locator.Locator) =>
+          eventually(what, play.expect(locator).toExist());
+        // The browser Router follows a link to a URL its routes parse; the test host has no such listener.
+        const router = yield* Router.Router;
+        const follow = (name: string, href: string) =>
+          Effect.andThen(
+            play.expect(HtmlLocator.role('link', { name })).toHaveAttribute('href', href),
+            router.navigate(href),
+          );
+
+        // ── Use: the live deck view shows faces from the engine.
+        yield* see(
+          'the deck connects',
+          Locator.and(Locator.className('status-pill'), Locator.text('Connected')),
+        );
+        yield* see(
+          'key 0 shows the lamp face',
+          Locator.inside(surface('key:0'), Locator.text('Off')),
+        );
+        yield* see(
+          'dial 0 shows the brightness face',
+          Locator.inside(surface('dial:0'), Locator.text('70 %')),
+        );
+
+        // A click is a press: the action runs, the device and the browser both redraw.
+        const before = keyWrites(mock, 0);
+        yield* play.click(surface('key:0'));
+        yield* until('the lamp toggled', () => Effect.runSync(Ref.get(toggles)) === 1);
+        yield* until('the device redrew key 0', () => keyWrites(mock, 0) > before);
+        yield* see(
+          'the browser shows the new face',
+          Locator.inside(surface('key:0'), Locator.text('On')),
+        );
+
+        // Turning and pressing a physical knob turns and presses the browser's, over the socket.
+        const rotor = (angle: number) =>
+          Locator.inside(
+            surface('knob:1'),
+            Locator.and(Locator.tag('g'), Locator.attr('transform', `rotate(${angle} 32 32)`)),
+          );
+        yield* see('knob 1 rests', rotor(0));
+        yield* mock.input({ _tag: 'DialRotate', dial: 1, delta: 3 });
+        yield* see('knob 1 turned 45° with the physical one', rotor(45));
+        yield* mock.input({ _tag: 'DialDown', dial: 1 });
+        yield* see(
+          'knob 1 is drawn held down with the physical one',
+          Locator.inside(
+            surface('knob:1'),
+            Locator.and(Locator.tag('svg'), Locator.attr('data-down')),
+          ),
+        );
+        yield* mock.input({ _tag: 'DialUp', dial: 1 });
+
+        // ── Edit: put an action on an empty key through the inspector.
+        yield* follow('Edit', StudioRoute.Deck.href({ search: { mode: 'edit' } }));
+        yield* see(
+          'the editor opens',
+          HtmlLocator.role('grid', { name: 'Keys and dials of Home' }),
+        );
+        // Edit previews draw live faces too.
+        yield* see(
+          'the preview shows the lamp face',
+          Locator.inside(HtmlLocator.role('gridcell', { name: /^Key 1,/ }), Locator.text('On')),
+        );
+        yield* see(
+          'the dial preview shows its face',
+          Locator.inside(HtmlLocator.role('gridcell', { name: /^Dial 1/ }), Locator.text('70 %')),
+        );
+        yield* play.click(HtmlLocator.role('gridcell', { name: 'Key 3, empty' }));
+        yield* see('the inspector opens', HtmlLocator.role('heading', { name: 'Key 3' }));
+        yield* play.click(HtmlLocator.role('combobox', { name: 'Tap action' }));
+        yield* see(
+          'the catalogue is listed',
+          HtmlLocator.role('option', { name: /Set brightness/ }),
+        );
+        yield* play.click(HtmlLocator.role('option', { name: /Set brightness/ }));
+        yield* play.type(HtmlLocator.role('textbox', { name: /Percent/ }), '40');
+        yield* play.type(HtmlLocator.role('textbox', { name: /^Label/ }), 'Dim');
+
+        const writes = keyWrites(mock, 2);
+        yield* play.click(HtmlLocator.role('button', { name: 'Save' }));
+        yield* until('the device drew the new key', () => keyWrites(mock, 2) > writes);
+        const saved = yield* state.profile.get;
+        assert.deepStrictEqual(saved.pages[0]?.keys['2'], {
+          tap: { action: 'deck.set-brightness', input: { percent: 40 } },
+          label: 'Dim',
+        });
+        yield* see('the save bar goes away', Locator.text('Saved'));
+        yield* play.expect(Locator.text('Unsaved changes')).toBeAbsent();
+
+        // ── A folder, opened from the device; the browser follows.
+        yield* play.click(HtmlLocator.role('gridcell', { name: 'Key 4, empty' }));
+        yield* play.click(HtmlLocator.role('button', { name: /Folder/ }));
+        yield* play.type(HtmlLocator.role('textbox', { name: 'New folder name' }), 'Lights');
+        yield* play.click(HtmlLocator.role('button', { name: 'Add' }));
+        yield* play.click(HtmlLocator.role('button', { name: 'Save' }));
+        yield* until('the folder is saved', () =>
+          Effect.runSync(state.profile.get.pipe(Effect.orDie)).pages.some(
+            (page) => page.id === 'lights',
+          ),
+        );
+
+        yield* follow('Use', StudioRoute.Deck.href());
+        yield* mock.input({ _tag: 'KeyDown', key: 3 });
+        yield* mock.input({ _tag: 'KeyUp', key: 3 });
+        yield* until(
+          'the deck opened the folder',
+          () => Effect.runSync(state.navigation.get.pipe(Effect.orDie)).stack.at(-1) === 'lights',
+        );
+        yield* see('the browser deck shows the folder', Locator.attr('data-page', 'lights'));
+        yield* see(
+          'the breadcrumb follows',
+          Locator.inside(
+            HtmlLocator.role('navigation', { name: 'Page on the deck' }),
+            Locator.text('Lights'),
+          ),
+        );
+      }).pipe(Effect.provide(browser));
+    }).pipe(Effect.scoped),
+  30_000,
+);

@@ -3,14 +3,15 @@
 Control a Linux desktop from a Stream Deck, a web Studio, a CLI and MCP. Read
 [docs/architecture.md](docs/architecture.md) first.
 
-- `@systemcontrol/core` (`packages/core`): the plugin contract (`Action`,
-  `Source`, `Face`, `Plugin`), the `Registry`, the `Store` and the CLI, MCP
-  and HTTP adapters. Knows no plugin.
+- `@systemcontrol/core` (`packages/core`): `contract/` (`Action`, `Source`,
+  `Face`, `Plugin`), `registry/`, `store/` and `adapters/` (CLI, MCP, HTTP).
+  Knows no plugin.
 - `@systemcontrol/linux` (`packages/linux`): one folder per domain, each with
   its Effect service and its `plugin.ts`; `src/plugins.ts` composes them all.
-- `@systemcontrol/streamdeck` (`packages/streamdeck`): the device, the deck
-  engine and views (effect/ui), the Studio web app and the `systemcontrol`
-  executable (`src/main.ts`).
+- `@systemcontrol/streamdeck` (`packages/streamdeck`): `device/`,
+  `surfaces/` (deck views and deck.css), `profile/`, `engine/`, `studio/`
+  (`rpc/`, `editor/`, `screens/`) and the `systemcontrol` executable
+  (`src/main.ts`).
 
 The NixOS host configuration lives in `~/dev/nixfiles` and consumes this flake
 as the `systemcontrol` input.
@@ -32,15 +33,19 @@ diagnostics are errors. Editors get the same diagnostics with
   erasable syntax only, explicit `.ts` import extensions, no barrel files.
 - Platform I/O goes through Effect services. `oxlint-plugin-effect` bans
   `node:` imports and globals Effect replaces (`JSON`, `process.env`, timers,
-  `fetch`, `console`); use `@systemcontrol/core/Json.ts`, `Config`, `Clock`,
+  `fetch`, `console`); use `@systemcontrol/core/contract/Json.ts`, `Config`, `Clock`,
   `HttpClient`, `Console`. Only `src/main.ts` touches Node directly.
 - Everything a user can do is a plugin operation with Schemas; adapters derive
   forms, flags and tools from them. Sources that a key shows define `present`;
   toggles link `feedback` to the source that shows their state.
 - UI is effect/ui: components are the state machines (Schema'd Model and
   messages, pure `update`, Commands and Subscriptions for effects). Deck views
-  use the `Html` vocabulary with inline styles so the device (Takumi) and the
-  browser draw them alike.
+  emit classes and data attributes; every look lives in
+  `packages/streamdeck/src/surfaces/deck.css`, which the engine hands to the
+  device (Takumi) and streams to the Studio. Views set only computed numbers
+  as custom properties. Plugins style their own looks with `styles`.
+- Code is organised by feature; each test sits beside its code as
+  `*.test.ts` (shared fakes in a `testing/` folder).
 - Test with `@effect/vitest`: fake transports for services, `Story`/`Scene`
   for components, and the mock deck for end-to-end flows.
 

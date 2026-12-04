@@ -1,9 +1,9 @@
 import { Effect, Layer } from 'effect';
 import { Router } from 'effect/ui';
 import { BrowserHost, BrowserRouter } from 'effect/ui/html';
-import { StudioClient } from '../src/studio/StudioClient.ts';
-import { Studio } from './app/Studio.ts';
-import { StudioRoute } from './app/routes.ts';
+import { StudioClient } from '../src/studio/rpc/StudioClient.ts';
+import { Studio } from '../src/studio/screens/Studio.ts';
+import { StudioRoute } from '../src/studio/screens/routes.ts';
 
 const url = `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/rpc`;
 

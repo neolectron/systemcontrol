@@ -12,7 +12,7 @@ import {
   Schema,
   Scope,
 } from 'effect';
-import * as Json from '@systemcontrol/core/Json.ts';
+import * as Json from '@systemcontrol/core/contract/Json.ts';
 import { IntegrationError } from '../errors.ts';
 import type { Connection, Message } from '../json-socket.ts';
 

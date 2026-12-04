@@ -28,7 +28,6 @@ stdenv.mkDerivation (finalAttrs: {
       ./src
       ./web
       ./assets
-      ./test
       ./vitest.config.ts
       ../core/package.json
       ../core/tsconfig.json

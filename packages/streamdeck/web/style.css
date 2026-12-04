@@ -796,7 +796,7 @@ textarea.input {
 }
 
 /* ── Deck: use ─────────────────────────────────────────────────────── */
-/* How the deck looks is in src/deck/deck.css; here only how it is handled. */
+/* How the deck looks is in src/surfaces/deck.css; here only how it is handled. */
 
 .live-deck,
 .editing-deck {

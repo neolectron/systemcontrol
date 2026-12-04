@@ -1,9 +1,13 @@
-import { type InvocationError, type Live, Registry } from '@systemcontrol/core/Registry.ts';
+import {
+  type InvocationError,
+  type Live,
+  Registry,
+} from '@systemcontrol/core/registry/Registry.ts';
 import { Effect, Layer, Stream, SubscriptionRef } from 'effect';
-import { BackendError, DeckBackend } from '../deck/DeckBackend.ts';
-import { DeckState } from '../deck/DeckState.ts';
+import { BackendError, DeckBackend } from '../surfaces/DeckBackend.ts';
+import { DeckState } from '../profile/DeckState.ts';
 import { Deck } from '../device/Deck.ts';
-import { Raster } from '../render/Raster.ts';
+import { Raster } from './Raster.ts';
 
 /** A failed operation shows as unavailable rather than ending the stream. */
 const unavailable = <A>(stream: Stream.Stream<Live<A>, InvocationError>) =>

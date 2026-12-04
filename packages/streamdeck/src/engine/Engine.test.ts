@@ -1,0 +1,564 @@
+import { NodeServices } from '@effect/platform-node';
+import { assert, it } from '@effect/vitest';
+import * as Action from '@systemcontrol/core/contract/Action.ts';
+import * as Plugin from '@systemcontrol/core/contract/Plugin.ts';
+import { Registry } from '@systemcontrol/core/registry/Registry.ts';
+import * as Source from '@systemcontrol/core/contract/Source.ts';
+import { Store } from '@systemcontrol/core/store/Store.ts';
+import {
+  Context,
+  Effect,
+  Layer,
+  Option,
+  Ref,
+  Schedule,
+  Schema,
+  Stream,
+  SubscriptionRef,
+} from 'effect';
+import { DeckState } from '../profile/DeckState.ts';
+import type { Profile } from '../profile/Profile.ts';
+import type { Input } from '../device/Device.ts';
+import * as Mock from '../device/Mock.ts';
+import { DeckBackend } from '../surfaces/DeckBackend.ts';
+import type { SurfaceNode } from '../surfaces/Surface.ts';
+import { Painter } from './Painter.ts';
+import * as Engine from './Engine.ts';
+
+const Lamp = Source.make('demo.lamp', {
+  title: 'Lamp',
+  description: 'A lamp.',
+  value: Schema.Boolean,
+  present: (on) => ({
+    icon: 'lamp',
+    title: 'Lamp',
+    value: on ? 'On' : 'Off',
+    tone: on ? 'active' : 'neutral',
+    opens: { operation: 'demo.lamp', input: {} },
+    ...(on ? { look: 'lit' } : {}),
+  }),
+});
+const Demo = Plugin.make('demo', {
+  title: 'Demo',
+  description: 'A lamp to toggle.',
+  // A plugin's own look: a lit lamp's key turns green, and only its key.
+  styles: `.deck-face { background-color: #0000ff; }
+.deck-face[data-look='lit'] { background-color: #00ff00; }`,
+  actions: [
+    Action.make('demo.toggle', {
+      title: 'Toggle lamp',
+      description: 'Turns the lamp on or off.',
+      feedback: () => Source.ref(Lamp, {}),
+    }),
+    Action.make('demo.note', {
+      title: 'Note',
+      description: 'Records that a gesture happened.',
+      input: Schema.Struct({ gesture: Schema.String, delta: Schema.optional(Schema.Int) }),
+    }),
+  ],
+  sources: [Lamp],
+});
+const demo = Effect.gen(function* () {
+  const lamp = yield* SubscriptionRef.make(false);
+  const toggles = yield* Ref.make(0);
+  const notes = yield* Ref.make<ReadonlyArray<string>>([]);
+  const layer = Demo.toLayer(
+    Effect.succeed({
+      'demo.toggle': () =>
+        Effect.andThen(
+          Ref.update(toggles, (n) => n + 1),
+          SubscriptionRef.update(lamp, (on) => !on),
+        ),
+      'demo.note': ({ gesture }) => Ref.update(notes, (all) => [...all, gesture]),
+      'demo.lamp': () => SubscriptionRef.changes(lamp),
+    }),
+  );
+  return { layer, toggles, notes };
+});
+
+const click = {
+  button: 0,
+  x: 10,
+  y: 10,
+  shift: false,
+  ctrl: false,
+  alt: false,
+  meta: false,
+  pointerId: 1,
+  pointerType: 'mouse',
+} as const;
+const note = (gesture: string) => ({ action: 'demo.note', input: { gesture } });
+
+const profile: Profile = {
+  home: 'home',
+  pages: [
+    {
+      id: 'home',
+      name: 'Home',
+      keys: {
+        '0': { tap: { action: 'demo.toggle', input: {} } },
+        '1': {
+          label: 'Music',
+          icon: 'folder',
+          tap: { action: 'deck.open-page', input: { page: 'music' } },
+        },
+      },
+      dials: {
+        '0': { turn: { action: 'deck.adjust-brightness', input: {} } },
+        '1': {
+          press: note('knob press'),
+          touch: note('screen tap'),
+          touchHold: note('screen hold'),
+          swipeLeft: note('swipe left'),
+          swipeRight: note('swipe right'),
+          pushTurn: note('push turn'),
+        },
+        // Like a mixer slot: the knob press has an action, the face offers a panel.
+        '3': { press: note('knob 3'), show: { operation: 'demo.lamp', input: {} } },
+      },
+    },
+    {
+      id: 'music',
+      name: 'Music',
+      keys: { '0': { tap: { action: 'deck.back', input: {} } } },
+      dials: {},
+    },
+  ],
+};
+
+const eventually = <A, E>(what: string, check: Effect.Effect<A | undefined, E>) =>
+  check.pipe(
+    Effect.flatMap((value) =>
+      value === undefined ? Effect.fail('pending' as const) : Effect.succeed(value),
+    ),
+    Effect.retry(Schedule.spaced('10 millis')),
+    Effect.timeout('5 seconds'),
+    Effect.catch(() => Effect.die(new Error(`Timed out waiting until ${what}`))),
+  );
+const tap = (mock: ReturnType<typeof Mock.make>, key: number) =>
+  Effect.andThen(mock.input({ _tag: 'KeyDown', key }), mock.input({ _tag: 'KeyUp', key }));
+const keyWrites = (mock: ReturnType<typeof Mock.make>, key: number) =>
+  mock.writes.filter((write) => write.kind === 'key' && write.index === key).length;
+
+it.live(
+  'drives the device from the deck view: presses, faces, navigation, replug and restart',
+  () =>
+    Effect.gen(function* () {
+      const mock = Mock.make();
+      const { layer: plugins, toggles } = yield* demo;
+      const store = yield* Layer.build(Store.layerMemory);
+      const engine = Engine.layer({ scan: '10 millis' }).pipe(
+        Layer.provideMerge(plugins),
+        Layer.provideMerge(Registry.layer),
+        Layer.provide([mock.layer, Layer.succeedContext(store), NodeServices.layer]),
+      );
+      const run = <A, E>(effect: Effect.Effect<A, E, DeckState>) =>
+        Effect.scoped(
+          Effect.flatMap(Layer.build(engine), (context) => Effect.provide(effect, context)),
+        );
+
+      yield* run(
+        Effect.gen(function* () {
+          const state = yield* DeckState;
+          yield* state.save(profile);
+          // Every key and dial segment is drawn once the deck is connected.
+          yield* eventually(
+            'every surface and the saved backlight are drawn',
+            Effect.sync(() =>
+              keyWrites(mock, 35) > 0 &&
+              mock.writes.some((write) => write.kind === 'lcd' && write.x === 1000) &&
+              mock.writes.some((write) => write.kind === 'brightness' && write.percent === 70)
+                ? true
+                : undefined,
+            ),
+          );
+
+          const before = keyWrites(mock, 0);
+          yield* tap(mock, 0);
+          yield* eventually(
+            'the lamp toggled',
+            Effect.map(Ref.get(toggles), (n) => (n === 1 ? n : undefined)),
+          );
+          // The lamp's face changed, so key 0 alone is redrawn.
+          yield* eventually(
+            'key 0 is redrawn',
+            Effect.sync(() => (keyWrites(mock, 0) > before ? true : undefined)),
+          );
+
+          yield* mock.input({ _tag: 'DialRotate', dial: 0, delta: -3 });
+          yield* eventually(
+            'the dial dims the backlight',
+            Effect.sync(() =>
+              mock.writes.some((write) => write.kind === 'brightness' && write.percent === 67)
+                ? true
+                : undefined,
+            ),
+          );
+
+          yield* tap(mock, 1);
+          yield* eventually(
+            'the music page opens',
+            Effect.map(state.navigation.get, (navigation) =>
+              navigation.stack[0] === 'music' ? true : undefined,
+            ),
+          );
+
+          yield* mock.clear;
+          yield* mock.unplug;
+          yield* Effect.sleep('30 millis');
+          yield* mock.plug;
+          yield* eventually(
+            'the replug redraws every key',
+            Effect.sync(() =>
+              mock.writes.filter((write) => write.kind === 'key').length >= 36 ? true : undefined,
+            ),
+          );
+        }),
+      );
+
+      // A restart over the same Store lands on the page the deck was showing.
+      yield* run(
+        Effect.gen(function* () {
+          const state = yield* DeckState;
+          assert.deepStrictEqual((yield* state.navigation.get).stack, ['music']);
+          yield* mock.clear;
+          yield* eventually(
+            'the restarted engine paints',
+            Effect.sync(() => (keyWrites(mock, 0) > 0 ? true : undefined)),
+          );
+          yield* tap(mock, 0);
+          yield* eventually(
+            'back returns home',
+            Effect.map(state.navigation.get, (navigation) =>
+              navigation.stack.length === 0 ? true : undefined,
+            ),
+          );
+          assert.strictEqual(yield* Ref.get(toggles), 1);
+        }),
+      );
+    }).pipe(Effect.scoped),
+  20_000,
+);
+
+it.live('the knobs and the touch screen take every hardware gesture', () =>
+  Effect.gen(function* () {
+    const mock = Mock.make();
+    const { layer: plugins, notes } = yield* demo;
+    const context = yield* Layer.build(
+      Engine.layer({ scan: '10 millis' }).pipe(
+        Layer.provideMerge(plugins),
+        Layer.provideMerge(Registry.layer),
+        Layer.provide([mock.layer, Store.layerMemory, NodeServices.layer]),
+      ),
+    );
+    const state = Context.get(context, DeckState);
+    yield* state.save(profile);
+    yield* eventually(
+      'the deck is drawn',
+      Effect.sync(() => (keyWrites(mock, 35) > 0 ? true : undefined)),
+    );
+    const expect = (gestures: ReadonlyArray<string>) =>
+      eventually(
+        `${gestures.join(', ')} ran`,
+        Effect.map(Ref.get(notes), (all) => (all.join() === gestures.join() ? true : undefined)),
+      );
+    const done: Array<string> = [];
+    const step = (input: Input, gesture: string) =>
+      Effect.andThen(
+        mock.input(input),
+        Effect.suspend(() => expect([...done, gesture])),
+      ).pipe(Effect.tap(() => Effect.sync(() => void done.push(gesture))));
+
+    yield* mock.input({ _tag: 'DialDown', dial: 1 });
+    yield* step({ _tag: 'DialUp', dial: 1 }, 'knob press');
+    yield* step({ _tag: 'TouchTap', position: { x: 300, y: 50 }, hold: false }, 'screen tap');
+    yield* step({ _tag: 'TouchTap', position: { x: 300, y: 50 }, hold: true }, 'screen hold');
+    yield* step(
+      { _tag: 'TouchSwipe', from: { x: 380, y: 50 }, to: { x: 220, y: 50 } },
+      'swipe left',
+    );
+    yield* step(
+      { _tag: 'TouchSwipe', from: { x: 220, y: 50 }, to: { x: 390, y: 50 } },
+      'swipe right',
+    );
+    // Turning while the knob is held is a push-turn, and the press doesn't count.
+    yield* mock.input({ _tag: 'DialDown', dial: 1 });
+    yield* step({ _tag: 'DialRotate', dial: 1, delta: 2 }, 'push turn');
+    yield* mock.input({ _tag: 'DialUp', dial: 1 });
+    yield* Effect.sleep('300 millis');
+    yield* expect(done);
+  }).pipe(Effect.scoped),
+);
+
+it.live(
+  'opens a panel across screen segments, draws it as one image and closes it on a touch',
+  () =>
+    Effect.gen(function* () {
+      const mock = Mock.make();
+      const { layer: plugins, notes } = yield* demo;
+      const context = yield* Layer.build(
+        Engine.layer({ scan: '10 millis' }).pipe(
+          Layer.provideMerge(plugins),
+          Layer.provideMerge(Registry.layer),
+          Layer.provide([mock.layer, Store.layerMemory, NodeServices.layer]),
+        ),
+      );
+      const state = Context.get(context, DeckState);
+      const registry = Context.get(context, Registry);
+      yield* state.save(profile);
+      yield* eventually(
+        'the deck is drawn',
+        Effect.sync(() => (keyWrites(mock, 35) > 0 ? true : undefined)),
+      );
+      const show = { operation: 'demo.lamp', from: 1, span: 4, seconds: 0 };
+      yield* mock.clear;
+      yield* registry.invoke('deck.show-panel', show);
+      yield* eventually(
+        'the panel is drawn over segments 1 to 4',
+        Effect.sync(() =>
+          mock.writes.some(
+            (write) => write.kind === 'lcd' && write.x === 200 && write.image.width === 800,
+          )
+            ? true
+            : undefined,
+        ),
+      );
+      // A touch under the panel closes it, and the segments come back.
+      yield* mock.clear;
+      yield* mock.input({ _tag: 'TouchTap', position: { x: 500, y: 50 }, hold: false });
+      yield* eventually(
+        'the panel closes',
+        Effect.map(SubscriptionRef.get(state.panel), (open) => (open === null ? true : undefined)),
+      );
+      yield* eventually(
+        'the segments under it are drawn again',
+        Effect.sync(() =>
+          [200, 400, 600, 800].every((x) =>
+            mock.writes.some(
+              (write) => write.kind === 'lcd' && write.x === x && write.image.width === 200,
+            ),
+          )
+            ? true
+            : undefined,
+        ),
+      );
+      // A dial whose face opens a panel opens it when its screen is tapped,
+      // over four segments from it, shifted left to fit.
+      yield* mock.input({ _tag: 'TouchTap', position: { x: 700, y: 50 }, hold: false });
+      const opened = yield* eventually(
+        'the lamp face opens its panel',
+        Effect.map(SubscriptionRef.get(state.panel), (open) => open ?? undefined),
+      );
+      assert.deepStrictEqual([opened.operation, opened.from, opened.span], ['demo.lamp', 2, 4]);
+      yield* registry.invoke('deck.hide-panel', {});
+      // The knob keeps its own press.
+      yield* mock.input({ _tag: 'DialDown', dial: 3 });
+      yield* mock.input({ _tag: 'DialUp', dial: 3 });
+      yield* eventually(
+        'the knob press runs',
+        Effect.map(Ref.get(notes), (all) => (all.includes('knob 3') ? true : undefined)),
+      );
+      // Showing the same panel twice toggles it; a timed one closes on its own.
+      yield* registry.invoke('deck.show-panel', show);
+      yield* registry.invoke('deck.show-panel', show);
+      assert.isNull(yield* SubscriptionRef.get(state.panel));
+      yield* registry.invoke('deck.show-panel', { ...show, seconds: 1 });
+      assert.isNotNull(yield* SubscriptionRef.get(state.panel));
+      yield* eventually(
+        'the timed panel closes',
+        Effect.map(SubscriptionRef.get(state.panel), (open) => (open === null ? true : undefined)),
+      );
+    }).pipe(Effect.scoped),
+);
+
+/**
+ * What the Studio sees: the painter's surfaces, kept up to date as they
+ * change, exactly as the Studio's mirror receives them over RPC.
+ */
+const mirrorOf = (painter: Painter['Service']) =>
+  Effect.gen(function* () {
+    const surfaces = yield* Ref.make<Readonly<Record<string, SurfaceNode>>>({});
+    yield* painter.surfaces.pipe(
+      Stream.runForEach((change) =>
+        Ref.update(surfaces, (all) => {
+          if (change._tag === 'Drawn') return { ...all, [change.surface]: change.node };
+          const { [change.surface]: _, ...rest } = all;
+          return rest;
+        }),
+      ),
+      Effect.forkScoped,
+    );
+    /** Every element of a surface, depth first. */
+    const elements = (node: SurfaceNode | undefined): ReadonlyArray<Exclude<SurfaceNode, string>> =>
+      node === undefined || typeof node === 'string'
+        ? []
+        : [node, ...node.children.flatMap(elements)];
+    const text = (node: SurfaceNode | undefined): string =>
+      node === undefined ? '' : typeof node === 'string' ? node : node.children.map(text).join('');
+    return {
+      surface: (name: string) => Effect.map(Ref.get(surfaces), (all) => all[name]),
+      elements,
+      text,
+    };
+  });
+
+it.live('works with the deck unplugged: the Studio mirrors it, presses from it run', () =>
+  Effect.gen(function* () {
+    const mock = Mock.make();
+    yield* mock.unplug;
+    const { layer: plugins, toggles } = yield* demo;
+    const context = yield* Layer.build(
+      Engine.layer({ scan: '10 millis' }).pipe(
+        Layer.provideMerge(plugins),
+        Layer.provideMerge(Registry.layer),
+        Layer.provide([mock.layer, Store.layerMemory, NodeServices.layer]),
+      ),
+    );
+    const state = Context.get(context, DeckState);
+    const registry = Context.get(context, Registry);
+    const backend = Context.get(context, DeckBackend);
+    const painter = Context.get(context, Painter);
+    yield* state.save(profile);
+    const mirror = yield* mirrorOf(painter);
+    const snapshot = yield* eventually(
+      'a snapshot of the saved page',
+      backend.snapshot.pipe(
+        Stream.filter((value) => value.profile.pages.length === 2),
+        Stream.runHead,
+        Effect.map(Option.getOrUndefined),
+      ),
+    );
+    assert.strictEqual(snapshot.status._tag, 'Disconnected');
+    assert.strictEqual(snapshot.layout.columns, 9);
+    yield* eventually(
+      'the Studio sees the lamp off on key 0',
+      Effect.map(mirror.surface('key:0'), (node) =>
+        mirror.text(node).includes('Off') ? true : undefined,
+      ),
+    );
+    // A click in the Studio is a press as the device reports it.
+    yield* painter.input({ _tag: 'KeyDown', key: 0 });
+    yield* painter.input({ _tag: 'KeyUp', key: 0 });
+    yield* eventually(
+      'the lamp toggles',
+      Effect.map(Ref.get(toggles), (count) => (count === 1 ? true : undefined)),
+    );
+    yield* eventually(
+      'the Studio sees the lamp on',
+      Effect.map(mirror.surface('key:0'), (node) =>
+        mirror.text(node).includes('On') ? true : undefined,
+      ),
+    );
+    yield* registry.invoke('deck.open-page', { page: 'music' });
+    assert.lengthOf(mock.writes, 0);
+    // Plugged in, the deck shows the page it is on.
+    yield* mock.plug;
+    yield* eventually(
+      'every key is drawn',
+      Effect.sync(() => (keyWrites(mock, 0) > 0 && keyWrites(mock, 35) > 0 ? true : undefined)),
+    );
+    assert.strictEqual(
+      Option.getOrUndefined(yield* backend.snapshot.pipe(Stream.runHead))?.navigation.stack.at(-1),
+      'music',
+    );
+  }).pipe(Effect.scoped),
+);
+
+it.live('the Studio sees every press, turn and hold the device makes, as it happens', () =>
+  Effect.gen(function* () {
+    const mock = Mock.make();
+    const { layer: plugins } = yield* demo;
+    const context = yield* Layer.build(
+      Engine.layer({ scan: '10 millis' }).pipe(
+        Layer.provideMerge(plugins),
+        Layer.provideMerge(Registry.layer),
+        Layer.provide([mock.layer, Store.layerMemory, NodeServices.layer]),
+      ),
+    );
+    yield* Context.get(context, DeckState).save(profile);
+    const mirror = yield* mirrorOf(Context.get(context, Painter));
+    const activity = (name: string) =>
+      Effect.map(
+        mirror.surface(name),
+        (node) =>
+          mirror.elements(node).find((element) => element.attrs['data-activity'] !== undefined)
+            ?.attrs['data-activity'],
+      );
+    /** The knob's angle and whether it is drawn held down. */
+    const knob = (index: number) =>
+      Effect.map(mirror.surface(`knob:${index}`), (node) => {
+        const all = mirror.elements(node);
+        const rotor = all.find((element) => element.tag === 'g')?.attrs['transform'] ?? '';
+        const angle = /^rotate\((-?\d+) 32 32\)$/.exec(rotor)?.[1];
+        return {
+          angle: angle === undefined ? undefined : Number(angle),
+          down: all.find((element) => element.tag === 'svg')?.attrs['data-down'] !== undefined,
+        };
+      });
+    const until = <A>(what: string, read: Effect.Effect<A>, check: (value: A) => boolean) =>
+      eventually(
+        what,
+        Effect.map(read, (value) => (check(value) ? true : undefined)),
+      );
+
+    // A key held on the device is drawn held in the Studio until released.
+    yield* until('key 0 is drawn', activity('key:0'), (value) => value === 'idle');
+    yield* mock.input({ _tag: 'KeyDown', key: 0 });
+    yield* until('key 0 is drawn pressed', activity('key:0'), (value) => value === 'pressed');
+    yield* mock.input({ _tag: 'KeyUp', key: 0 });
+    yield* until('key 0 is drawn released', activity('key:0'), (value) => value === 'idle');
+
+    // Knobs: 15° a step, as on the hardware, and held while held.
+    yield* until('knob 1 rests', knob(1), ({ angle, down }) => angle === 0 && !down);
+    yield* mock.input({ _tag: 'DialRotate', dial: 1, delta: 3 });
+    yield* until('knob 1 turned 45°', knob(1), ({ angle }) => angle === 45);
+    yield* mock.input({ _tag: 'DialRotate', dial: 1, delta: -1 });
+    yield* until('knob 1 turned back to 30°', knob(1), ({ angle }) => angle === 30);
+    yield* mock.input({ _tag: 'DialDown', dial: 1 });
+    yield* until('knob 1 is held down', knob(1), ({ down }) => down);
+    yield* mock.input({ _tag: 'DialUp', dial: 1 });
+    yield* until('knob 1 is released', knob(1), ({ down, angle }) => !down && angle === 30);
+    assert.deepStrictEqual(yield* knob(0), { angle: 0, down: false });
+  }).pipe(Effect.scoped),
+);
+
+it.live('a plugin’s styles draw its own keys on the device, and nothing else', () =>
+  Effect.gen(function* () {
+    const mock = Mock.make();
+    const { layer: plugins } = yield* demo;
+    const context = yield* Layer.build(
+      Engine.layer({ scan: '10 millis' }).pipe(
+        Layer.provideMerge(plugins),
+        Layer.provideMerge(Registry.layer),
+        Layer.provide([mock.layer, Store.layerMemory, NodeServices.layer]),
+      ),
+    );
+    yield* Context.get(context, DeckState).save(profile);
+    /** The colour the device last got at a pixel of a key, near its left edge. */
+    const edge = (key: number) =>
+      Effect.sync(() => {
+        const write = mock.writes.findLast((each) => each.kind === 'key' && each.index === key);
+        if (write?.kind !== 'key') return undefined;
+        const at = (56 * write.image.width + 6) * 3;
+        return Array.from(write.image.data.subarray(at, at + 3));
+      });
+    const only = (channel: number) => (rgb: ReadonlyArray<number> | undefined) =>
+      rgb !== undefined &&
+      rgb.every((value, index) => (index === channel ? value > 200 : value < 60));
+    const green = only(1);
+    const blue = only(2);
+    yield* eventually(
+      'key 0 is drawn off, in the plugin’s blue',
+      Effect.map(edge(0), (rgb) => (blue(rgb) ? true : undefined)),
+    );
+    yield* mock.input({ _tag: 'KeyDown', key: 0 });
+    yield* mock.input({ _tag: 'KeyUp', key: 0 });
+    yield* eventually(
+      'the lit lamp’s key is green on the device',
+      Effect.map(edge(0), (rgb) => (green(rgb) ? true : undefined)),
+    );
+    // Key 1 opens a page (the deck plugin): the demo plugin's styles don't reach it.
+    assert.isDefined(yield* edge(1));
+    assert.isFalse(blue(yield* edge(1)));
+  }).pipe(Effect.scoped),
+);
