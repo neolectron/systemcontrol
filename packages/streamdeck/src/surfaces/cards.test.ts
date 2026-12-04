@@ -133,3 +133,15 @@ it.effect(
       assert.deepStrictEqual(at(100, 98), strip);
     }),
 );
+
+it.effect('a load fills the tile from the bottom, as high as it goes', () =>
+  Effect.gen(function* () {
+    const { at } = yield* draw({
+      face: { title: 'CPU', value: '30 %', fill: 0.3, tone: 'warning' },
+      activity: 'idle',
+    });
+    // Near the bottom: tinted. Near the top: the plain tile.
+    assert.notDeepEqual(at(5, 95), at(5, 5));
+    assert.deepStrictEqual(at(5, 60), at(5, 5));
+  }),
+);

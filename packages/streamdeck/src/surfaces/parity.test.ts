@@ -60,6 +60,14 @@ const fixtures = (image: string) =>
       },
     },
     {
+      surface: 'key:4',
+      size: key,
+      look: {
+        face: { icon: 'cpu', title: 'CPU', value: '62 %', fill: 0.62, tone: 'warning' },
+        activity: 'idle',
+      },
+    },
+    {
       surface: 'dial:0',
       size: segment,
       look: {

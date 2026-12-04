@@ -290,6 +290,7 @@ export const faceView = <M>(h: Html.H<M>, look: Look, size: Size) => {
       'data-tone': face.tone ?? 'neutral',
       ...(art ? { 'data-art': '' } : {}),
       ...(face.gauge ? { 'data-gauge': '' } : {}),
+      ...(face.fill !== undefined ? { 'data-fill': '' } : {}),
       ...(look.note !== undefined ? { 'data-note': '' } : {}),
       ...(face.look !== undefined ? { 'data-look': face.look } : {}),
       style: [
@@ -298,6 +299,9 @@ export const faceView = <M>(h: Html.H<M>, look: Look, size: Size) => {
       ].join(';'),
     })
     .children(
+      // Behind everything else: the level rising from the bottom.
+      face.fill !== undefined &&
+        h.div.class('deck-face-fill').attr('style', `--fill:${face.fill}`).children(),
       art &&
         face.icon !== undefined &&
         // A discreet badge, so the artwork stays visible.

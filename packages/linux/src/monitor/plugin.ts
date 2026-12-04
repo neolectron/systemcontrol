@@ -29,7 +29,7 @@ const CpuSource = Source.make('monitor.cpu', {
     icon: 'cpu',
     title: 'CPU',
     value: `${Math.round(percent)} %`,
-    progress: Math.min(1, percent / 100),
+    fill: Math.min(1, percent / 100),
     tone: load(percent / 100),
   }),
 });
@@ -42,7 +42,7 @@ const MemorySource = Source.make('monitor.memory', {
     icon: 'memory-stick',
     title: 'RAM',
     value: gigabytes(usedBytes),
-    progress: totalBytes > 0 ? usedBytes / totalBytes : 0,
+    fill: totalBytes > 0 ? usedBytes / totalBytes : 0,
     tone: load(totalBytes > 0 ? usedBytes / totalBytes : 0),
   }),
 });
@@ -58,7 +58,7 @@ const GpuSource = Source.make('monitor.gpu', {
           icon: 'microchip',
           title: gpu.watts === null ? 'GPU' : `GPU ${Math.round(gpu.watts)} W`,
           value: `${gpu.busy} %`,
-          progress: gpu.busy / 100,
+          fill: Math.min(1, gpu.busy / 100),
           tone: load(gpu.busy / 100),
         },
 });

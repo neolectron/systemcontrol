@@ -34,6 +34,11 @@ export const Face = Schema.Struct({
   /** 0 to 1, drawn as a bar or an arc. */
   progress: Schema.optional(Schema.Number.check(Schema.isBetween({ minimum: 0, maximum: 1 }))),
   /**
+   * 0 to 1, drawn as the tile's background rising from the bottom in the
+   * tone's colour, like a glass filling: a load such as CPU or memory.
+   */
+  fill: Schema.optional(Schema.Number.check(Schema.isBetween({ minimum: 0, maximum: 1 }))),
+  /**
    * A level drawn as a ring around the icon, 0 to 1. Past `mark` (the
    * nominal level, such as 100 % of a volume that boosts to 200 %) it turns
    * yellow, then red.
@@ -107,5 +112,5 @@ export const panelOf = (face: Face, fallback: string): Panel => ({
   ...(face.icon === undefined ? {} : { icon: face.icon }),
   ...((face.art ?? face.image) === undefined ? {} : { art: face.art ?? face.image }),
   ...(face.tone === undefined ? {} : { tone: face.tone }),
-  ...(face.progress === undefined ? {} : { progress: face.progress }),
+  ...((face.progress ?? face.fill) === undefined ? {} : { progress: face.progress ?? face.fill }),
 });

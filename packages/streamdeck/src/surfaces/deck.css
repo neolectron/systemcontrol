@@ -246,6 +246,20 @@
   background-color: var(--accent);
 }
 
+/* A load rising from the bottom, in the tone's colour, under the icon and text. */
+.deck-face-fill {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: var(--w);
+  height: calc(var(--fill) * var(--h));
+  background-color: var(--accent);
+  opacity: 0.32;
+}
+.deck-face[data-fill] > :not(.deck-face-fill) {
+  position: relative;
+}
+
 .deck-key-empty {
   width: var(--w);
   height: var(--h);
