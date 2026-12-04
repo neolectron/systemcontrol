@@ -1,16 +1,22 @@
 import { assert, describe, it } from '@effect/vitest';
 import { Effect } from 'effect';
-import { Router } from 'effect/ui';
 import { Story } from 'effect/ui/testing';
 import type { Profile } from '../../../profile/Profile.ts';
 import { Selection } from '../../editor/Grid.ts';
 import { DeckDraft, DeckDraftMessage, type DeckDraftShare } from './DeckDraft.ts';
 import { EditorGrid, EditorGridMessage } from './EditorGrid.ts';
 import { Inspector, InspectorMessage } from './Inspector.ts';
-import { Naming, PagesSidebar, PagesSidebarMessage } from './PagesSidebar.ts';
-import { PluginsScreenMessage, PluginsScreenNoDeps } from '../plugins/PluginsScreen.ts';
-import { StudioRoute } from '../routes.ts';
-import { profile, snapshot } from '../../testing/fixtures.ts';
+import { Naming, PageBar, PageBarMessage } from './PageBar.ts';
+import { OpenOnDeck, PageDotsMessage, PageDotsNoDeps, topPages } from './PageDots.ts';
+import { LibraryMessage, LibraryNoDeps, startingInput } from '../library/Library.ts';
+import { findOperation } from '../../editor/Catalogue.ts';
+import { catalogue, profile, snapshot } from '../../testing/fixtures.ts';
+
+const operation = (id: string) => {
+  const found = findOperation(catalogue, id);
+  if (found === undefined) throw new Error(`no ${id} in the fixtures`);
+  return found;
+};
 
 const layout = snapshot().layout;
 const share = (overrides: Partial<DeckDraftShare> = {}): DeckDraftShare => ({
@@ -151,81 +157,149 @@ describe('EditorGrid', () => {
   );
 });
 
-describe('PagesSidebar', () => {
-  it.effect('adds a page and a folder after asking for their names', () =>
+describe('EditorGrid drops', () => {
+  it.effect('an action or source dropped from the library goes on that key or dial', () =>
     Effect.gen(function* () {
-      const s = yield* Story.make(PagesSidebar, {});
+      const s = yield* Story.make(EditorGrid, { layout });
+      s.loaded('catalogue', catalogue);
       s.shared(DeckDraft, share());
-      s.send(PagesSidebarMessage.ClickedNewPage());
-      assert.deepStrictEqual(s.model.naming, Naming.NewPage());
-      assert.strictEqual(s.model.text, 'Page 3');
-      s.send(PagesSidebarMessage.UpdatedName({ text: '  Lights ' }))
-        .send(PagesSidebarMessage.SubmittedName())
-        .sent(DeckDraft, DeckDraftMessage.AddedPage({ name: 'Lights' }));
-      assert.isNull(s.model.naming);
-
-      s.send(PagesSidebarMessage.ClickedNewFolder())
-        .send(PagesSidebarMessage.SubmittedName())
-        .sent(DeckDraft, DeckDraftMessage.AddedFolder({ name: 'New folder' }));
-    }),
-  );
-
-  it.effect('refuses an empty name and Escape cancels', () =>
-    Effect.gen(function* () {
-      const s = yield* Story.make(PagesSidebar, {});
-      s.shared(DeckDraft, share());
-      s.send(PagesSidebarMessage.ClickedRename({ page: 'music' }));
-      assert.strictEqual(s.model.text, 'Music');
-      s.send(PagesSidebarMessage.UpdatedName({ text: '   ' })).send(
-        PagesSidebarMessage.SubmittedName(),
-      );
-      assert.strictEqual(s.model.error, 'Give it a name');
-      s.send(PagesSidebarMessage.PressedNameKey({ key: 'Escape' }));
-      assert.isNull(s.model.naming);
-    }),
-  );
-
-  it.effect('renames, opens and deletes (after confirming) a page', () =>
-    Effect.gen(function* () {
-      const s = yield* Story.make(PagesSidebar, {});
-      s.shared(DeckDraft, share());
-      s.send(PagesSidebarMessage.ClickedRename({ page: 'music' }))
-        .send(PagesSidebarMessage.UpdatedName({ text: 'Tunes' }))
-        .send(PagesSidebarMessage.SubmittedName())
-        .sent(DeckDraft, DeckDraftMessage.RenamedPage({ page: 'music', name: 'Tunes' }));
-      s.send(PagesSidebarMessage.ClickedPage({ page: 'music' })).sent(
+      const target = Selection.Dial({ index: 2 });
+      s.send(EditorGridMessage.DroppedOperation({ id: 'deck.adjust-brightness', target })).sent(
         DeckDraft,
-        DeckDraftMessage.OpenedPage({ page: 'music' }),
+        DeckDraftMessage.Placed({
+          operation: operation('deck.adjust-brightness'),
+          input: {},
+          target,
+        }),
       );
-      s.send(PagesSidebarMessage.ClickedDelete({ page: 'music' }));
-      assert.strictEqual(s.model.deleting, 'music');
-      s.send(PagesSidebarMessage.ClosedConfirm());
-      assert.isNull(s.model.deleting);
-      s.send(PagesSidebarMessage.ClickedDelete({ page: 'music' }))
-        .send(PagesSidebarMessage.ConfirmedDelete())
+      // Its form's defaults come along; an unknown id changes nothing.
+      s.send(
+        EditorGridMessage.DroppedOperation({
+          id: 'demo.lamp',
+          target: Selection.Key({ index: 5 }),
+        }),
+      ).sent(
+        DeckDraft,
+        DeckDraftMessage.Placed({
+          operation: operation('demo.lamp'),
+          input: startingInput(operation('demo.lamp')),
+          target: Selection.Key({ index: 5 }),
+        }),
+      );
+      s.send(
+        EditorGridMessage.DroppedOperation({
+          id: 'gone.away',
+          target: Selection.Key({ index: 5 }),
+        }),
+      ).expectNone();
+    }),
+  );
+});
+
+describe('PageBar', () => {
+  it.effect('adds a folder after asking its name, and refuses an empty one', () =>
+    Effect.gen(function* () {
+      const s = yield* Story.make(PageBar, {});
+      s.shared(DeckDraft, share());
+      s.send(PageBarMessage.ClickedNewFolder());
+      assert.deepStrictEqual(s.model.naming, Naming.NewFolder());
+      s.send(PageBarMessage.UpdatedName({ text: '   ' })).send(PageBarMessage.SubmittedName());
+      assert.strictEqual(s.model.error, 'Give it a name');
+      s.send(PageBarMessage.UpdatedName({ text: '  Lights ' }))
+        .send(PageBarMessage.SubmittedName())
+        .sent(DeckDraft, DeckDraftMessage.AddedFolder({ name: 'Lights' }));
+      assert.isNull(s.model.naming);
+      s.send(PageBarMessage.ClickedNewFolder()).send(
+        PageBarMessage.PressedNameKey({ key: 'Escape' }),
+      );
+      assert.isNull(s.model.naming);
+    }),
+  );
+
+  it.effect('renames and deletes (after confirming) the page being edited', () =>
+    Effect.gen(function* () {
+      const s = yield* Story.make(PageBar, {});
+      s.shared(DeckDraft, share({ page: 'music' }));
+      s.send(PageBarMessage.ClickedRename());
+      assert.strictEqual(s.model.text, 'Music');
+      s.send(PageBarMessage.UpdatedName({ text: 'Tunes' }))
+        .send(PageBarMessage.SubmittedName())
+        .sent(DeckDraft, DeckDraftMessage.RenamedPage({ page: 'music', name: 'Tunes' }));
+      s.send(PageBarMessage.ClickedDelete()).send(PageBarMessage.ClosedConfirm()).expectNone();
+      s.send(PageBarMessage.ClickedDelete())
+        .send(PageBarMessage.ConfirmedDelete())
         .sent(DeckDraft, DeckDraftMessage.RemovedPage({ page: 'music' }));
     }),
   );
 });
 
-describe('PluginsScreen', () => {
-  const route = StudioRoute.Plugins({ search: {} });
+describe('PageDots', () => {
+  const saved = profile as Profile;
 
-  it.effect('opens and closes plugins; the search goes to the URL', () =>
+  it.effect('in Use a dot shows that page on the deck; in Edit it opens it in the editor', () =>
     Effect.gen(function* () {
-      const s = yield* Story.make(PluginsScreenNoDeps, { route });
-      s.keepPending('catalogue');
-      s.send(PluginsScreenMessage.ToggledPlugin({ id: 'demo' })).send(
-        PluginsScreenMessage.ToggledPlugin({ id: 'deck' }),
+      const use = yield* Story.make(PageDotsNoDeps, { mode: 'use', saved, onDeck: 'home' });
+      use.shared(DeckDraft, share());
+      use.send(PageDotsMessage.ClickedPage({ page: 'music' })).expectExact(OpenOnDeck);
+      assert.deepStrictEqual(use.pending[0]?.command.args, { page: 'music' });
+      use.resolve(OpenOnDeck, PageDotsMessage.OpenedOnDeck());
+
+      const edit = yield* Story.make(PageDotsNoDeps, { mode: 'edit', saved, onDeck: 'home' });
+      edit.shared(DeckDraft, share());
+      edit
+        .send(PageDotsMessage.ClickedPage({ page: 'music' }))
+        .sent(DeckDraft, DeckDraftMessage.OpenedPage({ page: 'music' }))
+        .expectNone();
+      edit
+        .send(PageDotsMessage.ClickedAdd())
+        .sent(
+          DeckDraft,
+          DeckDraftMessage.AddedPage({ name: `Page ${topPages(saved).length + 1}` }),
+        );
+    }),
+  );
+
+  it('lists pages but not folders, which their keys open', () => {
+    // The fixture's Music page is opened by a key on Home: a folder.
+    assert.deepStrictEqual(
+      topPages(saved).map((page) => page.id),
+      ['home'],
+    );
+    assert.deepStrictEqual(
+      topPages({
+        ...saved,
+        pages: [...saved.pages, { id: 'two', name: 'Two', keys: {}, dials: {} }],
+      }).map((page) => page.id),
+      ['home', 'two'],
+    );
+  });
+});
+
+describe('Library', () => {
+  it.effect('folds plugins open, searches, opens an item and places it on the deck', () =>
+    Effect.gen(function* () {
+      const s = yield* Story.make(LibraryNoDeps, {});
+      s.loaded('catalogue', catalogue);
+      s.send(LibraryMessage.ToggledPlugin({ id: 'demo' })).send(
+        LibraryMessage.ToggledPlugin({ id: 'deck' }),
       );
       assert.deepStrictEqual(s.model.open, ['demo', 'deck']);
-      s.send(PluginsScreenMessage.ToggledPlugin({ id: 'demo' }));
+      s.send(LibraryMessage.ToggledPlugin({ id: 'demo' }));
       assert.deepStrictEqual(s.model.open, ['deck']);
-      s.send(PluginsScreenMessage.UpdatedSearch({ text: 'lamp' }));
-      assert.strictEqual(s.pending[0]?.command.name, 'effect/ui/Router/PatchSearch');
-      s.expectExact(Router.PatchSearch);
-      assert.deepInclude(s.pending[0]?.command.args, { route, patch: { q: 'lamp' } });
-      s.resolve(Router.PatchSearch, 'navigated');
+      s.send(LibraryMessage.UpdatedSearch({ text: 'lamp' }));
+      assert.strictEqual(s.model.text, 'lamp');
+      s.send(LibraryMessage.ToggledOperation({ id: 'demo.toggle' }));
+      assert.strictEqual(s.model.expanded, 'demo.toggle');
+      s.send(LibraryMessage.ToggledOperation({ id: 'demo.toggle' }));
+      assert.isNull(s.model.expanded);
+      s.send(LibraryMessage.ClickedPlace({ id: 'deck.set-brightness' })).sent(
+        DeckDraft,
+        DeckDraftMessage.Placed({
+          operation: operation('deck.set-brightness'),
+          input: startingInput(operation('deck.set-brightness')),
+          target: null,
+        }),
+      );
     }),
   );
 });

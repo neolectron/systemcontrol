@@ -19,7 +19,6 @@ export const HeaderMessage = UiSchema.TaggedEnum({
 
 const sections = [
   { tag: 'Deck', label: 'Deck', icon: 'layout-grid', href: () => StudioRoute.Deck.href() },
-  { tag: 'Plugins', label: 'Plugins', icon: 'blocks', href: () => StudioRoute.Plugins.href() },
   {
     tag: 'Activity',
     label: 'Activity',

@@ -1,7 +1,7 @@
 import { pretty } from '@systemcontrol/core/contract/Json.ts';
 import { Operation } from '@systemcontrol/core/registry/Registry.ts';
 import { Effect, Layer, Schema } from 'effect';
-import { Command, Component, Router, UiSchema } from 'effect/ui';
+import { Command, Component, UiSchema } from 'effect/ui';
 import { Html } from 'effect/ui/html';
 import { ToastProvider } from 'effect/ui/kit';
 import { describeProblem, formFields, initial, problems } from '../../editor/Forms.ts';
@@ -11,9 +11,6 @@ import { InputForm } from '../components/InputForm.ts';
 import { toast } from '../components/Toasts.ts';
 import { Button, DangerBadge, Icon, operationIcon } from '../components/ui.ts';
 import { DeckDraft, DeckDraftMessage } from '../deck/DeckDraft.ts';
-import { StudioRoute } from '../routes.ts';
-
-const Navigation = Router.navigable(StudioRoute);
 
 export const Result = UiSchema.TaggedEnum({
   Succeeded: { output: Schema.Json },
@@ -86,10 +83,8 @@ export const ActionCardNoDeps = Html.component({
       case 'ClickedAddToDeck':
         return $.send(
           DeckDraft,
-          DeckDraftMessage.PlacedAction({
-            binding: { action: operation.id, input: $.model.input },
-          }),
-        ).run(Navigation.Deck.push({ search: { mode: 'edit' } }).pipe(Command.asNoop));
+          DeckDraftMessage.Placed({ operation, input: $.model.input, target: null }),
+        );
       case 'SucceededRunAction':
         return $.evolve({ result: Result.Succeeded({ output: message.output }) }).send(
           ToastProvider,

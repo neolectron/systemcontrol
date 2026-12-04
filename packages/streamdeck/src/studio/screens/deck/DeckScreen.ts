@@ -11,9 +11,14 @@ import { page } from '../../../profile/Profile.ts';
 import { DeckMirror } from './DeckMirror.ts';
 import { EditorGrid } from './EditorGrid.ts';
 import { Inspector } from './Inspector.ts';
-import { PagesSidebar } from './PagesSidebar.ts';
+import { Library } from '../library/Library.ts';
+import { PageBar } from './PageBar.ts';
+import { PageDots } from './PageDots.ts';
 
 const DeckRoute = StudioRoute.subset(['Deck']);
+
+/** The share of the window's height the deck takes. */
+export const deckShare = 0.62;
 
 const DeckScreenMessage = UiSchema.TaggedEnum({ MeasuredRoom: { room: Room } });
 
@@ -27,8 +32,10 @@ const modes: ReadonlyArray<{
 ];
 
 /**
- * The deck, used or edited. Use mirrors the device live: the same deck view
- * the hardware runs, so a click is a press. Edit works on the draft profile.
+ * The deck, laid out like the official app: the deck with its pages under
+ * it, the inspector below, the library on the right. Use mirrors the device
+ * live (a click is a press, a right-click edits); Edit works on the draft
+ * (a click selects, library items drop onto keys and dials).
  */
 export const DeckScreenNoDeps = Html.component({
   name: 'DeckScreen',
@@ -68,41 +75,42 @@ export const DeckScreenNoDeps = Html.component({
           .class('screen-hint')
           .children(
             mode === 'use'
-              ? 'Click, hold or double-click keys. Scroll or drag knobs, hold to push-turn. Tap, hold or swipe the screen.'
-              : 'Click a key or dial to edit it. Changes stay in a draft until you save.',
+              ? 'Click, hold or double-click like on the deck; drag or scroll knobs. Right-click anything to edit it.'
+              : 'Click a key or dial to edit it, or drag an action onto it. Changes stay in a draft until you save.',
           ),
       ),
       AsyncResult.match(h.queries.snapshot, {
         onInitial: () => h.p.class('muted').children('Connecting to the deck engine…'),
         onFailure: () =>
           Notice(h, 'danger', 'The deck engine is unreachable. Is systemcontrol running?'),
-        // One page for both modes: only the deck in the middle changes, live
-        // or editable, at the same place and size.
-        onSuccess: ({ value: { layout, profile, navigation } }) =>
-          h.div.class('editor').children(
-            PagesSidebar(h, {}),
-            h.div
-              .key('canvas')
-              .class('editor-canvas')
-              .onMount(measure)
-              .children(
-                h.div
-                  .class(mode === 'use' ? 'live-deck' : 'editing-deck')
-                  .style({ zoom: String(fit(model.room, geometry(layout))) })
-                  .children(
-                    mode === 'use'
-                      ? DeckMirror(h, {
-                          props: {
-                            layout,
-                            page: page(profile, navigation).id,
-                            zoom: fit(model.room, geometry(layout)),
-                          },
-                        })
-                      : EditorGrid(h, { props: { layout } }),
-                  ),
-              ),
-            Inspector(h, { props: { layout } }),
-          ),
+        onSuccess: ({ value: { layout, profile, navigation } }) => {
+          const onDeck = page(profile, navigation).id;
+          // Room under the deck for its pages and the top of the inspector, as in the official app.
+          const zoom = fit(model.room, geometry(layout), deckShare);
+          return h.div.class('workspace').children(
+            h.div.class('workspace-main').children(
+              h.div
+                .key('canvas')
+                .class('editor-canvas')
+                .onMount(measure)
+                .children(
+                  h.div
+                    .class(mode === 'use' ? 'live-deck' : 'editing-deck')
+                    .style({ zoom: String(zoom) })
+                    .children(
+                      mode === 'use'
+                        ? DeckMirror(h, { props: { layout, page: onDeck, zoom } })
+                        : EditorGrid(h, { props: { layout } }),
+                    ),
+                ),
+              PageDots(h, { props: { mode, saved: profile, onDeck } }),
+              h.div
+                .class('workspace-details')
+                .children(PageBar(h, {}), Inspector(h, { props: { layout } })),
+            ),
+            Library(h, {}),
+          );
+        },
       }),
     );
   },

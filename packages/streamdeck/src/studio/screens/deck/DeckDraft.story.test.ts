@@ -1,5 +1,5 @@
 import { assert, describe, it } from '@effect/vitest';
-import { Effect } from 'effect';
+import { Effect, type Schema } from 'effect';
 import { ToastProvider } from 'effect/ui/kit';
 import { Story } from 'effect/ui/testing';
 import type { Profile } from '../../../profile/Profile.ts';
@@ -7,10 +7,18 @@ import * as Ops from '../../editor/ProfileOps.ts';
 import { toast } from '../components/Toasts.ts';
 import { Selection } from '../../editor/Grid.ts';
 import { DeckDraft, DeckDraftMessage, SaveProfile, dirty } from './DeckDraft.ts';
-import { profile, snapshot } from '../../testing/fixtures.ts';
+import { findOperation } from '../../editor/Catalogue.ts';
+import { catalogue, profile, snapshot } from '../../testing/fixtures.ts';
 
 const toggle = { action: 'demo.toggle', input: {} };
 const brightness = { action: 'deck.set-brightness', input: { percent: 40 } };
+
+/** The draft's `Placed` for a catalogue operation by id. */
+const Placed = (id: string, input: Schema.Json, target: Selection | null) => {
+  const operation = findOperation(catalogue, id);
+  if (operation === undefined) throw new Error(`no ${id} in the fixtures`);
+  return DeckDraftMessage.Placed({ operation, input, target });
+};
 
 const loaded = Effect.gen(function* () {
   const s = yield* Story.make(DeckDraft, {});
@@ -109,23 +117,30 @@ describe('DeckDraft', () => {
     }),
   );
 
-  it.effect('placing an action fills the selected key, else the first empty one', () =>
+  it.effect('placing puts an operation on the target, the selection or the first empty key', () =>
     Effect.gen(function* () {
       const s = yield* loaded;
-      s.send(DeckDraftMessage.PlacedAction({ binding: brightness }));
-      assert.deepStrictEqual(Ops.findPage(s.model.draft as Profile, 'home')?.keys['2'], {
-        tap: brightness,
-      });
+      const home = () => Ops.findPage(s.model.draft as Profile, 'home');
+      s.send(Placed('deck.set-brightness', { percent: 40 }, null));
+      assert.deepStrictEqual(home()?.keys['2'], { tap: brightness });
       assert.deepStrictEqual(s.model.selection, Selection.Key({ index: 2 }));
 
       s.send(DeckDraftMessage.SelectedSurface({ selection: Selection.Key({ index: 1 }) }));
-      s.send(DeckDraftMessage.PlacedAction({ binding: toggle }));
+      s.send(Placed('demo.toggle', {}, null));
       // The folder key keeps its label and icon; its tap is replaced.
-      assert.deepStrictEqual(Ops.findPage(s.model.draft as Profile, 'home')?.keys['1'], {
-        label: 'Music',
-        icon: 'folder',
-        tap: toggle,
+      assert.deepStrictEqual(home()?.keys['1'], { label: 'Music', icon: 'folder', tap: toggle });
+
+      // On a dial: an action taking a delta turns, another presses; a source is shown.
+      s.send(Placed('deck.adjust-brightness', {}, Selection.Dial({ index: 4 })));
+      assert.deepStrictEqual(home()?.dials['4']?.turn, {
+        action: 'deck.adjust-brightness',
+        input: {},
       });
+      s.send(Placed('demo.toggle', {}, Selection.Dial({ index: 4 })));
+      assert.deepStrictEqual(home()?.dials['4']?.press, toggle);
+      s.send(Placed('demo.lamp', {}, Selection.Key({ index: 6 })));
+      assert.deepStrictEqual(home()?.keys['6'], { show: { operation: 'demo.lamp', input: {} } });
+      assert.deepStrictEqual(s.model.selection, Selection.Key({ index: 6 }));
     }),
   );
 
@@ -135,7 +150,7 @@ describe('DeckDraft', () => {
       for (let index = 2; index < 8; index++)
         s.send(DeckDraftMessage.ReplacedKey({ page: 'home', index, tile: { tap: toggle } }));
       const before = s.model.draft;
-      s.send(DeckDraftMessage.PlacedAction({ binding: brightness }));
+      s.send(Placed('deck.set-brightness', { percent: 40 }, null));
       s.sent(
         ToastProvider,
         toast(

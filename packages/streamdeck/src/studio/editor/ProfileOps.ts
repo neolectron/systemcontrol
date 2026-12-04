@@ -1,4 +1,6 @@
 import { Schema } from 'effect';
+import type { Operation } from '@systemcontrol/core/registry/Registry.ts';
+import { formFields } from './Forms.ts';
 import type { Binding, Dial, Page, Profile, Tile } from '../../profile/Profile.ts';
 
 /**
@@ -220,3 +222,29 @@ export const removePage = (profile: Profile, id: string): Profile => {
 
 /** The name of the page a binding opens, for labels and breadcrumbs. */
 export const pageName = (profile: Profile, id: string): string => findPage(profile, id)?.name ?? id;
+
+/**
+ * The gesture an operation dropped on a surface binds: a source is shown; an
+ * action is a key's tap, a dial's turn when it takes a `delta`, else its press.
+ */
+export const slotFor = (operation: Operation, surface: 'Key' | 'Dial') =>
+  operation.kind === 'source'
+    ? ('show' as const)
+    : surface === 'Key'
+      ? ('tap' as const)
+      : formFields(operation.input).some((field) => field.name === 'delta')
+        ? ('turn' as const)
+        : ('press' as const);
+
+/** A surface with `operation` (and its `input`) bound where `slotFor` says. */
+export const place = <A extends Tile | Dial>(
+  surface: A | undefined,
+  operation: Operation,
+  input: Schema.Json,
+  kind: 'Key' | 'Dial',
+): A => {
+  const slot = slotFor(operation, kind);
+  return slot === 'show'
+    ? assign(surface, 'show' as keyof A, { operation: operation.id, input } as A[keyof A])
+    : assign(surface, slot as keyof A, { action: operation.id, input } as A[keyof A]);
+};

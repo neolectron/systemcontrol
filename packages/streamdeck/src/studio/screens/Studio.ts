@@ -9,7 +9,6 @@ import { DeckStyleSheet } from './DeckStyleSheet.ts';
 import { DeckDraft, DeckDraftLayer } from './deck/DeckDraft.ts';
 import { DeckScreen } from './deck/DeckScreen.ts';
 import { Header } from './Header.ts';
-import { PluginsScreen } from './plugins/PluginsScreen.ts';
 import { StudioRoute } from './routes.ts';
 import { SettingsScreen } from './settings/SettingsScreen.ts';
 
@@ -56,11 +55,6 @@ export const StudioNoDeps = Html.component({
                   StudioRoute.match(route, {
                     Deck: (deck) =>
                       DeckScreen(h, { key: StudioRoute.printPath(deck), props: { route: deck } }),
-                    Plugins: (plugins) =>
-                      PluginsScreen(h, {
-                        key: StudioRoute.printPath(plugins),
-                        props: { route: plugins },
-                      }),
                     Activity: (activity) =>
                       ActivityScreen(h, {
                         key: StudioRoute.printPath(activity),

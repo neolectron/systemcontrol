@@ -9,6 +9,8 @@ import { SurfaceNode, type SurfaceChange } from '../../../surfaces/Surface.ts';
 import { Input, Layout } from '../../../device/Device.ts';
 import { StudioClient } from '../../rpc/StudioClient.ts';
 import { StudioSurfaces } from '../../rpc/Queries.ts';
+import { Selection } from '../../editor/Grid.ts';
+import { DeckDraft, DeckDraftMessage } from './DeckDraft.ts';
 
 /** A press on a knob that hasn't moved this long is held down, as the real knob would be. */
 const pressAfter = '150 millis';
@@ -28,9 +30,15 @@ export const MirrorMessage = UiSchema.TaggedEnum({
   ReleasedScreen: { x: Schema.Number },
   CancelledScreen: {},
   ElapsedScreenHold: {},
-  LongPressedScreen: {},
+  /** A right-click: open this surface in the inspector instead of pressing it. */
+  RightClicked: {},
+  InspectedKey: { index: Schema.Int },
+  InspectedDial: { index: Schema.Int },
   Sent: {},
 });
+
+/** What a knob or a screen segment tells the deck: it was right-clicked. */
+export const MirrorEvents = UiSchema.TaggedEnum({ Inspected: {} });
 
 /** Input for the engine, exactly as the device would report it. */
 export class SendInput extends Command.Service<SendInput>()('studio/SendInput', {
@@ -117,6 +125,7 @@ export const MirrorKnob = Html.component({
   }),
   model: Schema.Struct({ phase: KnobPhase, presses: Schema.Int }),
   message: MirrorMessage,
+  events: MirrorEvents,
 }).make({
   init: () => ({ phase: { _tag: 'Idle' }, presses: 0 }),
   update: ($, message) => {
@@ -151,6 +160,8 @@ export const MirrorKnob = Html.component({
               ? [send({ _tag: 'DialUp', dial })]
               : []),
         );
+      case 'RightClicked':
+        return $.emit(MirrorEvents.Inspected());
       case 'TurnedKnob':
         return $.model.phase._tag === 'Waiting' ? $.model : $.run(send(turn(message.steps)));
       default:
@@ -183,6 +194,7 @@ export const MirrorKnob = Html.component({
         },
       )
       .on('pointermove', ({ y }) => MirrorMessage.MovedKnob({ y }))
+      .on('contextmenu', MirrorMessage.RightClicked(), { preventDefault: true })
       .on('pointerup', MirrorMessage.ReleasedKnob())
       .on('pointercancel', MirrorMessage.ReleasedKnob())
       .on(
@@ -222,6 +234,7 @@ export const MirrorScreen = Html.component({
   }),
   model: Schema.Struct({ start: Schema.NullOr(Schema.Number), presses: Schema.Int }),
   message: MirrorMessage,
+  events: MirrorEvents,
 }).make({
   init: () => ({ start: null, presses: 0 }),
   update: ($, message) => {
@@ -248,8 +261,11 @@ export const MirrorScreen = Html.component({
       }
       case 'ElapsedScreenHold':
         return $.model.start === null ? $.model : $.evolve({ start: null }).run(send(tap(true)));
-      case 'LongPressedScreen':
-        return $.evolve({ start: null }).run(send(tap(true)));
+      case 'RightClicked':
+        // A panel isn't a dial: there is nothing of it to edit.
+        return $.props.surface.startsWith('dial:')
+          ? $.evolve({ start: null }).emit(MirrorEvents.Inspected())
+          : $.evolve({ start: null });
       case 'CancelledScreen':
         return $.evolve({ start: null });
       default:
@@ -282,7 +298,7 @@ export const MirrorScreen = Html.component({
       )
       .on('pointerup', ({ x }) => MirrorMessage.ReleasedScreen({ x }))
       .on('pointercancel', MirrorMessage.CancelledScreen())
-      .on('contextmenu', MirrorMessage.LongPressedScreen(), { preventDefault: true })
+      .on('contextmenu', MirrorMessage.RightClicked(), { preventDefault: true })
       .on('keydown', ({ key, repeat }) =>
         (key === 'Enter' || key === ' ') && !repeat
           ? MirrorMessage.PressedScreen({ x: 0 })
@@ -309,12 +325,26 @@ export const DeckMirrorNoDeps = Html.component({
   queries: { surfaces: { query: StudioSurfaces, args: () => ({}) } },
 }).make({
   init: () => null,
-  update: ($, message) =>
-    message._tag === 'PressedKey'
-      ? $.run(send({ _tag: 'KeyDown', key: message.index }))
-      : message._tag === 'ReleasedKey'
-        ? $.run(send({ _tag: 'KeyUp', key: message.index }))
-        : $.model,
+  update: ($, message) => {
+    // Right-click edits: the page the deck shows, the surface in the inspector.
+    const inspect = (selection: Selection) =>
+      $.send(DeckDraft, DeckDraftMessage.OpenedPage({ page: $.props.page })).send(
+        DeckDraft,
+        DeckDraftMessage.SelectedSurface({ selection }),
+      );
+    switch (message._tag) {
+      case 'PressedKey':
+        return $.run(send({ _tag: 'KeyDown', key: message.index }));
+      case 'ReleasedKey':
+        return $.run(send({ _tag: 'KeyUp', key: message.index }));
+      case 'InspectedKey':
+        return inspect(Selection.Key({ index: message.index }));
+      case 'InspectedDial':
+        return inspect(Selection.Dial({ index: message.index }));
+      default:
+        return $.model;
+    }
+  },
   view: (h) => {
     const { layout, page, zoom } = h.props;
     const g = geometry(layout);
@@ -344,6 +374,7 @@ export const DeckMirrorNoDeps = Html.component({
           },
         )
         .on('pointerup', MirrorMessage.ReleasedKey({ index }))
+        .on('contextmenu', MirrorMessage.InspectedKey({ index }), { preventDefault: true })
         .on('pointercancel', MirrorMessage.ReleasedKey({ index }))
         .on(
           'keydown',
@@ -388,6 +419,7 @@ export const DeckMirrorNoDeps = Html.component({
                 ? false
                 : MirrorScreen(h, {
                     key: `dial:${dial}`,
+                    onEmit: { Inspected: () => MirrorMessage.InspectedDial({ index: dial }) },
                     props: {
                       surface: `dial:${dial}`,
                       from: dial,
@@ -402,6 +434,7 @@ export const DeckMirrorNoDeps = Html.component({
             Array.from({ length: layout.dials }, (_, dial) =>
               MirrorKnob(h, {
                 key: `knob:${dial}`,
+                onEmit: { Inspected: () => MirrorMessage.InspectedDial({ index: dial }) },
                 props: { dial, zoom, node: nodeOf(surfaces, `knob:${dial}`) },
               }),
             ),

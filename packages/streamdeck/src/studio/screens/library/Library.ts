@@ -1,0 +1,155 @@
+import type { Operation } from '@systemcontrol/core/registry/Registry.ts';
+import { Option, Schema } from 'effect';
+import { AsyncResult } from 'effect/reactivity';
+import { Component, UiSchema } from 'effect/ui';
+import { Html } from 'effect/ui/html';
+import { findOperation, searchPlugins, type PluginMatch } from '../../editor/Catalogue.ts';
+import { formFields, initial } from '../../editor/Forms.ts';
+import { StudioCatalogue } from '../../rpc/Queries.ts';
+import { Icon, IconButton, Notice, operationIcon } from '../components/ui.ts';
+import { DeckDraft, DeckDraftMessage } from '../deck/DeckDraft.ts';
+import { ActionCard } from './ActionCard.ts';
+import { SourceCard } from './SourceCard.ts';
+
+/** The drag type of a library item: its operation id. */
+export const operationDrag = 'application/x-deck-operation';
+
+/** What a dropped or placed operation starts with: its form's defaults. */
+export const startingInput = (operation: Operation) => initial(formFields(operation.input));
+
+export const LibraryMessage = UiSchema.TaggedEnum({
+  UpdatedSearch: { text: Schema.String },
+  ToggledPlugin: { id: Schema.String },
+  ToggledOperation: { id: Schema.String },
+  ClickedPlace: { id: Schema.String },
+});
+
+/**
+ * Every plugin's actions and sources, as the official app's right column:
+ * a search, plugins that fold open, and items to drag onto a key or a dial
+ * (or place on the selection with +). An item opens to run the action or
+ * watch the source.
+ */
+export const LibraryNoDeps = Html.component({
+  name: 'Library',
+  model: Schema.Struct({
+    text: Schema.String,
+    open: Schema.Array(Schema.String),
+    expanded: Schema.NullOr(Schema.String),
+  }),
+  message: LibraryMessage,
+  queries: { catalogue: { query: StudioCatalogue, args: () => ({}) } },
+}).make({
+  init: () => ({ text: '', open: [], expanded: null }),
+  update: {
+    UpdatedSearch: ($, { text }) => $.evolve({ text }),
+    ToggledPlugin: ($, { id }) =>
+      $.evolve({
+        open: (open) => (open.includes(id) ? open.filter((other) => other !== id) : [...open, id]),
+      }),
+    ToggledOperation: ($, { id }) =>
+      $.evolve({ expanded: (expanded) => (expanded === id ? null : id) }),
+    ClickedPlace: ($, { id }) => {
+      const catalogue = Option.getOrElse(AsyncResult.value($.queries.catalogue), () => []);
+      const operation = findOperation(catalogue, id);
+      return operation === undefined
+        ? $.model
+        : $.send(
+            DeckDraft,
+            DeckDraftMessage.Placed({ operation, input: startingInput(operation), target: null }),
+          );
+    },
+  },
+  view: (h, model) => {
+    const searchId = h.id('search');
+    const searching = model.text.trim() !== '';
+    const item = (operation: Operation) => {
+      const expanded = model.expanded === operation.id;
+      const bodyId = h.id(`op-${operation.id}`);
+      return h.li
+        .key(operation.id)
+        .class('library-item', expanded && 'is-open')
+        .attrs({ 'data-operation': operation.id, title: operation.description })
+        .draggable({ [operationDrag]: operation.id }, { effectAllowed: 'copy' })
+        .children(
+          h.div.class('library-row').children(
+            h.span
+              .class('library-item-icon')
+              .children(Icon(h, operation.icon ?? operationIcon(operation), 16)),
+            h.span.class('library-item-title').children(operation.title),
+            IconButton(h, 'plus', `Put ${operation.title} on the deck`).on(
+              'click',
+              LibraryMessage.ClickedPlace({ id: operation.id }),
+            ),
+            IconButton(
+              h,
+              expanded ? 'chevron-up' : 'chevron-down',
+              operation.kind === 'action' ? `Try ${operation.title}` : `Watch ${operation.title}`,
+            )
+              .attrs({ 'aria-expanded': `${expanded}`, 'aria-controls': bodyId })
+              .on('click', LibraryMessage.ToggledOperation({ id: operation.id })),
+          ),
+          expanded &&
+            h.div
+              .class('library-item-body')
+              .attr('id', bodyId)
+              .children(
+                operation.kind === 'action'
+                  ? ActionCard(h, { key: operation.id, props: { operation } })
+                  : SourceCard(h, { key: operation.id, props: { operation } }),
+              ),
+        );
+    };
+    const plugin = ({ plugin: info, actions, sources }: PluginMatch) => {
+      const open = searching || model.open.includes(info.id);
+      const bodyId = h.id(`plugin-${info.id}`);
+      return h.section
+        .key(info.id)
+        .class('library-plugin', open && 'is-open')
+        .children(
+          h.h3.class('library-plugin-heading').children(
+            h.button
+              .attrs({ type: 'button', 'aria-expanded': `${open}`, 'aria-controls': bodyId })
+              .class('library-plugin-toggle')
+              .on('click', LibraryMessage.ToggledPlugin({ id: info.id }))
+              .children(
+                Icon(h, open ? 'chevron-down' : 'chevron-right', 14),
+                Icon(h, info.icon ?? 'blocks', 16),
+                h.span.class('library-plugin-title').children(info.title),
+              ),
+          ),
+          open &&
+            h.ul
+              .class('library-items')
+              .attr('id', bodyId)
+              .children([...actions, ...sources].map(item)),
+        );
+    };
+    return h.aside
+      .class('library')
+      .attr('aria-label', 'Library')
+      .children(
+        h.div.class('search', 'library-search').children(
+          h.label.class('sr-only').attr('for', searchId).children('Search actions and sources'),
+          Icon(h, 'search', 16),
+          h.input
+            .class('input')
+            .attrs({ id: searchId, type: 'search', placeholder: 'Search' })
+            .value(model.text)
+            .on('input', ({ value }) => LibraryMessage.UpdatedSearch({ text: value })),
+        ),
+        AsyncResult.match(h.queries.catalogue, {
+          onInitial: () => h.p.class('muted').children('Loading plugins…'),
+          onFailure: () => Notice(h, 'danger', 'The deck engine is unreachable.'),
+          onSuccess: ({ value }) => {
+            const found = searchPlugins(value, model.text);
+            return found.length === 0
+              ? h.p.class('muted', 'library-empty').children('Nothing matches.')
+              : h.div.class('library-plugins').children(found.map(plugin));
+          },
+        }),
+      );
+  },
+});
+
+export const Library = LibraryNoDeps.pipe(Component.provide(StudioCatalogue.layer));

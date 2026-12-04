@@ -229,9 +229,26 @@ it.live(
         yield* see('the save bar goes away', Locator.text('Saved'));
         yield* play.expect(Locator.text('Unsaved changes')).toBeAbsent();
 
+        // ── An action dragged from the library onto a key, as in the official app.
+        yield* play.click(HtmlLocator.role('button', { name: 'Demo' }));
+        yield* play.drop(HtmlLocator.role('gridcell', { name: 'Key 6, empty' }), {
+          data: { 'application/x-deck-operation': 'demo.toggle' },
+        });
+        yield* see(
+          'the inspector shows the dropped key',
+          HtmlLocator.role('heading', { name: 'Key 6' }),
+        );
+        yield* play.click(HtmlLocator.role('button', { name: 'Save' }));
+        yield* until(
+          'the dropped action is saved',
+          () =>
+            Effect.runSync(state.profile.get.pipe(Effect.orDie)).pages[0]?.keys['5']?.tap
+              ?.action === 'demo.toggle',
+        );
+
         // ── A folder, opened from the device; the browser follows.
         yield* play.click(HtmlLocator.role('gridcell', { name: 'Key 4, empty' }));
-        yield* play.click(HtmlLocator.role('button', { name: /Folder/ }));
+        yield* play.click(HtmlLocator.role('button', { name: /New folder/ }));
         yield* play.type(HtmlLocator.role('textbox', { name: 'New folder name' }), 'Lights');
         yield* play.click(HtmlLocator.role('button', { name: 'Add' }));
         yield* play.click(HtmlLocator.role('button', { name: 'Save' }));
@@ -242,6 +259,14 @@ it.live(
         );
 
         yield* follow('Use', StudioRoute.Deck.href());
+        // In Use, a right-click edits instead of pressing.
+        const toggledBefore = Effect.runSync(Ref.get(toggles));
+        yield* play.fire(Locator.attr('data-mirror', 'key:0'), 'contextmenu', {});
+        yield* see(
+          'a right-click opens the key in the inspector',
+          HtmlLocator.role('heading', { name: 'Key 1' }),
+        );
+        assert.strictEqual(Effect.runSync(Ref.get(toggles)), toggledBefore);
         yield* mock.input({ _tag: 'KeyDown', key: 3 });
         yield* mock.input({ _tag: 'KeyUp', key: 3 });
         yield* until(

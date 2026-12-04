@@ -4,7 +4,8 @@ import { Command, UiSchema } from 'effect/ui';
 import { Html } from 'effect/ui/html';
 import { ToastProvider } from 'effect/ui/kit';
 import type { Snapshot } from '../../../surfaces/DeckBackend.ts';
-import { Binding, Dial, Profile, Tile } from '../../../profile/Profile.ts';
+import { Operation } from '@systemcontrol/core/registry/Registry.ts';
+import { Dial, Profile, Tile } from '../../../profile/Profile.ts';
 import { StudioSnapshot } from '../../rpc/Queries.ts';
 import { keyCount } from '../../../device/Device.ts';
 import { Selection } from '../../editor/Grid.ts';
@@ -23,7 +24,8 @@ export const DeckDraftMessage = UiSchema.TaggedEnum({
   AddedFolder: { name: Schema.String },
   RenamedPage: { page: Schema.String, name: Schema.String },
   RemovedPage: { page: Schema.String },
-  PlacedAction: { binding: Binding },
+  /** An operation put on a surface: `target`, else the selected key, else the first empty one. */
+  Placed: { operation: Operation, input: Schema.Json, target: Schema.NullOr(Selection) },
   RequestedSave: {},
   RequestedDiscard: {},
   RequestedReload: {},
@@ -128,7 +130,7 @@ const DeckDraftDef = Html.component({
       'AddedFolder',
       'RenamedPage',
       'RemovedPage',
-      'PlacedAction',
+      'Placed',
       'RequestedSave',
       'RequestedDiscard',
       'RequestedReload',
@@ -214,13 +216,14 @@ export const DeckDraft = DeckDraftDef.make({
         ? $.model
         : $.set(edit($.model, (draft) => Ops.renamePage(draft, page, name.trim()))),
     RemovedPage: ($, { page }) => $.set(edit($.model, (draft) => Ops.removePage(draft, page))),
-    PlacedAction: ($, { binding }) => {
+    Placed: ($, { operation, input, target }) => {
       const { draft, page, selection } = $.model;
       const current = draft === null ? undefined : Ops.findPage(draft, page);
       if (draft === null || current === undefined) return $.model;
-      const index =
-        selection?._tag === 'Key' ? selection.index : Ops.firstEmptyKey(current, keyTotal($));
-      if (index === undefined)
+      const empty = Ops.firstEmptyKey(current, keyTotal($));
+      const at =
+        target ?? selection ?? (empty === undefined ? undefined : Selection.Key({ index: empty }));
+      if (at === undefined)
         return $.send(
           ToastProvider,
           toast(
@@ -230,11 +233,17 @@ export const DeckDraft = DeckDraftDef.make({
             'Select a key to replace, or open another page.',
           ),
         );
-      const tile = Ops.assign(current.keys[String(index)], 'tap', binding);
-      return $.set({
-        ...settle($.model, Ops.setKey(draft, page, index, tile)),
-        selection: Selection.Key({ index }),
-      });
+      const key = String(at.index);
+      const next =
+        at._tag === 'Key'
+          ? Ops.setKey(draft, page, at.index, Ops.place(current.keys[key], operation, input, 'Key'))
+          : Ops.setDial(
+              draft,
+              page,
+              at.index,
+              Ops.place(current.dials[key], operation, input, 'Dial'),
+            );
+      return $.set({ ...settle($.model, next), selection: at });
     },
     RequestedSave: ($) =>
       $.model.draft === null || !dirty($.model)

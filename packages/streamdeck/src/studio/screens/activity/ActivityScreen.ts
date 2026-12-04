@@ -130,7 +130,7 @@ export const ActivityScreenNoDeps = Html.component({
             ? EmptyState(h, {
                 icon: 'list-checks',
                 title: outcome === undefined ? 'Nothing has run yet' : 'No runs match this filter',
-                text: 'Press a key, turn a dial or run an action from Plugins; each run shows up here.',
+                text: 'Press a key, turn a dial or run an action from the library; each run shows up here.',
               })
             : h.table
                 .class('activity-table')

@@ -52,8 +52,7 @@
   --mono: ui-monospace, 'JetBrains Mono', 'Liberation Mono', monospace;
   --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
   --header-height: 56px;
-  --inspector-width: 360px;
-  --sidebar-width: 200px;
+  --library-width: 320px;
 }
 
 * {
@@ -825,19 +824,23 @@ textarea.input {
 
 /* ── Deck: edit ────────────────────────────────────────────────────── */
 
-.editor {
+.workspace {
   display: grid;
-  grid-template-columns: var(--sidebar-width) minmax(0, 1fr) var(--inspector-width);
-  gap: var(--space-4);
+  grid-template-columns: minmax(0, 1fr) var(--library-width);
+  gap: var(--space-5);
   align-items: start;
+}
+.workspace-main {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
 }
 
 .editor-canvas {
   display: flex;
   justify-content: center;
   min-width: 0;
-  position: sticky;
-  top: calc(var(--header-height) + var(--space-5));
 }
 
 .editor-grid {
@@ -907,88 +910,70 @@ textarea.input {
   padding: var(--space-6);
 }
 
-/* Pages */
+/* Pages: dots under the deck, the edited page above the inspector */
 
-.pages {
+.page-dots {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: var(--space-2);
+}
+.page-dot {
+  min-width: 28px;
+  height: 28px;
+  padding: 0 var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--muted);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.page-dot:hover {
+  color: var(--text);
+}
+.page-dot[aria-current='page'] {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-text, #fff);
+}
+.page-folder {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 2px var(--space-3);
+  border-radius: 999px;
+  background: var(--surface-2, var(--surface));
+  color: var(--text);
+  font-size: 13px;
+}
+.workspace-details {
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
-  padding: var(--space-3);
   border: 1px solid var(--border);
   border-radius: var(--radius-l);
   background: var(--surface);
 }
-.pages-title {
-  padding: 0 var(--space-1);
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--faint);
-}
-.page-list {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.page-item {
+.page-bar {
   display: flex;
   align-items: center;
-  border-radius: var(--radius-s);
+  gap: var(--space-3);
+  min-height: 44px;
+  padding: var(--space-2) var(--space-4);
+  border-bottom: 1px solid var(--border);
 }
-.page-item:hover,
-.page-item:focus-within {
-  background: var(--surface-2);
-}
-.page-item.is-current {
-  background: var(--accent-soft);
-}
-.page-button {
-  display: flex;
+.page-bar-name {
+  display: inline-flex;
   align-items: center;
   gap: var(--space-2);
-  flex: 1;
-  min-width: 0;
-  height: 32px;
-  padding: 0 var(--space-2);
-  border: 0;
-  background: none;
-  color: var(--muted);
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-.page-item.is-current .page-button {
-  color: var(--accent);
   font-weight: 600;
 }
-.page-name {
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-.page-tools {
+.page-bar-tools {
+  margin-left: auto;
   display: flex;
-  opacity: 0;
-  transition: opacity 100ms var(--ease);
-}
-.page-tools .icon-button {
-  width: 24px;
-  height: 24px;
-}
-.page-item:hover .page-tools,
-.page-item:focus-within .page-tools,
-.page-item.is-current .page-tools {
-  opacity: 1;
-}
-.page-add {
-  display: flex;
+  align-items: center;
   gap: var(--space-1);
-  padding-top: var(--space-1);
-  border-top: 1px solid var(--border);
 }
 .page-name-form {
   display: flex;
@@ -1012,13 +997,6 @@ textarea.input {
   flex-direction: column;
   gap: var(--space-4);
   padding: var(--space-4);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-l);
-  background: var(--surface);
-  max-height: calc(100vh - var(--header-height) - 2 * var(--space-5));
-  overflow-y: auto;
-  position: sticky;
-  top: calc(var(--header-height) + var(--space-5));
 }
 .inspector-header {
   display: flex;
@@ -1103,92 +1081,90 @@ textarea.input {
   padding-top: 0;
 }
 
-/* ── Plugins ───────────────────────────────────────────────────────── */
+/* ── Library: the right column of actions and sources ──────────────── */
 
-.plugin-list {
+.library {
+  position: sticky;
+  top: calc(var(--header-height) + var(--space-5));
+  max-height: calc(100vh - var(--header-height) - 2 * var(--space-5));
+  overflow-y: auto;
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
-}
-.plugin {
+  padding: var(--space-3);
   border: 1px solid var(--border);
   border-radius: var(--radius-l);
   background: var(--surface);
-  overflow: hidden;
 }
-.plugin-heading {
-  font: inherit;
+.library-plugin-heading {
+  margin: 0;
+  font-size: 14px;
 }
-.plugin-toggle {
-  display: grid;
-  grid-template-columns: 40px minmax(0, 1fr) auto 20px;
+.library-plugin-toggle {
+  display: flex;
   align-items: center;
-  gap: var(--space-3);
+  gap: var(--space-2);
   width: 100%;
-  padding: var(--space-3) var(--space-4);
+  padding: var(--space-2);
   border: 0;
+  border-radius: var(--radius-s);
   background: none;
   color: var(--text);
   font: inherit;
-  text-align: left;
+  font-weight: 600;
   cursor: pointer;
 }
-.plugin-toggle:hover {
-  background: var(--surface-2);
+.library-plugin-toggle:hover {
+  background: var(--hover, rgb(255 255 255 / 5%));
 }
-.plugin-icon {
-  display: grid;
-  place-items: center;
-  width: 40px;
-  height: 40px;
-  border-radius: var(--radius);
-  background: var(--accent-soft);
-  color: var(--accent);
+.library-items {
+  list-style: none;
+  margin: 0 0 var(--space-2);
+  padding: 0 0 0 var(--space-4);
 }
-.plugin-text {
+.library-item {
+  border-radius: var(--radius-s);
+}
+.library-item[draggable='true'] {
+  cursor: grab;
+}
+.library-row {
   display: flex;
-  flex-direction: column;
-  min-width: 0;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 4px var(--space-2);
+  border-radius: var(--radius-s);
 }
-.plugin-title {
-  font-weight: 650;
+.library-row:hover {
+  background: var(--hover, rgb(255 255 255 / 5%));
 }
-.plugin-description {
-  color: var(--muted);
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-.plugin-counts {
-  color: var(--faint);
-  font-size: 12px;
-  white-space: nowrap;
-}
-.plugin-chevron {
-  color: var(--faint);
+.library-item-icon {
   display: inline-flex;
+  color: var(--muted);
 }
-.plugin-body {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
-  padding: var(--space-4);
-  border-top: 1px solid var(--border);
-  background: var(--bg);
+.library-item-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
 }
-.op-group-title {
-  margin-bottom: var(--space-2);
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--faint);
+.library-row .icon-button {
+  opacity: 0;
 }
-.op-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
-  gap: var(--space-3);
+.library-row:hover .icon-button,
+.library-row .icon-button:focus-visible,
+.library-item.is-open .icon-button {
+  opacity: 1;
 }
+.library-item-body {
+  padding: var(--space-2) 0 var(--space-3);
+}
+.library-empty {
+  padding: var(--space-3);
+}
+
 .op-card {
   display: flex;
   flex-direction: column;
@@ -1493,4 +1469,15 @@ textarea.input {
 .toast-description {
   color: var(--muted);
   font-size: 13px;
+}
+
+/* A narrow window: the library goes under the deck. */
+@media (max-width: 1100px) {
+  .workspace {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .library {
+    position: static;
+    max-height: none;
+  }
 }

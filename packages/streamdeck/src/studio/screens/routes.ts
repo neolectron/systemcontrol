@@ -15,7 +15,6 @@ export const StudioRoute = Route.union({
   Deck: Route.make('/', {
     search: { mode: DeckMode.pipe(Schema.withDecodingDefaultKey(Effect.succeed('use' as const))) },
   }),
-  Plugins: Route.make('/plugins', { search: { q: Schema.optional(Schema.String) } }),
   Activity: Route.make('/activity', { search: { outcome: Schema.optional(Outcome) } }),
   Settings: Route.make('/settings'),
   NotFound: Route.make('/*'),

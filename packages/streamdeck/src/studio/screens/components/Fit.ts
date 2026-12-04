@@ -36,10 +36,15 @@ export const MeasureRoom = Mount.makeStream('studio/MeasureRoom', {}, (node: HTM
 );
 
 /**
- * How much to shrink something to fit the room; never enlarged, and never
- * below half size, where scrolling beats unreadable keys.
+ * How much to shrink something to fit the room, using at most `share` of its
+ * height (the rest is for what sits below); never enlarged, and never below
+ * half size, where scrolling beats unreadable keys.
  */
-export const fit = (room: Room | null, size: { readonly width: number; readonly height: number }) =>
+export const fit = (
+  room: Room | null,
+  size: { readonly width: number; readonly height: number },
+  share = 1,
+) =>
   room === null
     ? 1
-    : Math.min(1, room.width / size.width, Math.max(0.5, room.height / size.height));
+    : Math.min(1, room.width / size.width, Math.max(0.5, (room.height * share) / size.height));

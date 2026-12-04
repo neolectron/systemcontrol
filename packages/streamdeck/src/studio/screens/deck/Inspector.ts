@@ -118,8 +118,8 @@ export const Inspector = Html.component({
         .children(
           EmptyState(h, {
             icon: 'mouse-pointer-click',
-            title: 'Select a key or dial',
-            text: 'Click it in the grid, or use the arrow keys. Drag a key onto another to swap them.',
+            title: 'Select a key to configure its action.',
+            text: 'In Edit, click a key or dial, or drag an action onto it. In Use, right-click it.',
           }),
         );
     const isKey = selection._tag === 'Key';

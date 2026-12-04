@@ -2,7 +2,17 @@ import { assert, describe, it } from '@effect/vitest';
 import { Effect } from 'effect';
 import { Story } from 'effect/ui/testing';
 import type { Input } from '../../../device/Device.ts';
-import { MirrorKnob, MirrorMessage, MirrorScreen, SendInput } from './DeckMirror.ts';
+import { Selection } from '../../editor/Grid.ts';
+import { snapshot } from '../../testing/fixtures.ts';
+import { DeckDraft, DeckDraftMessage } from './DeckDraft.ts';
+import {
+  DeckMirrorNoDeps,
+  MirrorEvents,
+  MirrorKnob,
+  MirrorMessage,
+  MirrorScreen,
+  SendInput,
+} from './DeckMirror.ts';
 
 /** The device input the last command sent. */
 const sent = (s: {
@@ -72,7 +82,7 @@ describe('Studio touch screen, driven with a mouse', () => {
   const screen = { surface: 'dial:1', from: 1, span: 1, segment: 200, height: 100, zoom: 0.5 };
   const centre = { x: 300, y: 50 };
 
-  it.effect('a click is a tap at the segment, a held press or right-click a long press', () =>
+  it.effect('a click is a tap at the segment, a held press a long press', () =>
     Effect.gen(function* () {
       const s = yield* Story.make(MirrorScreen, screen);
       s.send(MirrorMessage.PressedScreen({ x: 10 })).send(MirrorMessage.ReleasedScreen({ x: 12 }));
@@ -85,10 +95,22 @@ describe('Studio touch screen, driven with a mouse', () => {
       s.resolve(SendInput, MirrorMessage.Sent());
       // The long press is reported; its release adds nothing.
       s.send(MirrorMessage.ReleasedScreen({ x: 10 })).expectNone();
+    }),
+  );
 
-      s.send(MirrorMessage.LongPressedScreen()).expectExact(SendInput);
-      assert.deepStrictEqual(sent(s), [{ _tag: 'TouchTap', position: centre, hold: true }]);
-      s.resolve(SendInput, MirrorMessage.Sent());
+  it.effect('a right-click on a segment opens it in the inspector; on a panel, nothing', () =>
+    Effect.gen(function* () {
+      const s = yield* Story.make(MirrorScreen, screen);
+      s.send(MirrorMessage.PressedScreen({ x: 10 }))
+        .send(MirrorMessage.RightClicked())
+        .emitted(MirrorEvents.Inspected())
+        .expectNone();
+      // The press it interrupted adds nothing on release.
+      s.send(MirrorMessage.ReleasedScreen({ x: 10 })).expectNone();
+      const panel = yield* Story.make(MirrorScreen, { ...screen, surface: 'panel:1:3', span: 3 });
+      panel.send(MirrorMessage.RightClicked()).expectNone();
+      // Nothing was emitted: the next step would refuse an unacknowledged event.
+      panel.send(MirrorMessage.CancelledScreen()).expectNone();
     }),
   );
 
@@ -116,6 +138,63 @@ describe('Studio touch screen, driven with a mouse', () => {
         { _tag: 'TouchTap', position: { x: 800, y: 50 }, hold: false },
       ]);
       s.resolve(SendInput, MirrorMessage.Sent());
+    }),
+  );
+});
+
+describe('Studio deck in Use', () => {
+  const props = { layout: snapshot().layout, page: 'music', zoom: 1 };
+
+  it.effect('a double click is two presses, as the device reports a double press', () =>
+    Effect.gen(function* () {
+      const s = yield* Story.make(DeckMirrorNoDeps, props);
+      s.keepPending('surfaces');
+      const inputs: Array<Input> = [];
+      for (const message of [
+        MirrorMessage.PressedKey({ index: 3 }),
+        MirrorMessage.ReleasedKey({ index: 3 }),
+        MirrorMessage.PressedKey({ index: 3 }),
+        MirrorMessage.ReleasedKey({ index: 3 }),
+      ]) {
+        s.send(message).expectExact(SendInput);
+        inputs.push(...sent(s));
+        s.resolve(SendInput, MirrorMessage.Sent());
+      }
+      assert.deepStrictEqual(inputs, [
+        { _tag: 'KeyDown', key: 3 },
+        { _tag: 'KeyUp', key: 3 },
+        { _tag: 'KeyDown', key: 3 },
+        { _tag: 'KeyUp', key: 3 },
+      ]);
+    }),
+  );
+
+  it.effect(
+    'a right-click opens the key or dial in the inspector, on the page the deck shows',
+    () =>
+      Effect.gen(function* () {
+        const s = yield* Story.make(DeckMirrorNoDeps, props);
+        s.keepPending('surfaces');
+        s.send(MirrorMessage.InspectedKey({ index: 3 }))
+          .sent(DeckDraft, DeckDraftMessage.OpenedPage({ page: 'music' }))
+          .sent(
+            DeckDraft,
+            DeckDraftMessage.SelectedSurface({ selection: Selection.Key({ index: 3 }) }),
+          )
+          .expectNone();
+        s.send(MirrorMessage.InspectedDial({ index: 2 }))
+          .sent(DeckDraft, DeckDraftMessage.OpenedPage({ page: 'music' }))
+          .sent(
+            DeckDraft,
+            DeckDraftMessage.SelectedSurface({ selection: Selection.Dial({ index: 2 }) }),
+          );
+      }),
+  );
+
+  it.effect('a right-click on a knob opens its dial, without turning or pressing it', () =>
+    Effect.gen(function* () {
+      const s = yield* Story.make(MirrorKnob, { dial: 2, zoom: 0.5 });
+      s.send(MirrorMessage.RightClicked()).emitted(MirrorEvents.Inspected()).expectNone();
     }),
   );
 });
