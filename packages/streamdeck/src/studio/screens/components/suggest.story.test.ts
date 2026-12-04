@@ -1,0 +1,78 @@
+import { assert, describe, it } from '@effect/vitest';
+import * as Suggest from '@systemcontrol/core/contract/Suggest.ts';
+import { Effect, Schema } from 'effect';
+import { Story } from 'effect/ui/testing';
+import { formFields } from '../../editor/Forms.ts';
+import { InputForm, InputFormEvents, InputFormMessage } from './InputForm.ts';
+import { SuggestFieldEvents, SuggestFieldMessage, SuggestFieldNoDeps } from './SuggestField.ts';
+
+const Services = { id: 'units.services' };
+const document = Schema.toJsonSchemaDocument(
+  Schema.Struct({
+    scope: Schema.Literals(['system', 'user']),
+    unit: Schema.String.annotate({ [Suggest.keyword]: { source: Services.id, input: {} } }),
+  }),
+  { includeAnnotationKey: (key) => key === Suggest.keyword },
+) as unknown as Schema.Json;
+
+const suggestions = [
+  {
+    value: 'jellyfin.service',
+    label: 'jellyfin',
+    detail: 'system · running',
+    fill: { scope: 'system' },
+  },
+  {
+    value: 'syncthing.service',
+    label: 'syncthing',
+    detail: 'user · stopped',
+    fill: { scope: 'user' },
+  },
+];
+
+describe('suggested fields', () => {
+  it('a field a plugin suggests knows its source', () => {
+    const unit = formFields(document).find((field) => field.name === 'unit');
+    assert.deepStrictEqual(unit?.kind === 'text' && unit.suggest, {
+      source: Services.id,
+      input: {},
+    });
+  });
+
+  it.effect('picking a suggestion fills its fields; any other text is kept as typed', () =>
+    Effect.gen(function* () {
+      const s = yield* Story.make(SuggestFieldNoDeps, {
+        id: 'unit',
+        value: '',
+        source: Services.id,
+        input: {},
+        invalid: false,
+      });
+      s.loaded('suggestions', { _tag: 'Ready', value: suggestions });
+      s.send(SuggestFieldMessage.Updated({ text: 'syncthing.service' })).emitted(
+        SuggestFieldEvents.Changed({ text: 'syncthing.service', fill: { scope: 'user' } }),
+      );
+      s.send(SuggestFieldMessage.Updated({ text: 'my-own.service' })).emitted(
+        SuggestFieldEvents.Changed({ text: 'my-own.service', fill: null }),
+      );
+    }),
+  );
+
+  it.effect('the form puts the text in its field and the fill beside it', () =>
+    Effect.gen(function* () {
+      const s = yield* Story.make(InputForm, {
+        document,
+        value: { scope: 'system' },
+        omit: [],
+        choices: {},
+      });
+      s.send(
+        InputFormMessage.Suggested({
+          path: ['unit'],
+          text: 'syncthing.service',
+          fill: { scope: 'user' },
+        }),
+      ).emitted(InputFormEvents.Changed({ value: { scope: 'user', unit: 'syncthing.service' } }));
+    }),
+  );
+});

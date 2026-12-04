@@ -7,6 +7,7 @@ import { plugins } from './plugins.ts';
 /** A complete config for each preset that needs one, as a user would set it. */
 const examples: Readonly<Record<string, unknown>> = {
   'audio.mixer-slot': { slot: 1 },
+  'systemd.service-key': { scope: 'system', unit: 'jellyfin.service' },
   'desktop.app-key': { applications: ['spotifast.desktop', 'spotify.desktop'] },
 };
 

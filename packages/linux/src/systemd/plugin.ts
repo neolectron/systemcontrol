@@ -4,7 +4,17 @@ import * as Source from '@systemcontrol/core/contract/Source.ts';
 import type { Face } from '@systemcontrol/core/contract/Face.ts';
 import { Effect, Schema, Stream } from 'effect';
 import { DbusError } from '../dbus/dbus.ts';
-import { LogEntry, Systemd, Unit, UnitRef, UnitScope, type Verb } from './systemd.ts';
+import * as Preset from '@systemcontrol/core/contract/Preset.ts';
+import * as Suggest from '@systemcontrol/core/contract/Suggest.ts';
+import {
+  LogEntry,
+  Systemd,
+  Unit,
+  UnitName,
+  UnitScope,
+  type UnitFile,
+  type Verb,
+} from './systemd.ts';
 
 const label = (unit: string) => unit.replace(/\.service$/, '');
 const unitFace = (unit: Unit): Face => ({
@@ -27,6 +37,55 @@ const unitFace = (unit: Unit): Face => ({
           ? 'neutral'
           : 'warning',
 });
+
+/** The services to pick from: installed in either scope, running or not. */
+const Services = Source.make('systemd.services', {
+  title: 'Services',
+  description:
+    'Every installed service of the system and of the user, running or not, as suggestions for a unit field.',
+  value: Suggest.Suggestions,
+  icon: 'list',
+});
+
+/** A unit, its name suggested from the installed services. */
+const UnitRef = Schema.Struct({
+  scope: UnitScope,
+  unit: UnitName.annotate(Suggest.from(Services)),
+});
+type UnitRef = typeof UnitRef.Type;
+
+/**
+ * Installed services as suggestions: templates, masked, static and alias
+ * units aside (nothing to toggle), each with its scope and whether it runs.
+ */
+export const serviceSuggestions = (
+  installed: ReadonlyArray<UnitFile>,
+  loaded: ReadonlyArray<Unit>,
+): ReadonlyArray<Suggest.Suggestion> => {
+  const state = (unit: string, scope: UnitScope) =>
+    loaded.find((each) => each.unit === unit && each.scope === scope)?.active;
+  const offered = [
+    ...installed.filter(
+      ({ unit, state: enablement }) =>
+        !unit.includes('@.') &&
+        !['masked', 'static', 'alias', 'generated', 'transient'].includes(enablement),
+    ),
+    ...loaded.map(({ scope, unit }) => ({ scope, unit, state: 'loaded' })),
+  ];
+  const seen = new Set<string>();
+  return offered
+    .filter(({ unit }) => unit.endsWith('.service') && !seen.has(unit) && Boolean(seen.add(unit)))
+    .map(({ scope, unit }) => {
+      const active = state(unit, scope);
+      return {
+        value: unit,
+        label: label(unit),
+        detail: `${scope} · ${active === 'active' ? 'running' : active === 'failed' ? 'failed' : 'stopped'}`,
+        fill: { scope },
+      };
+    })
+    .toSorted((a, b) => a.value.localeCompare(b.value));
+};
 
 const UnitSource = Source.make('systemd.unit', {
   title: 'Unit state',
@@ -120,12 +179,26 @@ const Toggle = control(
   'confirm',
 );
 
+/** A service on a key: shows whether it runs, a tap starts or stops it. */
+const ServiceKey = Preset.make('systemd.service-key', {
+  title: 'Service switch',
+  description: 'Starts or stops a service, and shows whether it runs.',
+  icon: 'power',
+  surface: 'key',
+  config: UnitRef,
+  tile: (ref) => ({
+    tap: { action: 'systemd.toggle', input: ref },
+    show: { operation: 'systemd.unit', input: ref },
+  }),
+});
+
 export const plugin = Plugin.make('systemd', {
   title: 'Services',
   description: 'System and user systemd units: state, control and logs.',
   icon: 'server',
   actions: [Start, Stop, Restart, Reload, Toggle],
-  sources: [UnitSource, UnitsSource, LogsSource],
+  sources: [UnitSource, UnitsSource, LogsSource, Services],
+  presets: [ServiceKey],
 });
 
 export const layer = plugin.toLayer(
@@ -145,6 +218,27 @@ export const layer = plugin.toLayer(
           ),
         ),
       'systemd.unit': systemd.watch,
+      'systemd.services': () => {
+        // One scope failing (no user manager, say) leaves the other's services.
+        const of = (scope: UnitScope) =>
+          Effect.all([
+            systemd.files(scope, ['*.service']),
+            systemd.list(scope, ['*.service']),
+          ]).pipe(Effect.orElseSucceed(() => [[], []] as const));
+        return Stream.concat(
+          Stream.succeed(undefined),
+          Stream.merge(systemd.changes('system'), systemd.changes('user')).pipe(
+            Stream.catch(() => Stream.never),
+            Stream.debounce('1 second'),
+          ),
+        ).pipe(
+          Stream.mapEffect(() =>
+            Effect.map(Effect.all([of('system'), of('user')]), ([system, user]) =>
+              serviceSuggestions([...user[0], ...system[0]], [...user[1], ...system[1]]),
+            ),
+          ),
+        );
+      },
       'systemd.units': ({ scope, patterns }) =>
         Stream.concat(
           Stream.succeed(undefined),

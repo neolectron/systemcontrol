@@ -58,6 +58,16 @@ const UnitProperties = Schema.Struct({
   SubState: Schema.String,
   ActiveEnterTimestamp: Schema.Number,
 });
+/** `ListUnitFilesByPatterns`: each unit file's path and enablement state. */
+const FileRows = Schema.Tuple([Schema.Array(Schema.Tuple([Schema.String, Schema.String]))]);
+/** An installed unit, loaded or not, as its unit file names it. */
+export const UnitFile = Schema.Struct({
+  scope: UnitScope,
+  unit: Schema.String,
+  state: Schema.String,
+});
+export type UnitFile = typeof UnitFile.Type;
+
 const UnitRows = Schema.Tuple([
   Schema.Array(
     Schema.Tuple([
@@ -139,6 +149,11 @@ export class Systemd extends Context.Service<
       scope: UnitScope,
       patterns?: ReadonlyArray<string>,
     ) => Effect.Effect<ReadonlyArray<Unit>, DbusError>;
+    /** The installed units matching `patterns`, loaded or not, such as a stopped service. */
+    readonly files: (
+      scope: UnitScope,
+      patterns: ReadonlyArray<string>,
+    ) => Effect.Effect<ReadonlyArray<UnitFile>, DbusError>;
     /** Ticks when units appear, disappear or finish a job, and at least every 15 seconds. */
     readonly changes: (scope: UnitScope) => Stream.Stream<void, DbusError>;
     readonly control: (ref: UnitRef, verb: Verb) => Effect.Effect<void, DbusError>;
@@ -199,6 +214,24 @@ export class Systemd extends Context.Service<
             ),
           );
 
+      const files = (scope: UnitScope, patterns: ReadonlyArray<string>) =>
+        dbus
+          .call(manager(scope), 'ListUnitFilesByPatterns', 'asas', [
+            0,
+            patterns.length,
+            ...patterns,
+          ])
+          .pipe(
+            Effect.flatMap(decode(FileRows, 'ListUnitFilesByPatterns')),
+            Effect.map(([rows]) =>
+              rows.map(([path, state]): UnitFile => ({
+                scope,
+                unit: path.slice(path.lastIndexOf('/') + 1),
+                state,
+              })),
+            ),
+          );
+
       const changes = (scope: UnitScope) =>
         Stream.mergeAll(
           [
@@ -234,7 +267,7 @@ export class Systemd extends Context.Service<
           Stream.mapEffect(toLogEntry),
         );
 
-      return Systemd.of({ status, watch, list, changes, control, logs, followLogs });
+      return Systemd.of({ status, watch, list, files, changes, control, logs, followLogs });
     }),
   );
   static readonly layer = Systemd.layerWithoutDependencies.pipe(

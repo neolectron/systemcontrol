@@ -245,3 +245,44 @@ it.effect('systemd toggle stops an active unit and its tile shows the unit state
     }),
   ),
 );
+
+it('suggests installed services of both scopes, running or not, with the scope to fill', () => {
+  const suggestions = SystemdPlugin.serviceSuggestions(
+    [
+      { scope: 'system', unit: 'jellyfin.service', state: 'enabled' },
+      { scope: 'system', unit: 'sonarr.service', state: 'disabled' },
+      { scope: 'system', unit: 'getty@.service', state: 'enabled' },
+      { scope: 'system', unit: 'systemd-journald.service', state: 'static' },
+      { scope: 'user', unit: 'syncthing.service', state: 'enabled' },
+    ],
+    [
+      {
+        scope: 'system',
+        unit: 'jellyfin.service',
+        description: '',
+        load: 'loaded',
+        active: 'active',
+        sub: 'running',
+        activeSince: null,
+      },
+      {
+        scope: 'user',
+        unit: 'app-foo.service',
+        description: '',
+        load: 'loaded',
+        active: 'active',
+        sub: 'running',
+        activeSince: null,
+      },
+    ],
+  );
+  assert.deepStrictEqual(
+    suggestions.map(({ value, detail, fill }) => [value, detail, fill?.['scope']]),
+    [
+      ['app-foo.service', 'user · running', 'user'],
+      ['jellyfin.service', 'system · running', 'system'],
+      ['sonarr.service', 'system · stopped', 'system'],
+      ['syncthing.service', 'user · stopped', 'user'],
+    ],
+  );
+});

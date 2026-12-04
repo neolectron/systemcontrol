@@ -12,6 +12,7 @@ import {
   put,
   type FormField,
 } from '../../editor/Forms.ts';
+import { SuggestField } from './SuggestField.ts';
 
 const Path = Schema.Array(Schema.String);
 
@@ -21,6 +22,12 @@ export const InputFormMessage = UiSchema.TaggedEnum({
   UpdatedJson: { path: Path, text: Schema.String },
   LeftJson: { path: Path },
   PickedChoice: { path: Path, value: Schema.String },
+  /** Text from a suggested field, and the sibling fields its suggestion fills. */
+  Suggested: {
+    path: Path,
+    text: Schema.String,
+    fill: Schema.NullOr(Schema.Record(Schema.String, Schema.Json)),
+  },
   ToggledSwitch: { path: Path, checked: Schema.Boolean },
 });
 
@@ -88,6 +95,15 @@ export const InputForm = Html.component({
     switch (message._tag) {
       case 'UpdatedText':
         return commit(message.text === '' && field?.required !== true ? undefined : message.text);
+      case 'Suggested': {
+        const typed = message.text === '' && field?.required !== true ? undefined : message.text;
+        const parent = message.path.slice(0, -1);
+        const filled = Object.entries(message.fill ?? {}).reduce(
+          (next, [name, fill]) => put(next, [...parent, name], fill),
+          put(value, message.path, typed),
+        );
+        return $.set({ texts: others }).emit(InputFormEvents.Changed({ value: filled }));
+      }
       case 'PickedChoice':
         return commit(message.value === '' ? undefined : message.value);
       case 'ToggledSwitch':
@@ -136,7 +152,7 @@ export const InputForm = Html.component({
       return { id, text, current, error };
     };
 
-    const frame = <C extends View.Input<typeof InputFormMessage.Type>>(
+    const frame = <R, C extends View.Input<typeof InputFormMessage.Type, R>>(
       field: FormField,
       control: C,
       hint?: string,
@@ -186,6 +202,28 @@ export const InputForm = Html.component({
       const path = field.path;
       switch (field.kind) {
         case 'text':
+          if (field.suggest !== undefined) {
+            const { id, error } = describe(field);
+            const { 'aria-describedby': describedBy } = described(field);
+            return frame(
+              field,
+              SuggestField(h, {
+                key: at(path),
+                props: {
+                  id,
+                  value: typeof current === 'string' ? current : '',
+                  source: field.suggest.source,
+                  input: field.suggest.input,
+                  ...(describedBy === undefined ? {} : { describedBy }),
+                  invalid: error !== undefined,
+                },
+                onEmit: {
+                  Changed: ({ text: typed, fill }) =>
+                    InputFormMessage.Suggested({ path, text: typed, fill }),
+                },
+              }),
+            );
+          }
           return frame(
             field,
             h.input

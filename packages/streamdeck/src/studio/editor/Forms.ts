@@ -1,4 +1,5 @@
 import { standalone, type JsonObject } from '@systemcontrol/core/contract/JsonSchema.ts';
+import { keyword } from '@systemcontrol/core/contract/Suggest.ts';
 import { Predicate, Schema } from 'effect';
 
 /**
@@ -22,6 +23,8 @@ export type FormField =
       readonly kind: 'text';
       readonly minLength: number | undefined;
       readonly maxLength: number | undefined;
+      /** The plugin source that suggests values for it (`Suggest.from`), if any. */
+      readonly suggest: { readonly source: string; readonly input: Schema.Json } | undefined;
     })
   | (Common & {
       readonly kind: 'number';
@@ -89,6 +92,14 @@ const pick = (schema: JsonObject) =>
   );
 
 /** The editable fields of an input document, leaving out `omit` (such as a dial's `delta`). */
+/** A field's suggestion source, from the `x-suggest` keyword a plugin set. */
+const suggestOf = (value: unknown) => {
+  const declared = record(value);
+  return Predicate.isString(declared['source'])
+    ? { source: declared['source'], input: (declared['input'] ?? {}) as Schema.Json }
+    : undefined;
+};
+
 export const formFields = (
   document: Schema.Json,
   omit: ReadonlyArray<string> = [],
@@ -132,6 +143,7 @@ export const formFields = (
           kind: 'text',
           minLength: number(schema['minLength']),
           maxLength: number(schema['maxLength']),
+          suggest: suggestOf(schema[keyword]),
         };
       case 'number':
       case 'integer':

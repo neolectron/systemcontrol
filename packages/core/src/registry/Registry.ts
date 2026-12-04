@@ -17,6 +17,7 @@ import type * as Expand from '../contract/Expand.ts';
 import { panelOf, type About, type Face, type Panel } from '../contract/Face.ts';
 import type * as Plugin from '../contract/Plugin.ts';
 import * as Preset from '../contract/Preset.ts';
+import * as Suggest from '../contract/Suggest.ts';
 import type * as Source from '../contract/Source.ts';
 import * as Json from '../contract/Json.ts';
 
@@ -94,8 +95,11 @@ export const PluginInfo = Schema.Struct({
 });
 export type PluginInfo = typeof PluginInfo.Type;
 
+/** A Schema as a JSON Schema document, with the fields' suggestion sources (`Suggest.from`). */
 const jsonSchema = (schema: Schema.Top) =>
-  Schema.toJsonSchemaDocument(schema) as unknown as Schema.Json;
+  Schema.toJsonSchemaDocument(schema, {
+    includeAnnotationKey: (key) => key === Suggest.keyword,
+  }) as unknown as Schema.Json;
 const icon = (value: string | undefined) => (value === undefined ? {} : { icon: value });
 
 const describe = (plugin: Plugin.Any): PluginInfo => ({
