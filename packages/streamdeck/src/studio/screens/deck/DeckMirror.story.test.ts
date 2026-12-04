@@ -1,6 +1,8 @@
 import { assert, describe, it } from '@effect/vitest';
 import { Effect } from 'effect';
+import { Router } from 'effect/ui';
 import { Story } from 'effect/ui/testing';
+import { StudioRoute } from '../routes.ts';
 import type { Input } from '../../../device/Device.ts';
 import { Selection } from '../../editor/Grid.ts';
 import { snapshot } from '../../testing/fixtures.ts';
@@ -143,7 +145,8 @@ describe('Studio touch screen, driven with a mouse', () => {
 });
 
 describe('Studio deck in Use', () => {
-  const props = { layout: snapshot().layout, page: 'music', zoom: 1 };
+  const route = StudioRoute.Deck({ search: { mode: 'use', pane: 'library' } });
+  const props = { layout: snapshot().layout, page: 'music', zoom: 1, route };
 
   it.effect('a double click is two presses, as the device reports a double press', () =>
     Effect.gen(function* () {
@@ -181,13 +184,18 @@ describe('Studio deck in Use', () => {
             DeckDraft,
             DeckDraftMessage.SelectedSurface({ selection: Selection.Key({ index: 3 }) }),
           )
-          .expectNone();
+          // …and switches to Edit, where the change can be saved.
+          .expectExact(Router.PatchSearch);
+        assert.deepInclude(s.pending[0]?.command.args, { route, patch: { mode: 'edit' } });
+        s.resolve(Router.PatchSearch, 'navigated');
         s.send(MirrorMessage.InspectedDial({ index: 2 }))
           .sent(DeckDraft, DeckDraftMessage.OpenedPage({ page: 'music' }))
           .sent(
             DeckDraft,
             DeckDraftMessage.SelectedSurface({ selection: Selection.Dial({ index: 2 }) }),
-          );
+          )
+          .expectExact(Router.PatchSearch);
+        s.resolve(Router.PatchSearch, 'navigated');
       }),
   );
 

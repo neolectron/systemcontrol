@@ -1,6 +1,7 @@
 import { Effect, Layer, Option, Queue, Schema, Stream } from 'effect';
 import { AsyncResult } from 'effect/reactivity';
-import { Command, Component, Mount, Subscription, UiSchema, type View } from 'effect/ui';
+import { Command, Component, Mount, Router, Subscription, UiSchema, type View } from 'effect/ui';
+import { StudioRoute } from '../routes.ts';
 import { Html } from 'effect/ui/html';
 import { travel } from '../../../surfaces/DeckDial.ts';
 import { deckVars, geometry } from '../../../surfaces/Geometry.ts';
@@ -319,19 +320,24 @@ export const MirrorScreen = Html.component({
  */
 export const DeckMirrorNoDeps = Html.component({
   name: 'DeckMirror',
-  props: Schema.Struct({ layout: Layout, page: Schema.String, zoom: Schema.Number }),
+  props: Schema.Struct({
+    layout: Layout,
+    page: Schema.String,
+    zoom: Schema.Number,
+    /** The page's route, to switch to Edit on a right-click. */
+    route: StudioRoute.subset(['Deck']),
+  }),
   model: Schema.Null,
   message: MirrorMessage,
   queries: { surfaces: { query: StudioSurfaces, args: () => ({}) } },
 }).make({
   init: () => null,
   update: ($, message) => {
-    // Right-click edits: the page the deck shows, the surface in the inspector.
+    // Right-click edits: Edit opens on the page the deck shows, the surface selected.
     const inspect = (selection: Selection) =>
-      $.send(DeckDraft, DeckDraftMessage.OpenedPage({ page: $.props.page })).send(
-        DeckDraft,
-        DeckDraftMessage.SelectedSurface({ selection }),
-      );
+      $.send(DeckDraft, DeckDraftMessage.OpenedPage({ page: $.props.page }))
+        .send(DeckDraft, DeckDraftMessage.SelectedSurface({ selection }))
+        .run(Router.patchSearch(StudioRoute, $.props.route, { mode: 'edit' }).pipe(Command.asNoop));
     switch (message._tag) {
       case 'PressedKey':
         return $.run(send({ _tag: 'KeyDown', key: message.index }));
@@ -444,5 +450,7 @@ export const DeckMirrorNoDeps = Html.component({
 });
 
 export const DeckMirror = DeckMirrorNoDeps.pipe(
-  Component.provide(Layer.mergeAll(StudioSurfaces.layer, SendInput.layer)),
+  Component.provide(
+    Layer.mergeAll(StudioSurfaces.layer, SendInput.layer, Router.PatchSearch.layer),
+  ),
 );

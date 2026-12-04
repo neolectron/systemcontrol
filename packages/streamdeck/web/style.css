@@ -221,35 +221,6 @@ pre,
   font-weight: 600;
 }
 
-/* Reserves its width so the header doesn't jump when the bar appears. */
-.savebar-slot {
-  display: flex;
-  justify-content: flex-end;
-  min-width: 330px;
-}
-
-.savebar {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  padding: 4px 4px 4px var(--space-3);
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius);
-  background: var(--surface-2);
-  animation: rise 160ms var(--ease);
-}
-.savebar.is-conflict {
-  border-color: var(--warning);
-  background: var(--warning-soft);
-}
-.savebar-text {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  margin-right: var(--space-2);
-  font-weight: 600;
-  white-space: nowrap;
-}
 .dirty-dot {
   width: 8px;
   height: 8px;
@@ -1557,4 +1528,50 @@ textarea.input {
   align-items: center;
   gap: var(--space-1);
   color: var(--positive, var(--accent));
+}
+
+/* Editing, beside the page dots: a pencil, then ✓ and ✕. */
+.page-center {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+.edit-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+.edit-toggle {
+  text-decoration: none;
+}
+.edit-done {
+  color: var(--positive, #6fe0a7);
+}
+.edit-done:not(:disabled):hover {
+  background: rgb(111 224 167 / 14%);
+  color: var(--positive, #6fe0a7);
+}
+.edit-cancel:not(:disabled):hover {
+  color: var(--danger);
+}
+.edit-controls .icon-button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.edit-conflict {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-left: var(--space-2);
+  color: var(--warning);
+  font-size: 13px;
+}
+.link-button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
 }

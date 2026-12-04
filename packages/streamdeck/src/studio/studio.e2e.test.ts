@@ -219,7 +219,20 @@ it.live(
         yield* mock.input({ _tag: 'DialUp', dial: 1 });
 
         // ── Edit: put an action on an empty key through the inspector.
-        yield* follow('Edit', StudioRoute.Deck.href({ search: { mode: 'edit' } }));
+        // ── Edit: the pencil beside the page dots.
+        const edit = follow(
+          'Edit the deck',
+          StudioRoute.Deck.href({ search: { mode: 'edit', pane: 'library' } }),
+        );
+        // ✓ saves and finishes; the pencil edits again.
+        const save = Effect.andThen(
+          play.click(HtmlLocator.role('button', { name: 'Save' })),
+          Effect.andThen(
+            see('editing finished', HtmlLocator.role('link', { name: 'Edit the deck' })),
+            edit,
+          ),
+        );
+        yield* edit;
         yield* see(
           'the editor opens',
           HtmlLocator.role('grid', { name: 'Keys and dials of Home' }),
@@ -245,7 +258,7 @@ it.live(
         yield* play.type(HtmlLocator.role('textbox', { name: /^Label/ }), 'Dim');
 
         const writes = keyWrites(mock, 2);
-        yield* play.click(HtmlLocator.role('button', { name: 'Save' }));
+        yield* save;
         yield* until('the device drew the new key', () => keyWrites(mock, 2) > writes);
         const saved = yield* state.profile.get;
         assert.deepStrictEqual(saved.pages[0]?.keys['2'], {
@@ -264,7 +277,7 @@ it.live(
           'the inspector shows the dropped key',
           HtmlLocator.role('heading', { name: 'Key 6' }),
         );
-        yield* play.click(HtmlLocator.role('button', { name: 'Save' }));
+        yield* save;
         yield* until(
           'the dropped action is saved',
           () =>
@@ -288,7 +301,7 @@ it.live(
           HtmlLocator.role('region', { name: 'Tile setup' }),
         );
         yield* see('and what it still needs', Locator.text('Needs setting up'));
-        yield* play.click(HtmlLocator.role('button', { name: 'Save' }));
+        yield* save;
         yield* until(
           'the unconfigured tile is saved',
           () =>
@@ -304,7 +317,7 @@ it.live(
         assert.strictEqual(brightness(), dimmedBefore);
         yield* play.type(HtmlLocator.role('textbox', { name: /Percent/ }), '25');
         yield* see('it is ready', Locator.text('Ready'));
-        yield* play.click(HtmlLocator.role('button', { name: 'Save' }));
+        yield* save;
         yield* until('its config is saved', () => {
           const key = Effect.runSync(state.profile.get.pipe(Effect.orDie)).pages[0]?.keys['7'];
           return JSON.stringify(key?.preset?.config) === '{"percent":25}';
@@ -323,7 +336,7 @@ it.live(
           'dial 3 is the strip app’s',
           HtmlLocator.role('gridcell', { name: 'Dial 3, Lamp strip' }),
         );
-        yield* play.click(HtmlLocator.role('button', { name: 'Save' }));
+        yield* save;
         yield* until(
           'the strip app is saved',
           () =>
@@ -340,7 +353,7 @@ it.live(
         // Removed from the inspector of one of its dials.
         yield* play.click(HtmlLocator.role('gridcell', { name: 'Dial 4, Lamp strip' }));
         yield* play.click(HtmlLocator.role('button', { name: 'Remove the strip app' }));
-        yield* play.click(HtmlLocator.role('button', { name: 'Save' }));
+        yield* save;
         yield* until(
           'the strip app is removed',
           () => Effect.runSync(state.profile.get.pipe(Effect.orDie)).pages[0]?.strip === undefined,
@@ -351,15 +364,19 @@ it.live(
         yield* play.click(HtmlLocator.role('button', { name: /New folder/ }));
         yield* play.type(HtmlLocator.role('textbox', { name: 'New folder name' }), 'Lights');
         yield* play.click(HtmlLocator.role('button', { name: 'Add' }));
-        yield* play.click(HtmlLocator.role('button', { name: 'Save' }));
+        yield* save;
         yield* until('the folder is saved', () =>
           Effect.runSync(state.profile.get.pipe(Effect.orDie)).pages.some(
             (page) => page.id === 'lights',
           ),
         );
 
-        yield* follow('Use', StudioRoute.Deck.href());
-        // In Use, a right-click edits instead of pressing.
+        yield* play.click(HtmlLocator.role('button', { name: 'Save' }));
+        yield* see(
+          'back in Use, with the pencil',
+          HtmlLocator.role('link', { name: 'Edit the deck' }),
+        );
+        // In Use, a right-click edits instead of pressing: Edit opens on that key.
         const toggledBefore = Effect.runSync(Ref.get(toggles));
         yield* play.fire(Locator.attr('data-mirror', 'key:0'), 'contextmenu', {});
         yield* see(
@@ -367,6 +384,10 @@ it.live(
           HtmlLocator.role('heading', { name: 'Key 1' }),
         );
         assert.strictEqual(Effect.runSync(Ref.get(toggles)), toggledBefore);
+        yield* see('in Edit', HtmlLocator.role('grid', { name: 'Keys and dials of Home' }));
+        // ✕ leaves Edit without saving anything.
+        yield* play.click(HtmlLocator.role('button', { name: 'Cancel' }));
+        yield* see('back in Use', HtmlLocator.role('link', { name: 'Edit the deck' }));
         yield* mock.input({ _tag: 'KeyDown', key: 3 });
         yield* mock.input({ _tag: 'KeyUp', key: 3 });
         yield* until(

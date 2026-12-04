@@ -1,21 +1,12 @@
 import { Schema } from 'effect';
 import { AsyncResult } from 'effect/reactivity';
-import { Component, UiSchema } from 'effect/ui';
-import { Html, HtmlSubscription } from 'effect/ui/html';
+import { Component } from 'effect/ui';
+import { Html } from 'effect/ui/html';
 import type { Snapshot } from '../../surfaces/DeckBackend.ts';
 import { StudioSnapshot } from '../rpc/Queries.ts';
 import { pageName } from '../editor/ProfileOps.ts';
-import { Button, Icon } from './components/ui.ts';
-import { DeckDraft, DeckDraftMessage } from './deck/DeckDraft.ts';
+import { Icon } from './components/ui.ts';
 import { StudioRoute } from './routes.ts';
-
-export const HeaderMessage = UiSchema.TaggedEnum({
-  ClickedSave: {},
-  ClickedDiscard: {},
-  ClickedReload: {},
-  ClickedKeepDraft: {},
-  PressedSaveShortcut: {},
-});
 
 const deviceView = <M>(h: Html.H<M>, snapshot: Snapshot) => {
   const connected = snapshot.status._tag === 'Connected';
@@ -49,33 +40,19 @@ const deviceView = <M>(h: Html.H<M>, snapshot: Snapshot) => {
 };
 
 /**
- * The app bar: sections, the device and the page it shows, and the one
- * Save/Discard bar of the draft, shown only while it has changes.
+ * The app bar: the device and the page it shows. Saving lives with the deck,
+ * beside its page dots.
  */
 export const HeaderNoDeps = Html.component({
   name: 'Header',
   props: Schema.Struct({ route: StudioRoute }),
   model: Schema.Null,
-  message: HeaderMessage,
-  reads: { draft: DeckDraft },
+  message: Schema.Never,
   queries: { snapshot: { query: StudioSnapshot, args: () => ({}) } },
 }).make({
   init: () => null,
-  update: {
-    ClickedSave: ($) => $.send(DeckDraft, DeckDraftMessage.RequestedSave()),
-    PressedSaveShortcut: ($) =>
-      $.reads.draft.dirty ? $.send(DeckDraft, DeckDraftMessage.RequestedSave()) : $.model,
-    ClickedDiscard: ($) => $.send(DeckDraft, DeckDraftMessage.RequestedDiscard()),
-    ClickedReload: ($) => $.send(DeckDraft, DeckDraftMessage.RequestedReload()),
-    ClickedKeepDraft: ($) => $.send(DeckDraft, DeckDraftMessage.KeptDraft()),
-  },
-  subscriptions: () => [
-    HtmlSubscription.shortcuts([
-      { key: 's', mod: true, whileTyping: true, message: HeaderMessage.PressedSaveShortcut() },
-    ]),
-  ],
+  update: ($) => $.model,
   view: (h) => {
-    const { dirty, conflict, saving } = h.reads.draft;
     return h.header.class('app-header').children(
       h.a
         .class('brand')
@@ -95,46 +72,6 @@ export const HeaderNoDeps = Html.component({
             ),
         onSuccess: ({ value }) => deviceView(h, value),
       }),
-      h.div.class('savebar-slot').children(
-        conflict
-          ? h.div
-              .class('savebar', 'is-conflict')
-              .attr('role', 'region')
-              .attr('aria-label', 'Draft')
-              .children(
-                h.span
-                  .class('savebar-text')
-                  .children(Icon(h, 'triangle-alert', 14), 'Changed elsewhere'),
-                Button(h, 'ghost')
-                  .on('click', HeaderMessage.ClickedKeepDraft())
-                  .children('Keep mine'),
-                Button(h, 'secondary')
-                  .on('click', HeaderMessage.ClickedReload())
-                  .children('Reload'),
-              )
-          : dirty &&
-              h.div
-                .class('savebar')
-                .attr('role', 'region')
-                .attr('aria-label', 'Draft')
-                .children(
-                  h.span
-                    .class('savebar-text')
-                    .children(
-                      h.span.class('dirty-dot').attr('aria-hidden', 'true'),
-                      'Unsaved changes',
-                    ),
-                  Button(h, 'ghost')
-                    .disabled(saving)
-                    .on('click', HeaderMessage.ClickedDiscard())
-                    .children('Discard'),
-                  Button(h, 'primary')
-                    .attr('aria-keyshortcuts', 'Control+S')
-                    .disabled(saving)
-                    .on('click', HeaderMessage.ClickedSave())
-                    .children(saving ? 'Saving…' : 'Save'),
-                ),
-      ),
     );
   },
 });

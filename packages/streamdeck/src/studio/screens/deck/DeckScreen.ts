@@ -5,8 +5,8 @@ import { Html } from 'effect/ui/html';
 import { StudioSnapshot } from '../../rpc/Queries.ts';
 import { geometry } from '../../../surfaces/Geometry.ts';
 import { fit, MeasureRoom, Room } from '../components/Fit.ts';
-import { Icon, Notice } from '../components/ui.ts';
-import { StudioRoute, type DeckMode } from '../routes.ts';
+import { Notice } from '../components/ui.ts';
+import { StudioRoute } from '../routes.ts';
 import { empty, page } from '../../../profile/Profile.ts';
 import { plusXl } from '../../../device/Device.ts';
 import { DeckMirror } from './DeckMirror.ts';
@@ -15,6 +15,7 @@ import { Inspector } from './Inspector.ts';
 import { SidePane } from './SidePane.ts';
 import { PageBar } from './PageBar.ts';
 import { PageDots } from './PageDots.ts';
+import { EditControls } from './EditControls.ts';
 
 const DeckRoute = StudioRoute.subset(['Deck']);
 
@@ -22,15 +23,6 @@ const DeckRoute = StudioRoute.subset(['Deck']);
 export const deckShare = 0.62;
 
 const DeckScreenMessage = UiSchema.TaggedEnum({ MeasuredRoom: { room: Room } });
-
-const modes: ReadonlyArray<{
-  readonly mode: DeckMode;
-  readonly label: string;
-  readonly icon: string;
-}> = [
-  { mode: 'use', label: 'Use', icon: 'mouse-pointer-click' },
-  { mode: 'edit', label: 'Edit', icon: 'pencil' },
-];
 
 /**
  * The deck, laid out like the official app: the deck with its pages under
@@ -54,31 +46,18 @@ export const DeckScreenNoDeps = Html.component({
     const measure = MeasureRoom({}).pipe(
       Mount.map((room) => DeckScreenMessage.MeasuredRoom({ room })),
     );
-    const header = h.header.class('screen-header').children(
-      h.h1.class('screen-title').children('Deck'),
-      h.nav
-        .class('segmented')
-        .attr('aria-label', 'Mode')
-        .children(
-          modes.map((entry) =>
-            h.a
-              .key(entry.mode)
-              .class('segment')
-              .attrs({
-                href: StudioRoute.Deck.href({ search: { mode: entry.mode } }),
-                'aria-current': entry.mode === mode ? 'page' : undefined,
-              })
-              .children(Icon(h, entry.icon, 14), entry.label),
+    const header = h.header
+      .class('screen-header')
+      .children(
+        h.h1.class('screen-title').children(mode === 'edit' ? 'Editing' : 'Deck'),
+        h.p
+          .class('screen-hint')
+          .children(
+            mode === 'use'
+              ? 'Click, hold or double-click like on the deck; drag or scroll knobs. Right-click anything, or the pencil, to edit.'
+              : 'Click a key or dial to edit it, or drag an action onto it. ✓ saves, ✕ drops the changes.',
           ),
-        ),
-      h.p
-        .class('screen-hint')
-        .children(
-          mode === 'use'
-            ? 'Click, hold or double-click like on the deck; drag or scroll knobs. Right-click anything to edit it.'
-            : 'Click a key or dial to edit it, or drag an action onto it. Changes stay in a draft until you save.',
-        ),
-    );
+      );
     return h.section.class('studio-deck', `mode-${mode}`).children(
       (() => {
         // Without the engine the deck still shows, empty, with what's wrong above it.
@@ -111,7 +90,9 @@ export const DeckScreenNoDeps = Html.component({
                   .style({ zoom: String(zoom) })
                   .children(
                     mode === 'use'
-                      ? DeckMirror(h, { props: { layout, page: onDeck, zoom } })
+                      ? DeckMirror(h, {
+                          props: { layout, page: onDeck, zoom, route: h.props.route },
+                        })
                       : EditorGrid(h, { props: { layout } }),
                   ),
               ),
@@ -120,7 +101,12 @@ export const DeckScreenNoDeps = Html.component({
               .class('page-row')
               .children(
                 h.span.children(),
-                PageDots(h, { props: { mode, saved: profile, onDeck } }),
+                h.div
+                  .class('page-center')
+                  .children(
+                    PageDots(h, { props: { mode, saved: profile, onDeck } }),
+                    EditControls(h, { props: { route: h.props.route } }),
+                  ),
                 mode === 'edit' ? PageBar(h, {}) : h.span.children(),
               ),
             Inspector(h, { props: { layout } }),
