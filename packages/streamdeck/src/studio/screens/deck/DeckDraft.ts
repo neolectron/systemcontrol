@@ -6,13 +6,25 @@ import { ToastProvider } from 'effect/ui/kit';
 import type { Snapshot } from '../../../surfaces/DeckBackend.ts';
 import { Operation, PresetInfo } from '@systemcontrol/core/registry/Registry.ts';
 import { formFields, initial } from '../../editor/Forms.ts';
-import { Dial, PresetRef, Profile, Tile } from '../../../profile/Profile.ts';
+import { Binding, Dial, PresetRef, Profile, Tile } from '../../../profile/Profile.ts';
+import { Slot } from '../../editor/Gestures.ts';
 import { StudioSnapshot } from '../../rpc/Queries.ts';
 import { keyCount } from '../../../device/Device.ts';
 import { Selection } from '../../editor/Grid.ts';
 import * as Ops from '../../editor/ProfileOps.ts';
 import { StudioClient } from '../../rpc/StudioClient.ts';
 import { toast } from '../components/Toasts.ts';
+
+/** A change to the selected key or dial. */
+export const SurfaceEdit = UiSchema.TaggedEnum({
+  Label: { label: Schema.String },
+  Icon: { icon: Schema.NullOr(Schema.String) },
+  /** What sits in a gesture (or what it shows); `null` empties it. */
+  Bound: { slot: Slot, binding: Schema.NullOr(Binding) },
+  PresetConfig: { config: Schema.Json },
+  Cleared: {},
+});
+export type SurfaceEdit = typeof SurfaceEdit.Type;
 
 export const DeckDraftMessage = UiSchema.TaggedEnum({
   ChangedSavedProfile: { profile: Profile },
@@ -37,6 +49,7 @@ export const DeckDraftMessage = UiSchema.TaggedEnum({
   ChangedStrip: { page: Schema.String, strip: Schema.NullOr(PresetRef) },
   /** A profile read from a file: the draft becomes it, to check before ✓. */
   ImportedProfile: { profile: Profile },
+  EditedSurface: { edit: SurfaceEdit },
   RequestedSave: {},
   RequestedDiscard: {},
   RequestedReload: {},
@@ -145,6 +158,7 @@ const DeckDraftDef = Html.component({
       'PlacedPreset',
       'ChangedStrip',
       'ImportedProfile',
+      'EditedSurface',
       'RequestedSave',
       'RequestedDiscard',
       'RequestedReload',
@@ -329,6 +343,43 @@ export const DeckDraft = DeckDraftDef.make({
     },
     ImportedProfile: ($, { profile }) =>
       $.set({ ...$.model, draft: profile, page: profile.home, selection: null }),
+    EditedSurface: ($, { edit: change }) => {
+      const { draft, page, selection } = $.model;
+      const current = draft === null ? undefined : Ops.findPage(draft, page);
+      if (draft === null || current === undefined || selection === null) return $.model;
+      const key = String(selection.index);
+      const surface: (Tile & Dial) | undefined =
+        selection._tag === 'Key' ? current.keys[key] : current.dials[key];
+      const next = Ops.meaningful(
+        SurfaceEdit.match(change, {
+          Label: ({ label }) => Ops.assign(surface, 'label', label),
+          Icon: ({ icon }) => Ops.assign(surface, 'icon', icon ?? undefined),
+          Cleared: () => undefined,
+          PresetConfig: ({ config }) =>
+            surface?.preset === undefined
+              ? surface
+              : Ops.assign(surface, 'preset', { id: surface.preset.id, config }),
+          Bound: ({ slot, binding }) =>
+            slot === 'show'
+              ? Ops.assign(
+                  surface,
+                  'show',
+                  binding === null
+                    ? undefined
+                    : { operation: binding.action, input: binding.input },
+                )
+              : Ops.assign(surface, slot, binding ?? undefined),
+        }),
+      );
+      return $.set(
+        settle(
+          $.model,
+          selection._tag === 'Key'
+            ? Ops.setKey(draft, page, selection.index, next)
+            : Ops.setDial(draft, page, selection.index, next),
+        ),
+      );
+    },
     KeptDraft: ($) => {
       const saved =
         Option.getOrUndefined(AsyncResult.value($.queries.snapshot))?.profile ?? $.model.base;
@@ -337,7 +388,7 @@ export const DeckDraft = DeckDraftDef.make({
     SucceededSaveProfile: ($, { profile }) =>
       $.evolve({ base: profile, saving: false, conflict: false }).send(
         ToastProvider,
-        toast('save', 'Saved', 'success', 'The deck now shows your changes.'),
+        toast('save', 'Saved', 'success'),
       ),
     FailedSaveProfile: ($, { reason }) =>
       $.evolve({ saving: false }).send(

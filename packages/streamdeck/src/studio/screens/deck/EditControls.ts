@@ -31,20 +31,26 @@ export const EditControlsNoDeps = Html.component({
 }).make({
   init: () => ({ finishing: false }),
   update: ($, message) => {
+    // Leaving Edit leaves the selection too: Use has no editor.
     const leave = () =>
       Router.patchSearch(StudioRoute, $.props.route, { mode: 'use' }).pipe(Command.asNoop);
+    const deselect = DeckDraftMessage.SelectedSurface({ selection: null });
     const { dirty, saving } = $.reads.draft;
     switch (message._tag) {
       case 'ClickedDone':
         return dirty
           ? $.evolve({ finishing: true }).send(DeckDraft, DeckDraftMessage.RequestedSave())
-          : $.run(leave());
+          : $.send(DeckDraft, deselect).run(leave());
       case 'ChangedDraft':
         // Saved: finish. Failed (still dirty, no longer saving): stay, with the toast.
         if (!$.model.finishing || saving) return $.model;
-        return dirty ? $.evolve({ finishing: false }) : $.evolve({ finishing: false }).run(leave());
+        return dirty
+          ? $.evolve({ finishing: false })
+          : $.evolve({ finishing: false }).send(DeckDraft, deselect).run(leave());
       case 'ClickedCancel':
-        return $.send(DeckDraft, DeckDraftMessage.RequestedDiscard()).run(leave());
+        return $.send(DeckDraft, DeckDraftMessage.RequestedDiscard())
+          .send(DeckDraft, deselect)
+          .run(leave());
       case 'PressedSaveShortcut':
         return dirty ? $.send(DeckDraft, DeckDraftMessage.RequestedSave()) : $.model;
       case 'ClickedKeepDraft':
@@ -89,7 +95,7 @@ export const EditControlsNoDeps = Html.component({
           .attrs({
             type: 'button',
             'aria-label': 'Save',
-            title: dirty ? 'Save and finish (Ctrl+S saves and keeps editing)' : 'Finish editing',
+            title: 'Save (Ctrl+S keeps editing)',
             'aria-keyshortcuts': 'Control+S',
           })
           .disabled(busy)
@@ -100,7 +106,7 @@ export const EditControlsNoDeps = Html.component({
           .attrs({
             type: 'button',
             'aria-label': 'Cancel',
-            title: dirty ? 'Drop the changes and finish' : 'Finish editing',
+            title: 'Cancel',
           })
           .disabled(busy)
           .on('click', EditControlsMessage.ClickedCancel())

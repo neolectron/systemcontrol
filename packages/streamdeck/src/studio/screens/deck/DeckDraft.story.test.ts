@@ -6,7 +6,7 @@ import type { Profile } from '../../../profile/Profile.ts';
 import * as Ops from '../../editor/ProfileOps.ts';
 import { toast } from '../components/Toasts.ts';
 import { Selection } from '../../editor/Grid.ts';
-import { DeckDraft, DeckDraftMessage, SaveProfile, dirty } from './DeckDraft.ts';
+import { DeckDraft, DeckDraftMessage, SaveProfile, SurfaceEdit, dirty } from './DeckDraft.ts';
 import { findOperation, findPreset } from '../../editor/Catalogue.ts';
 import { catalogue, profile, snapshot } from '../../testing/fixtures.ts';
 
@@ -49,7 +49,7 @@ describe('DeckDraft', () => {
       s.loaded('snapshot', snapshot(draft));
       assert.isFalse(s.model.conflict);
       s.resolve(SaveProfile, DeckDraftMessage.SucceededSaveProfile({ profile: draft }));
-      s.sent(ToastProvider, toast('save', 'Saved', 'success', 'The deck now shows your changes.'));
+      s.sent(ToastProvider, toast('save', 'Saved', 'success'));
       assert.isFalse(dirty(s.model));
       assert.isFalse(s.model.saving);
     }),
@@ -240,6 +240,50 @@ describe('DeckDraft', () => {
         assert.deepStrictEqual(s.model.selection, Selection.Dial({ index: 0 }));
         s.send(DeckDraftMessage.ChangedStrip({ page: 'home', strip: null }));
         assert.isUndefined(home()?.strip);
+      }),
+  );
+
+  it.effect(
+    'edits the selected surface: label, icon, gestures, what it shows; empty clears it',
+    () =>
+      Effect.gen(function* () {
+        const s = yield* loaded;
+        const edit = (change: SurfaceEdit) =>
+          s.send(DeckDraftMessage.EditedSurface({ edit: change }));
+        const key = () => Ops.findPage(s.model.draft as Profile, 'home')?.keys['0'];
+        // Nothing selected: nothing changes.
+        edit(SurfaceEdit.Label({ label: 'x' }));
+        assert.isFalse(dirty(s.model));
+        s.send(DeckDraftMessage.SelectedSurface({ selection: Selection.Key({ index: 0 }) }));
+        edit(SurfaceEdit.Label({ label: 'Lamp' }));
+        edit(SurfaceEdit.Bound({ slot: 'hold', binding: brightness }));
+        edit(SurfaceEdit.Bound({ slot: 'show', binding: { action: 'demo.lamp', input: {} } }));
+        assert.deepStrictEqual(key(), {
+          tap: toggle,
+          label: 'Lamp',
+          hold: brightness,
+          show: { operation: 'demo.lamp', input: {} },
+        });
+        edit(SurfaceEdit.Label({ label: '' }));
+        edit(SurfaceEdit.Bound({ slot: 'hold', binding: null }));
+        edit(SurfaceEdit.Bound({ slot: 'show', binding: null }));
+        assert.deepStrictEqual(key(), { tap: toggle });
+        // The last gesture gone, the key is empty.
+        edit(SurfaceEdit.Bound({ slot: 'tap', binding: null }));
+        assert.isUndefined(key());
+        s.send(DeckDraftMessage.SelectedSurface({ selection: Selection.Dial({ index: 1 }) }));
+        edit(
+          SurfaceEdit.Bound({
+            slot: 'turn',
+            binding: { action: 'deck.adjust-brightness', input: {} },
+          }),
+        );
+        assert.deepStrictEqual(Ops.findPage(s.model.draft as Profile, 'home')?.dials['1']?.turn, {
+          action: 'deck.adjust-brightness',
+          input: {},
+        });
+        edit(SurfaceEdit.Cleared());
+        assert.isUndefined(Ops.findPage(s.model.draft as Profile, 'home')?.dials['1']);
       }),
   );
 });

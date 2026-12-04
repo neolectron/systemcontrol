@@ -57,7 +57,7 @@ export const EmptyState = <M>(
     .children(
       Icon(h, options.icon, 28),
       h.p.class('empty-title').children(options.title),
-      h.p.class('muted').children(options.text),
+      options.text !== '' && h.p.class('muted').children(options.text),
     );
 
 /** A one-line notice in a region: `role=status`, or `alert` for a problem. */

@@ -110,15 +110,7 @@ export const ProfileStorageNoDeps = Html.component({
       const warnings = layout === undefined ? [] : review(file, { catalogue, layout });
       return $.evolve({ imported: { name, warnings } })
         .send(DeckDraft, DeckDraftMessage.ImportedProfile({ profile: file.profile }))
-        .send(
-          ToastProvider,
-          toast(
-            'profile',
-            `Imported ${name}`,
-            'success',
-            'Check it on the deck, then ✓ to apply or ✕ to drop it.',
-          ),
-        )
+        .send(ToastProvider, toast('profile', `Imported ${name}`, 'success', '✓ applies it.'))
         .run(Router.patchSearch(StudioRoute, $.props.route, { mode: 'edit' }).pipe(Command.asNoop));
     },
   },

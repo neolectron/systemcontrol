@@ -53,7 +53,6 @@ export const PresetSetupNoDeps = Html.component({
         h.h3
           .class('inspector-group')
           .children(Icon(h, info?.icon ?? 'square', 14), info?.title ?? preset.id),
-        info !== undefined && h.p.class('muted').children(info.description),
         info === undefined
           ? Notice(h, 'danger', 'Its plugin isn’t loaded: the tile stays blank.')
           : resolved?._tag === 'Unconfigured'

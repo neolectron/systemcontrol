@@ -1,11 +1,13 @@
 import { assert, describe, it } from '@effect/vitest';
-import { Effect } from 'effect';
+import { Effect, type Schema } from 'effect';
 import { Story } from 'effect/ui/testing';
 import type { Profile } from '../../../profile/Profile.ts';
 import { Selection } from '../../editor/Grid.ts';
-import { DeckDraft, DeckDraftMessage, type DeckDraftShare } from './DeckDraft.ts';
+import { DeckDraft, DeckDraftMessage, SurfaceEdit, type DeckDraftShare } from './DeckDraft.ts';
 import { EditorGrid, EditorGridMessage } from './EditorGrid.ts';
-import { Inspector, InspectorMessage } from './Inspector.ts';
+import { SurfaceEditor, SurfaceEditorMessage } from './SurfaceEditor.ts';
+import { ItemEditor, ItemEditorMessage } from '../library/ItemEditor.ts';
+import type { Slot } from '../../editor/Gestures.ts';
 import { Naming, PageBar, PageBarMessage } from './PageBar.ts';
 import { OpenOnDeck, PageDotsMessage, PageDotsNoDeps, topPages } from './PageDots.ts';
 import { LibraryMessage, LibraryNoDeps, startingInput } from '../library/Library.ts';
@@ -30,97 +32,71 @@ const share = (overrides: Partial<DeckDraftShare> = {}): DeckDraftShare => ({
 });
 const brightness = { action: 'deck.set-brightness', input: { percent: 40 } };
 
-describe('Inspector', () => {
-  it.effect('edits the selected key: label, icon, gestures and what it shows', () =>
+describe('SurfaceEditor', () => {
+  it.effect(
+    'edits the selected surface’s label and icon, clears it, opens its folder, closes',
+    () =>
+      Effect.gen(function* () {
+        const s = yield* Story.make(SurfaceEditor, { layout });
+        s.shared(DeckDraft, share({ selection: Selection.Key({ index: 1 }) }));
+        const edited = (edit: SurfaceEdit) => DeckDraftMessage.EditedSurface({ edit });
+        s.send(SurfaceEditorMessage.UpdatedLabel({ label: 'Tunes' })).sent(
+          DeckDraft,
+          edited(SurfaceEdit.Label({ label: 'Tunes' })),
+        );
+        s.send(SurfaceEditorMessage.PickedIcon({ icon: null })).sent(
+          DeckDraft,
+          edited(SurfaceEdit.Icon({ icon: null })),
+        );
+        s.send(SurfaceEditorMessage.ClickedClear()).sent(DeckDraft, edited(SurfaceEdit.Cleared()));
+        s.send(SurfaceEditorMessage.ClickedOpenFolder({ page: 'music' })).sent(
+          DeckDraft,
+          DeckDraftMessage.OpenedPage({ page: 'music' }),
+        );
+        s.send(SurfaceEditorMessage.ClickedClose()).sent(
+          DeckDraft,
+          DeckDraftMessage.SelectedSurface({ selection: null }),
+        );
+      }),
+  );
+});
+
+describe('ItemEditor', () => {
+  const bound = (slot: Slot, binding: { action: string; input: Schema.Json } | null) =>
+    DeckDraftMessage.EditedSurface({ edit: SurfaceEdit.Bound({ slot, binding }) });
+
+  it.effect('a chip puts the action in that gesture, with its settings; again takes it off', () =>
     Effect.gen(function* () {
-      const s = yield* Story.make(Inspector, { layout });
-      s.shared(DeckDraft, share({ selection: Selection.Key({ index: 0 }) }));
-      s.send(InspectorMessage.UpdatedLabel({ label: 'Lamp' })).sent(
+      const s = yield* Story.make(ItemEditor, {
+        operation: operation('deck.set-brightness'),
+        kind: 'Key',
+        surface: { tap: brightness },
+        choices: {},
+      });
+      // Held, it reuses the settings it has on tap.
+      s.send(ItemEditorMessage.ToggledSlot({ slot: 'hold' })).sent(
         DeckDraft,
-        DeckDraftMessage.ReplacedKey({
-          page: 'home',
-          index: 0,
-          tile: { tap: { action: 'demo.toggle', input: {} }, label: 'Lamp' },
-        }),
+        bound('hold', brightness),
       );
-      s.send(InspectorMessage.ChangedBinding({ slot: 'hold', binding: brightness })).sent(
+      s.send(ItemEditorMessage.ToggledSlot({ slot: 'tap' })).sent(DeckDraft, bound('tap', null));
+      s.send(ItemEditorMessage.ChangedInput({ slot: 'tap', value: { percent: 10 } })).sent(
         DeckDraft,
-        DeckDraftMessage.ReplacedKey({
-          page: 'home',
-          index: 0,
-          tile: { tap: { action: 'demo.toggle', input: {} }, hold: brightness },
-        }),
-      );
-      s.send(
-        InspectorMessage.ChangedBinding({
-          slot: 'show',
-          binding: { action: 'demo.lamp', input: {} },
-        }),
-      ).sent(
-        DeckDraft,
-        DeckDraftMessage.ReplacedKey({
-          page: 'home',
-          index: 0,
-          tile: {
-            tap: { action: 'demo.toggle', input: {} },
-            show: { operation: 'demo.lamp', input: {} },
-          },
-        }),
-      );
-      // Removing the only action leaves nothing: the key is cleared.
-      s.send(InspectorMessage.ChangedBinding({ slot: 'tap', binding: null })).sent(
-        DeckDraft,
-        DeckDraftMessage.ReplacedKey({ page: 'home', index: 0, tile: null }),
+        bound('tap', { action: 'deck.set-brightness', input: { percent: 10 } }),
       );
     }),
   );
 
-  it.effect('an empty label or the default icon removes the field', () =>
+  it.effect('on a dial, a turn starts from the form’s defaults, without its delta', () =>
     Effect.gen(function* () {
-      const s = yield* Story.make(Inspector, { layout });
-      s.shared(DeckDraft, share({ selection: Selection.Key({ index: 1 }) }));
-      const folder = { tap: { action: 'deck.open-page', input: { page: 'music' } } };
-      s.send(InspectorMessage.UpdatedLabel({ label: '' })).sent(
+      const s = yield* Story.make(ItemEditor, {
+        operation: operation('deck.adjust-brightness'),
+        kind: 'Dial',
+        choices: {},
+      });
+      s.send(ItemEditorMessage.ToggledSlot({ slot: 'turn' })).sent(
         DeckDraft,
-        DeckDraftMessage.ReplacedKey({
-          page: 'home',
-          index: 1,
-          tile: { ...folder, icon: 'folder' },
-        }),
+        bound('turn', { action: 'deck.adjust-brightness', input: {} }),
       );
-      s.send(InspectorMessage.PickedIcon({ icon: null })).sent(
-        DeckDraft,
-        DeckDraftMessage.ReplacedKey({
-          page: 'home',
-          index: 1,
-          tile: { ...folder, label: 'Music' },
-        }),
-      );
-      s.send(InspectorMessage.ClickedOpenFolder({ page: 'music' })).sent(
-        DeckDraft,
-        DeckDraftMessage.OpenedPage({ page: 'music' }),
-      );
-    }),
-  );
-
-  it.effect('edits a dial on its own record', () =>
-    Effect.gen(function* () {
-      const s = yield* Story.make(Inspector, { layout });
-      s.shared(DeckDraft, share({ selection: Selection.Dial({ index: 1 }) }));
-      const turn = { action: 'deck.adjust-brightness', input: {} };
-      s.send(InspectorMessage.ChangedBinding({ slot: 'turn', binding: turn })).sent(
-        DeckDraft,
-        DeckDraftMessage.ReplacedDial({ page: 'home', index: 1, dial: { turn } }),
-      );
-    }),
-  );
-
-  it.effect('with nothing selected, edits go nowhere', () =>
-    Effect.gen(function* () {
-      const s = yield* Story.make(Inspector, { layout });
-      s.shared(DeckDraft, share());
-      s.send(InspectorMessage.UpdatedLabel({ label: 'x' })).send(InspectorMessage.ClickedClear());
-      assert.isFalse(s.model.advanced);
     }),
   );
 });
@@ -280,6 +256,8 @@ describe('Library', () => {
     Effect.gen(function* () {
       const s = yield* Story.make(LibraryNoDeps, {});
       s.loaded('catalogue', catalogue);
+      s.loaded('snapshot', snapshot());
+      s.shared(DeckDraft, share());
       s.send(LibraryMessage.ToggledPlugin({ id: 'demo' })).send(
         LibraryMessage.ToggledPlugin({ id: 'deck' }),
       );
@@ -305,12 +283,14 @@ describe('Library', () => {
 });
 
 describe('Presets in the editor', () => {
-  it.effect('the library places a tile; the grid takes one dropped; the inspector sets it up', () =>
+  it.effect('the library places a tile; the grid takes one dropped; the library sets it up', () =>
     Effect.gen(function* () {
       const preset = findPreset(catalogue, 'demo.slot');
       if (preset === undefined) throw new Error('no demo.slot');
       const library = yield* Story.make(LibraryNoDeps, {});
       library.loaded('catalogue', catalogue);
+      library.loaded('snapshot', snapshot());
+      library.shared(DeckDraft, share());
       library
         .send(LibraryMessage.ClickedPlacePreset({ id: 'demo.slot' }))
         .sent(DeckDraft, DeckDraftMessage.PlacedPreset({ preset, target: null }));
@@ -324,8 +304,10 @@ describe('Presets in the editor', () => {
         .sent(DeckDraft, DeckDraftMessage.PlacedPreset({ preset, target }));
 
       const placed = { preset: { id: 'demo.slot', config: {} } };
-      const inspector = yield* Story.make(Inspector, { layout });
-      inspector.shared(
+      const editor = yield* Story.make(LibraryNoDeps, {});
+      editor.loaded('catalogue', catalogue);
+      editor.loaded('snapshot', snapshot());
+      editor.shared(
         DeckDraft,
         share({
           draft: {
@@ -335,12 +317,10 @@ describe('Presets in the editor', () => {
           selection: target,
         }),
       );
-      inspector.send(InspectorMessage.ChangedPresetConfig({ config: { slot: 2 } })).sent(
+      editor.send(LibraryMessage.ChangedPresetConfig({ config: { slot: 2 } })).sent(
         DeckDraft,
-        DeckDraftMessage.ReplacedDial({
-          page: 'home',
-          index: 3,
-          dial: { preset: { id: 'demo.slot', config: { slot: 2 } } },
+        DeckDraftMessage.EditedSurface({
+          edit: SurfaceEdit.PresetConfig({ config: { slot: 2 } }),
         }),
       );
     }),

@@ -3,7 +3,6 @@ import { Effect, Schema } from 'effect';
 import { HtmlLocator, HtmlScene } from 'effect/ui/html/testing';
 import { Combobox, ComboboxEvents } from 'effect/ui/kit';
 import { Locator } from 'effect/ui/testing';
-import { ActionPickerEvents, ActionPickerNoDeps } from './ActionPicker.ts';
 import { InputForm, InputFormEvents } from './InputForm.ts';
 import { catalogue } from '../../testing/fixtures.ts';
 
@@ -100,83 +99,6 @@ describe('InputForm', () => {
         value: {},
       });
       s.expect(Locator.text('No settings needed.')).toExist();
-    }),
-  );
-});
-
-describe('ActionPicker', () => {
-  const trigger = HtmlLocator.role('combobox', { name: 'Tap action' });
-  // The kit's Combobox owns the keyboard and pointer; a Scene stands in for its events.
-  const opened = ComboboxEvents.RequestedOpen({ reason: 'trigger-press' });
-  const typed = (inputValue: string) =>
-    ComboboxEvents.RequestedInputValue({ inputValue, reason: 'input-change' });
-
-  it.effect('lists actions grouped by plugin, filters as you type, and reports the pick', () =>
-    Effect.gen(function* () {
-      const s = yield* HtmlScene.make(ActionPickerNoDeps, {
-        value: null,
-        kind: 'action',
-        label: 'Tap action',
-      });
-      s.loaded('catalogue', catalogue)
-        .expect(trigger)
-        .toHaveText(/Choose an action/)
-        .childEmit(Combobox, opened)
-        // Actions only: the lamp source is not offered for a gesture.
-        .expect(HtmlLocator.role('option'))
-        .toHaveCount(5)
-        .expect(Locator.text('Stream Deck'))
-        .toExist()
-        // Danger actions carry a badge.
-        .expect(
-          Locator.inside(
-            HtmlLocator.role('option', { name: /Self-destruct/ }),
-            Locator.text('Asks first'),
-          ),
-        )
-        .toExist()
-        .childEmit(Combobox, typed('bright'))
-        .expect(HtmlLocator.role('option'))
-        .toHaveCount(2)
-        .expect(Locator.text('Demo'))
-        .toBeAbsent()
-        .childEmit(
-          Combobox,
-          ComboboxEvents.Picked({ value: 'deck.set-brightness', reason: 'item-press' }),
-        )
-        .emitted(ActionPickerEvents.Picked({ operation: 'deck.set-brightness' }));
-    }),
-  );
-
-  it.effect('for what a key shows, sources are offered too', () =>
-    Effect.gen(function* () {
-      const s = yield* HtmlScene.make(ActionPickerNoDeps, {
-        value: 'demo.toggle',
-        kind: 'face',
-        label: 'Tap action',
-      });
-      s.loaded('catalogue', catalogue)
-        .expect(trigger)
-        .toHaveText(/Toggle lamp/)
-        .childEmit(Combobox, opened)
-        .childEmit(Combobox, typed('lamp'))
-        .expect(HtmlLocator.role('option'))
-        .toHaveCount(3)
-        .expect(
-          Locator.inside(HtmlLocator.role('option', { name: /Lamp/ }), Locator.text('Source')),
-        )
-        .toExist();
-    }),
-  );
-
-  it.effect('an action that is no longer installed says so', () =>
-    Effect.gen(function* () {
-      const s = yield* HtmlScene.make(ActionPickerNoDeps, {
-        value: 'gone.away',
-        kind: 'action',
-        label: 'Tap action',
-      });
-      s.loaded('catalogue', catalogue).expect(Locator.text('Not installed')).toExist();
     }),
   );
 });

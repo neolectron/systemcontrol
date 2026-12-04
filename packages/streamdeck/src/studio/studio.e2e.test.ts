@@ -220,7 +220,7 @@ it.live(
         );
         yield* mock.input({ _tag: 'DialUp', dial: 1 });
 
-        // ── Edit: put an action on an empty key through the inspector.
+        // ── Edit: put an action on an empty key from the library.
         // ── Edit: the pencil beside the page dots.
         const edit = follow(
           'Edit the deck',
@@ -249,13 +249,17 @@ it.live(
           Locator.inside(HtmlLocator.role('gridcell', { name: /^Dial 1/ }), Locator.text('70 %')),
         );
         yield* play.click(HtmlLocator.role('gridcell', { name: 'Key 3, empty' }));
-        yield* see('the inspector opens', HtmlLocator.role('heading', { name: 'Key 3' }));
-        yield* play.click(HtmlLocator.role('combobox', { name: 'Tap action' }));
+        yield* see('the side column edits it', HtmlLocator.role('heading', { name: 'Key 3' }));
+        // Put an action on it from its plugin in the library; its settings open there.
+        yield* play.click(HtmlLocator.role('button', { name: 'Stream Deck' }));
+        yield* play.click(HtmlLocator.role('button', { name: 'Put Set brightness on the deck' }));
         yield* see(
-          'the catalogue is listed',
-          HtmlLocator.role('option', { name: /Set brightness/ }),
+          'it sits on Tap',
+          Locator.and(
+            HtmlLocator.role('button', { name: 'Tap' }),
+            Locator.attr('aria-pressed', 'true'),
+          ),
         );
-        yield* play.click(HtmlLocator.role('option', { name: /Set brightness/ }));
         yield* play.type(HtmlLocator.role('textbox', { name: /Percent/ }), '40');
         yield* play.type(HtmlLocator.role('textbox', { name: /^Label/ }), 'Dim');
 
@@ -276,7 +280,7 @@ it.live(
           data: { 'application/x-deck-operation': 'demo.toggle' },
         });
         yield* see(
-          'the inspector shows the dropped key',
+          'the side column edits the dropped key',
           HtmlLocator.role('heading', { name: 'Key 6' }),
         );
         yield* save;
@@ -317,6 +321,8 @@ it.live(
         yield* mock.input({ _tag: 'KeyUp', key: 7 });
         yield* Effect.sleep('200 millis');
         assert.strictEqual(brightness(), dimmedBefore);
+        // Saving left the selection: select it again to set it up.
+        yield* play.click(HtmlLocator.role('gridcell', { name: /^Key 8, Dim/ }));
         yield* play.type(HtmlLocator.role('textbox', { name: /Percent/ }), '25');
         yield* see('it is ready', Locator.text('Ready'));
         yield* save;
@@ -352,7 +358,7 @@ it.live(
           'a strip dial toggles the lamp on the device',
           () => Effect.runSync(Ref.get(toggles)) > togglesBefore,
         );
-        // Removed from the inspector of one of its dials.
+        // Removed from the side column of one of its dials.
         yield* play.click(HtmlLocator.role('gridcell', { name: 'Dial 4, Lamp strip' }));
         yield* play.click(HtmlLocator.role('button', { name: 'Remove the strip app' }));
         yield* save;
@@ -382,7 +388,7 @@ it.live(
         const toggledBefore = Effect.runSync(Ref.get(toggles));
         yield* play.fire(Locator.attr('data-mirror', 'key:0'), 'contextmenu', {});
         yield* see(
-          'a right-click opens the key in the inspector',
+          'a right-click opens the key in the side column',
           HtmlLocator.role('heading', { name: 'Key 1' }),
         );
         assert.strictEqual(Effect.runSync(Ref.get(toggles)), toggledBefore);
@@ -467,7 +473,7 @@ it.live(
         const see = (what: string, locator: Locator.Locator) =>
           eventually(what, play.expect(locator).toExist());
         const router = yield* Router.Router;
-        yield* see('it says it is connecting', Locator.text('Connecting to the deck engine'));
+        yield* see('it says it is connecting', Locator.text('Connecting…'));
         // The + XL's 36 keys and 6 knobs, empty but there.
         yield* see('the last key is drawn', Locator.attr('data-mirror', 'key:35'));
         yield* see('the knobs are drawn', HtmlLocator.role('slider', { name: /^Dial 6 knob/ }));

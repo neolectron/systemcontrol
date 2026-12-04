@@ -21,6 +21,8 @@ const share = (overrides: Partial<DeckDraftShare> = {}): DeckDraftShare => ({
 const start = () => Story.make(EditControlsNoDeps, { route });
 /** It went back to Use, keeping the rest of the URL. */
 const leaves = (s: Effect.Success<ReturnType<typeof start>>) => {
+  // The selection goes with Edit.
+  s.sent(DeckDraft, DeckDraftMessage.SelectedSurface({ selection: null }));
   s.expectExact(Router.PatchSearch);
   assert.deepInclude(s.pending[0]?.command.args, { route, patch: { mode: 'use' } });
   s.resolve(Router.PatchSearch, 'navigated');

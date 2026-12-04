@@ -65,15 +65,7 @@ describe('ProfileStorage', () => {
         }),
       )
         .sent(DeckDraft, DeckDraftMessage.ImportedProfile({ profile }))
-        .sent(
-          ToastProvider,
-          toast(
-            'profile',
-            'Imported friend.json',
-            'success',
-            'Check it on the deck, then ✓ to apply or ✕ to drop it.',
-          ),
-        )
+        .sent(ToastProvider, toast('profile', 'Imported friend.json', 'success', '✓ applies it.'))
         .expectExact(Router.PatchSearch);
       assert.deepInclude(s.pending[0]?.command.args, { route, patch: { mode: 'edit' } });
       s.resolve(Router.PatchSearch, 'navigated');

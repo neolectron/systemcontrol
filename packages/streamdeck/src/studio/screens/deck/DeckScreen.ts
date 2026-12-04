@@ -11,7 +11,6 @@ import { empty, page } from '../../../profile/Profile.ts';
 import { plusXl } from '../../../device/Device.ts';
 import { DeckMirror } from './DeckMirror.ts';
 import { EditorGrid } from './EditorGrid.ts';
-import { Inspector } from './Inspector.ts';
 import { SidePane } from './SidePane.ts';
 import { PageBar } from './PageBar.ts';
 import { PageDots } from './PageDots.ts';
@@ -46,18 +45,6 @@ export const DeckScreenNoDeps = Html.component({
     const measure = MeasureRoom({}).pipe(
       Mount.map((room) => DeckScreenMessage.MeasuredRoom({ room })),
     );
-    const header = h.header
-      .class('screen-header')
-      .children(
-        h.h1.class('screen-title').children(mode === 'edit' ? 'Editing' : 'Deck'),
-        h.p
-          .class('screen-hint')
-          .children(
-            mode === 'use'
-              ? 'Click, hold or double-click like on the deck; drag or scroll knobs. Right-click anything, or the pencil, to edit.'
-              : 'Click a key or dial to edit it, or drag an action onto it. ✓ saves, ✕ drops the changes.',
-          ),
-      );
     return h.section.class('studio-deck', `mode-${mode}`).children(
       (() => {
         // Without the engine the deck still shows, empty, with what's wrong above it.
@@ -71,14 +58,13 @@ export const DeckScreenNoDeps = Html.component({
         const zoom = fit(model.room, geometry(layout), deckShare);
         return [
           h.div.class('workspace-main').children(
-            header,
             offline &&
               Notice(
                 h,
                 AsyncResult.isFailure(h.queries.snapshot) ? 'danger' : 'neutral',
                 AsyncResult.isFailure(h.queries.snapshot)
-                  ? 'The deck engine is unreachable. Is systemcontrol running? The deck comes back on its own.'
-                  : 'Connecting to the deck engine…',
+                  ? 'Deck engine unreachable.'
+                  : 'Connecting…',
               ),
             h.div
               .key('canvas')
@@ -109,9 +95,8 @@ export const DeckScreenNoDeps = Html.component({
                   ),
                 mode === 'edit' ? PageBar(h, {}) : h.span.children(),
               ),
-            Inspector(h, { props: { layout } }),
           ),
-          SidePane(h, h.props.route),
+          SidePane(h, { props: { route: h.props.route, layout } }),
         ];
       })(),
     );

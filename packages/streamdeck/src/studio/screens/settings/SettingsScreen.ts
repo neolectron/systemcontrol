@@ -82,7 +82,6 @@ export const SettingsScreenNoDeps = Html.component({
     return h.section.class('pane-body', 'settings-pane').children(
       h.section.class('panel').children(
         h.h2.class('panel-title').children('Brightness'),
-        h.p.class('muted').children('Applies right away and is remembered across restarts.'),
         h.div.class('slider-row').children(
           Icon(h, 'sun-dim', 16),
           h.label.class('sr-only').attr('for', sliderId).children('Brightness'),
@@ -142,13 +141,7 @@ export const SettingsScreenNoDeps = Html.component({
         .class('panel')
         .children(
           h.h2.class('panel-title').children('Storage'),
-          h.p
-            .class('muted')
-            .children(
-              'Saved in ',
-              h.code('~/.local/state/systemcontrol'),
-              '. Share a profile as a file:',
-            ),
+          h.p.class('muted').children(h.code('~/.local/state/systemcontrol')),
           ProfileStorage(h, { props: { route: h.props.route } }),
         ),
     );

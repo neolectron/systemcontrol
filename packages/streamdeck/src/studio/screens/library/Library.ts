@@ -1,5 +1,5 @@
 import type { Operation, PresetInfo } from '@systemcontrol/core/registry/Registry.ts';
-import { Option, Schema } from 'effect';
+import { Layer, Option, Schema } from 'effect';
 import { AsyncResult } from 'effect/reactivity';
 import { Component, UiSchema } from 'effect/ui';
 import { Html } from 'effect/ui/html';
@@ -11,9 +11,13 @@ import {
   type PluginMatch,
 } from '../../editor/Catalogue.ts';
 import { formFields, initial } from '../../editor/Forms.ts';
-import { StudioCatalogue } from '../../rpc/Queries.ts';
+import { StudioCatalogue, StudioSnapshot } from '../../rpc/Queries.ts';
+import { findPage } from '../../editor/ProfileOps.ts';
+import { uses, type Slot } from '../../editor/Gestures.ts';
+import { PresetSetup } from '../deck/PresetSetup.ts';
+import { ItemEditor } from './ItemEditor.ts';
 import { Icon, IconButton, Notice, operationIcon } from '../components/ui.ts';
-import { DeckDraft, DeckDraftMessage } from '../deck/DeckDraft.ts';
+import { DeckDraft, DeckDraftMessage, SurfaceEdit } from '../deck/DeckDraft.ts';
 import { ActionCard } from './ActionCard.ts';
 import { SourceCard } from './SourceCard.ts';
 
@@ -25,19 +29,26 @@ export const presetDrag = 'application/x-deck-preset';
 /** What a dropped or placed operation starts with: its form's defaults. */
 export const startingInput = (operation: Operation) => initial(formFields(operation.input));
 
+const pluginOf = (id: string) => id.split('.')[0] ?? id;
+
 export const LibraryMessage = UiSchema.TaggedEnum({
   UpdatedSearch: { text: Schema.String },
   ToggledPlugin: { id: Schema.String },
   ToggledOperation: { id: Schema.String },
   ClickedPlace: { id: Schema.String },
   ClickedPlacePreset: { id: Schema.String },
+  ChangedPresetConfig: { config: Schema.Json },
+  ChangedStripConfig: { config: Schema.Json },
+  ClickedRemoveStrip: {},
 });
 
 /**
- * Every plugin's actions and sources, as the official app's right column:
- * a search, plugins that fold open, and items to drag onto a key or a dial
- * (or place on the selection with +). An item opens to run the action or
- * watch the source.
+ * Every plugin's tiles, actions and sources, as the official app's right
+ * column: a search, plugins that fold open, and items to drag onto a key or a
+ * dial (or place on the selection with +). With nothing selected an item opens
+ * to run the action or watch the source. With a key or dial selected, the
+ * plugins it uses come first and open, and the items it uses open on their
+ * settings for it: where it is the selection's editor.
  */
 export const LibraryNoDeps = Html.component({
   name: 'Library',
@@ -47,7 +58,11 @@ export const LibraryNoDeps = Html.component({
     expanded: Schema.NullOr(Schema.String),
   }),
   message: LibraryMessage,
-  queries: { catalogue: { query: StudioCatalogue, args: () => ({}) } },
+  reads: { draft: DeckDraft },
+  queries: {
+    catalogue: { query: StudioCatalogue, args: () => ({}) },
+    snapshot: { query: StudioSnapshot, args: () => ({}) },
+  },
 }).make({
   init: () => ({ text: '', open: [], expanded: null }),
   update: {
@@ -58,6 +73,23 @@ export const LibraryNoDeps = Html.component({
       }),
     ToggledOperation: ($, { id }) =>
       $.evolve({ expanded: (expanded) => (expanded === id ? null : id) }),
+    ChangedPresetConfig: ($, { config }) =>
+      $.send(
+        DeckDraft,
+        DeckDraftMessage.EditedSurface({ edit: SurfaceEdit.PresetConfig({ config }) }),
+      ),
+    ChangedStripConfig: ($, { config }) => {
+      const { draft, page } = $.reads.draft;
+      const strip = draft === null ? undefined : findPage(draft, page)?.strip;
+      return strip === undefined
+        ? $.model
+        : $.send(
+            DeckDraft,
+            DeckDraftMessage.ChangedStrip({ page, strip: { id: strip.id, config } }),
+          );
+    },
+    ClickedRemoveStrip: ($) =>
+      $.send(DeckDraft, DeckDraftMessage.ChangedStrip({ page: $.reads.draft.page, strip: null })),
     ClickedPlacePreset: ($, { id }) => {
       const catalogue = Option.getOrElse(AsyncResult.value($.queries.catalogue), () => []);
       const preset = findPreset(catalogue, id);
@@ -79,12 +111,33 @@ export const LibraryNoDeps = Html.component({
   view: (h, model) => {
     const searchId = h.id('search');
     const searching = model.text.trim() !== '';
+    const { draft, page: pageId, selection } = h.reads.draft;
+    const page = draft === null ? undefined : findPage(draft, pageId);
+    const surface =
+      page === undefined || selection === null
+        ? undefined
+        : selection._tag === 'Key'
+          ? page.keys[String(selection.index)]
+          : page.dials[String(selection.index)];
+    // A dial with nothing of its own on a page with a strip app: the app's.
+    const strip = selection?._tag === 'Dial' && surface === undefined ? page?.strip : undefined;
+    const used =
+      selection === null ? new Map<string, ReadonlyArray<Slot>>() : uses(surface, selection._tag);
+    const usedPreset = surface?.preset?.id ?? strip?.id;
+    const dials = Option.getOrUndefined(AsyncResult.value(h.queries.snapshot))?.layout.dials ?? 0;
+    const choices = {
+      page: (draft?.pages ?? []).map((each) => ({ value: each.id, label: each.name })),
+    };
+    const usedPlugins = new Set(
+      [...used.keys(), ...(usedPreset === undefined ? [] : [usedPreset])].map(pluginOf),
+    );
     const item = (operation: Operation) => {
-      const expanded = model.expanded === operation.id;
+      const slots = used.get(operation.id);
+      const expanded = model.expanded === operation.id || slots !== undefined;
       const bodyId = h.id(`op-${operation.id}`);
       return h.li
         .key(operation.id)
-        .class('library-item', expanded && 'is-open')
+        .class('library-item', expanded && 'is-open', slots !== undefined && 'is-used')
         .attrs({ 'data-operation': operation.id, title: operation.description })
         .draggable({ [operationDrag]: operation.id }, { effectAllowed: 'copy' })
         .children(
@@ -110,16 +163,27 @@ export const LibraryNoDeps = Html.component({
               .class('library-item-body')
               .attr('id', bodyId)
               .children(
-                operation.kind === 'action'
-                  ? ActionCard(h, { key: operation.id, props: { operation } })
-                  : SourceCard(h, { key: operation.id, props: { operation } }),
+                selection !== null
+                  ? ItemEditor(h, {
+                      key: `${pageId}:${selection._tag}:${selection.index}:${operation.id}`,
+                      props: {
+                        operation,
+                        kind: selection._tag,
+                        ...(surface === undefined ? {} : { surface }),
+                        choices,
+                      },
+                    })
+                  : operation.kind === 'action'
+                    ? ActionCard(h, { key: operation.id, props: { operation } })
+                    : SourceCard(h, { key: operation.id, props: { operation } }),
               ),
         );
     };
-    const tile = (preset: PresetInfo) =>
-      h.li
+    const tile = (preset: PresetInfo) => {
+      const mine = selection !== null && preset.id === usedPreset;
+      return h.li
         .key(preset.id)
-        .class('library-item', 'library-preset')
+        .class('library-item', 'library-preset', mine && 'is-open', mine && 'is-used')
         .attrs({ 'data-preset': preset.id, title: preset.description })
         .draggable({ [presetDrag]: preset.id }, { effectAllowed: 'copy' })
         .children(
@@ -134,9 +198,36 @@ export const LibraryNoDeps = Html.component({
                 LibraryMessage.ClickedPlacePreset({ id: preset.id }),
               ),
             ),
+          mine &&
+            h.div.class('library-item-body').children(
+              strip !== undefined
+                ? [
+                    PresetSetup(h, {
+                      key: `${pageId}:strip`,
+                      props: { preset: strip, dials },
+                      onEmit: {
+                        Changed: ({ config }) => LibraryMessage.ChangedStripConfig({ config }),
+                      },
+                    }),
+                    h.button
+                      .class('button', 'button-ghost', 'button-small')
+                      .attr('type', 'button')
+                      .on('click', LibraryMessage.ClickedRemoveStrip())
+                      .children(Icon(h, 'x', 14), 'Remove the strip app'),
+                  ]
+                : surface?.preset !== undefined &&
+                    PresetSetup(h, {
+                      key: `${pageId}:${selection?._tag}:${selection?.index}:preset`,
+                      props: { preset: surface.preset },
+                      onEmit: {
+                        Changed: ({ config }) => LibraryMessage.ChangedPresetConfig({ config }),
+                      },
+                    }),
+            ),
         );
+    };
     const plugin = ({ plugin: info, presets, actions, sources }: PluginMatch) => {
-      const open = searching || model.open.includes(info.id);
+      const open = searching || model.open.includes(info.id) || usedPlugins.has(info.id);
       const bodyId = h.id(`plugin-${info.id}`);
       return h.section
         .key(info.id)
@@ -186,7 +277,10 @@ export const LibraryNoDeps = Html.component({
           onInitial: () => h.p.class('muted').children('Loading plugins…'),
           onFailure: () => Notice(h, 'danger', 'The deck engine is unreachable.'),
           onSuccess: ({ value }) => {
-            const found = searchPlugins(value, model.text);
+            // The plugins the selection uses first, in catalogue order otherwise.
+            const found = searchPlugins(value, model.text).toSorted(
+              (a, b) => Number(usedPlugins.has(b.plugin.id)) - Number(usedPlugins.has(a.plugin.id)),
+            );
             return found.length === 0
               ? h.p.class('muted', 'library-empty').children('Nothing matches.')
               : h.div.class('library-plugins').children(found.map(plugin));
@@ -196,4 +290,6 @@ export const LibraryNoDeps = Html.component({
   },
 });
 
-export const Library = LibraryNoDeps.pipe(Component.provide(StudioCatalogue.layer));
+export const Library = LibraryNoDeps.pipe(
+  Component.provide(Layer.mergeAll(StudioCatalogue.layer, StudioSnapshot.layer)),
+);
