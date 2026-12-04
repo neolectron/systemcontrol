@@ -84,6 +84,15 @@ files (default, `$XDG_STATE_HOME/systemcontrol`), or any Effect
 `KeyValueStore`. The profile, the navigation stack, plugin settings and
 counters all live there, so a restart or a replug restores the deck as it was.
 
+A profile can be shared as a file (`ProfileFile` in
+`packages/streamdeck/src/profile/ProfileFile.ts`): the profile, the deck it was
+made on and the plugins it uses. `deck.export-profile` and
+`deck.import-profile` do it from the CLI, MCP or HTTP; an import says what won't
+work here (plugins not installed, keys beyond the deck) and saves anyway, since
+unknown tiles only show "Unavailable". The Studio's Settings → Storage exports
+the saved profile and imports a file into the draft, applied with ✓. Plugin
+settings from the environment and secrets are never in it.
+
 ## Deck engine and rendering
 
 The deck is an effect/ui application. Components are the state machines:

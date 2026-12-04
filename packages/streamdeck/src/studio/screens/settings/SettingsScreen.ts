@@ -8,6 +8,8 @@ import { keyCount } from '../../../device/Device.ts';
 import { StudioClient } from '../../rpc/StudioClient.ts';
 import { toast } from '../components/Toasts.ts';
 import { Icon, Notice } from '../components/ui.ts';
+import { StudioRoute } from '../routes.ts';
+import { ProfileStorage } from './ProfileStorage.ts';
 
 export const SettingsScreenMessage = UiSchema.TaggedEnum({
   MovedBrightness: { percent: Schema.Int },
@@ -51,6 +53,7 @@ const brightnessOf = (
  */
 export const SettingsScreenNoDeps = Html.component({
   name: 'SettingsScreen',
+  props: Schema.Struct({ route: StudioRoute.subset(['Deck']) }),
   model: Schema.Struct({
     /** Where the slider is while a move is on its way; `null` shows the deck's value. */
     pending: Schema.NullOr(Schema.Int),
@@ -139,13 +142,14 @@ export const SettingsScreenNoDeps = Html.component({
         .class('panel')
         .children(
           h.h2.class('panel-title').children('Storage'),
-          h.p.children(
-            'The profile, the page the deck shows, the brightness and plugin settings are saved by systemcontrol, by default as JSON files in ',
-            h.code('$XDG_STATE_HOME/systemcontrol'),
-            ' (usually ',
-            h.code('~/.local/state/systemcontrol'),
-            '). A restart or a replug restores the deck as it was.',
-          ),
+          h.p
+            .class('muted')
+            .children(
+              'Saved in ',
+              h.code('~/.local/state/systemcontrol'),
+              '. Share a profile as a file:',
+            ),
+          ProfileStorage(h, { props: { route: h.props.route } }),
         ),
     );
   },

@@ -9,6 +9,7 @@ import { shown } from '../surfaces/DeckDial.ts';
 import { Deck, Status } from '../device/Deck.ts';
 import { DeckState } from '../profile/DeckState.ts';
 import { page } from '../profile/Profile.ts';
+import { exportProfile, ProfileFile, review } from '../profile/ProfileFile.ts';
 
 const Percent = Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 100 }));
 const Settings = Schema.Struct({ brightness: Percent });
@@ -60,6 +61,11 @@ const Brightness = Source.make('deck.brightness', {
     progress: percent / 100,
   }),
 });
+
+/** The imported profile couldn't be saved. */
+export class ImportFailed extends Schema.TaggedError<ImportFailed>()('ImportFailed', {
+  message: Schema.String,
+}) {}
 
 export const plugin = Plugin.make('deck', {
   title: 'Stream Deck',
@@ -129,6 +135,23 @@ export const plugin = Plugin.make('deck', {
       icon: 'sun',
       input: Schema.Struct({ delta: Schema.Int }),
       feedback: () => Source.ref(Brightness, {}),
+    }),
+    Action.make('deck.export-profile', {
+      title: 'Export profile',
+      description:
+        'The saved profile as a file to share: pages, keys, dials and strip apps, with the deck and the plugins it uses.',
+      icon: 'download',
+      output: ProfileFile,
+    }),
+    Action.make('deck.import-profile', {
+      title: 'Import profile',
+      description:
+        'Replaces the saved profile with one exported elsewhere, and says what won’t work here.',
+      icon: 'upload',
+      danger: 'confirm',
+      input: Schema.Struct({ file: ProfileFile }),
+      output: Schema.Struct({ warnings: Schema.Array(Schema.String) }),
+      error: ImportFailed,
     }),
   ],
   sources: [CurrentPage, Connection, Brightness, Setup],
@@ -246,6 +269,22 @@ export const layer = plugin.toLayer(
             );
         }),
       'deck.hide-panel': () => close(),
+      'deck.export-profile': () =>
+        Effect.map(
+          Effect.all([state.profile.get.pipe(Effect.orDie), SubscriptionRef.get(deck.layout)]),
+          ([profile, layout]) => exportProfile(profile, layout),
+        ),
+      'deck.import-profile': ({ file }) =>
+        Effect.gen(function* () {
+          const warnings = review(file, {
+            catalogue: yield* registry.plugins,
+            layout: yield* SubscriptionRef.get(deck.layout),
+          });
+          yield* state
+            .save(file.profile)
+            .pipe(Effect.mapError((error) => new ImportFailed({ message: error.message })));
+          return { warnings };
+        }),
       'deck.set-brightness': ({ percent }) => setBrightness(percent),
       'deck.adjust-brightness': ({ delta }) =>
         Effect.flatMap(settings.get.pipe(Effect.orDie), (current) =>

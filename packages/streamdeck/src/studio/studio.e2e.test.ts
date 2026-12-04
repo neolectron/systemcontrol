@@ -1,6 +1,7 @@
 import { NodeHttpServer, NodeServices, NodeSocket } from '@effect/platform-node';
 import { assert, it } from '@effect/vitest';
 import * as Action from '@systemcontrol/core/contract/Action.ts';
+import * as Json from '@systemcontrol/core/contract/Json.ts';
 import * as Plugin from '@systemcontrol/core/contract/Plugin.ts';
 import * as Preset from '@systemcontrol/core/contract/Preset.ts';
 import { Registry } from '@systemcontrol/core/registry/Registry.ts';
@@ -145,6 +146,7 @@ it.live(
         ),
       );
       const state = Context.get(server, DeckState);
+      const registry = Context.get(server, Registry);
       const { address } = Context.get(server, HttpServer.HttpServer);
       yield* state.save(profile);
       const port = 'port' in address ? address.port : 0;
@@ -401,6 +403,42 @@ it.live(
             HtmlLocator.role('navigation', { name: 'Page on the deck' }),
             Locator.text('Lights'),
           ),
+        );
+
+        // ── A profile from a file, in Settings → Storage: loaded into Edit, applied with ✓.
+        const exported = (yield* registry.invoke('deck.export-profile', {})) as {
+          readonly profile: Profile;
+        };
+        const renamed = {
+          ...exported,
+          profile: {
+            ...exported.profile,
+            pages: exported.profile.pages.map((each) =>
+              each.id === 'home' ? { ...each, name: 'Imported home' } : each,
+            ),
+          },
+        };
+        yield* router.navigate(
+          StudioRoute.Deck.href({ search: { mode: 'use', pane: 'settings' } }),
+        );
+        yield* see('the storage panel', HtmlLocator.role('heading', { name: 'Storage' }));
+        yield* play.fire(HtmlLocator.label('Import profile…'), 'change', {
+          value: '',
+          checked: false,
+          files: [new File([Json.stringify(renamed)], 'renamed.json')],
+        });
+        yield* see('the import opens Edit', HtmlLocator.role('button', { name: 'Save' }));
+        yield* see('and says it fits', Locator.text('renamed.json fits this deck.'));
+        // Nothing changes on the deck until ✓.
+        assert.strictEqual(
+          Effect.runSync(state.profile.get.pipe(Effect.orDie)).pages[0]?.name,
+          'Home',
+        );
+        yield* play.click(HtmlLocator.role('button', { name: 'Save' }));
+        yield* until(
+          'the imported profile is saved',
+          () =>
+            Effect.runSync(state.profile.get.pipe(Effect.orDie)).pages[0]?.name === 'Imported home',
         );
       }).pipe(Effect.provide(browser));
     }).pipe(Effect.scoped),

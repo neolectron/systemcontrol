@@ -779,3 +779,52 @@ it.live(
     }).pipe(Effect.scoped),
   20_000,
 );
+
+it.live('a profile exported through the Registry imports back, with what won’t work said', () =>
+  Effect.gen(function* () {
+    const mock = Mock.make();
+    const { layer: plugins } = yield* demo;
+    const context = yield* Layer.build(
+      Engine.layer({ scan: '10 millis' }).pipe(
+        Layer.provideMerge(plugins),
+        Layer.provideMerge(Registry.layer),
+        Layer.provide([mock.layer, Store.layerMemory, NodeServices.layer]),
+      ),
+    );
+    const state = Context.get(context, DeckState);
+    const registry = Context.get(context, Registry);
+    yield* state.save(profile);
+    const exported = (yield* registry.invoke('deck.export-profile', {})) as {
+      readonly kind: string;
+      readonly plugins: ReadonlyArray<string>;
+      readonly profile: Profile;
+    };
+    assert.strictEqual(exported.kind, 'systemcontrol.profile');
+    assert.deepStrictEqual(exported.plugins, ['deck', 'demo']);
+    // Elsewhere, someone added an OBS key and sent the file back.
+    const home = exported.profile.pages[0];
+    const edited = {
+      ...exported,
+      profile: {
+        ...exported.profile,
+        pages: [
+          { ...home, keys: { ...home?.keys, '9': { tap: { action: 'obs.record', input: {} } } } },
+          ...exported.profile.pages.slice(1),
+        ],
+      },
+    };
+    const { warnings } = (yield* registry.invoke('deck.import-profile', { file: edited })) as {
+      readonly warnings: ReadonlyArray<string>;
+    };
+    assert.lengthOf(warnings, 1);
+    assert.include(warnings[0], 'obs');
+    const saved = yield* state.profile.get;
+    assert.deepStrictEqual(saved.pages[0]?.keys['9'], { tap: { action: 'obs.record', input: {} } });
+    // A file that isn't a profile is refused before anything is saved.
+    const refused = yield* Effect.flip(
+      registry.invoke('deck.import-profile', { file: { kind: 'nope' } }),
+    );
+    assert.strictEqual(refused.reason, 'InvalidInput');
+    assert.deepStrictEqual(yield* state.profile.get, saved);
+  }).pipe(Effect.scoped),
+);

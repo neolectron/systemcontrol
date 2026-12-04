@@ -48,7 +48,7 @@ export const SidePane = <M>(h: Html.H<M>, route: DeckRoute) => {
             ? Library(h, { key: 'library' })
             : current === 'activity'
               ? ActivityScreen(h, { key: 'activity', props: { route } })
-              : SettingsScreen(h, { key: 'settings' }),
+              : SettingsScreen(h, { key: 'settings', props: { route } }),
         ),
     );
 };

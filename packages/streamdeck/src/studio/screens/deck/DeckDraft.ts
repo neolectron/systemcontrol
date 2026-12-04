@@ -35,6 +35,8 @@ export const DeckDraftMessage = UiSchema.TaggedEnum({
   PlacedPreset: { preset: PresetInfo, target: Schema.NullOr(Selection) },
   /** The page's strip app set (or removed, with null). */
   ChangedStrip: { page: Schema.String, strip: Schema.NullOr(PresetRef) },
+  /** A profile read from a file: the draft becomes it, to check before ✓. */
+  ImportedProfile: { profile: Profile },
   RequestedSave: {},
   RequestedDiscard: {},
   RequestedReload: {},
@@ -142,6 +144,7 @@ const DeckDraftDef = Html.component({
       'Placed',
       'PlacedPreset',
       'ChangedStrip',
+      'ImportedProfile',
       'RequestedSave',
       'RequestedDiscard',
       'RequestedReload',
@@ -324,6 +327,8 @@ export const DeckDraft = DeckDraftDef.make({
         ? $.model
         : $.set({ ...settle($.model, saved), base: saved, conflict: false });
     },
+    ImportedProfile: ($, { profile }) =>
+      $.set({ ...$.model, draft: profile, page: profile.home, selection: null }),
     KeptDraft: ($) => {
       const saved =
         Option.getOrUndefined(AsyncResult.value($.queries.snapshot))?.profile ?? $.model.base;
