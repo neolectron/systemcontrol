@@ -76,6 +76,15 @@ export const catalogue: ReadonlyArray<PluginInfo> = [
         surface: 'dial',
         config: document(Schema.Struct({ slot: Schema.Int })),
       },
+      {
+        id: 'demo.strip',
+        plugin: 'demo',
+        title: 'Lamp strip',
+        description: 'Every dial shows the lamp.',
+        icon: 'lamp',
+        surface: 'strip',
+        config: document(Schema.Struct({})),
+      },
     ],
     operations: [
       {

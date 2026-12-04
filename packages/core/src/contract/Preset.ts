@@ -8,8 +8,15 @@ export type Binding = typeof Binding.Type;
 export const Show = Schema.Struct({ operation: Schema.String, input: Schema.Json });
 export type Show = typeof Show.Type;
 
-/** Where a preset goes: a key, or a dial (its knob and its screen segment). */
-export const Surface = Schema.Literals(['key', 'dial']);
+/**
+ * Where a preset goes: a key, a dial (its knob and its screen segment), or
+ * the whole strip, every dial of a page, as one plugin's app.
+ */
+export const Surface = Schema.Literals(['key', 'dial', 'strip']);
+
+/** What a preset knows of the deck it lands on. */
+export const Deck = Schema.Struct({ dials: Schema.Int });
+export type Deck = typeof Deck.Type;
 export type Surface = typeof Surface.Type;
 
 /**
@@ -55,7 +62,11 @@ export interface Preset<C extends ConfigSchema = ConfigSchema> {
   readonly icon: string | undefined;
   readonly surface: Surface;
   readonly config: C;
-  readonly tile: (config: C['Type']) => Bindings;
+  /**
+   * The tile's bindings from its config; for a strip, one per dial, given
+   * how many dials the deck has (a missing entry leaves its dial empty).
+   */
+  readonly tile: (config: C['Type'], deck: Deck) => Bindings | ReadonlyArray<Bindings>;
 }
 
 // oxlint-disable-next-line typescript/no-explicit-any -- erases the contravariant tile function
@@ -63,16 +74,25 @@ export type Any = Preset<any>;
 
 const none = Schema.Struct({});
 
+type Options<C extends ConfigSchema> = {
+  readonly title: string;
+  readonly description: string;
+  readonly icon?: string;
+  readonly config?: C;
+} & (
+  | {
+      readonly surface: 'key' | 'dial';
+      readonly tile: (config: C['Type'], deck: Deck) => Bindings;
+    }
+  | {
+      readonly surface: 'strip';
+      readonly tile: (config: C['Type'], deck: Deck) => ReadonlyArray<Bindings>;
+    }
+);
+
 export const make = <C extends ConfigSchema = typeof none>(
   id: string,
-  options: {
-    readonly title: string;
-    readonly description: string;
-    readonly icon?: string;
-    readonly surface: Surface;
-    readonly config?: C;
-    readonly tile: (config: C['Type']) => Bindings;
-  },
+  options: Options<C>,
 ): Preset<C> => ({
   id,
   title: options.title,
@@ -89,6 +109,8 @@ export const Resolved = Schema.Union([
     title: Schema.String,
     icon: Schema.optional(Schema.String),
     tile: Bindings,
+    /** A strip preset's bindings, one per dial. */
+    strip: Schema.optional(Schema.Array(Bindings)),
   }),
   Schema.TaggedStruct('Unconfigured', {
     title: Schema.String,
@@ -104,17 +126,27 @@ export type Resolved = typeof Resolved.Type;
  * by default), so a plugin can take a default from there. Missing or invalid
  * values leave the tile unconfigured, with Config's message saying which.
  */
-export const resolve = (preset: Any, values: unknown): Effect.Effect<Resolved> =>
+const isStrip = (tile: Bindings | ReadonlyArray<Bindings>): tile is ReadonlyArray<Bindings> =>
+  Array.isArray(tile);
+
+export const resolve = (
+  preset: Any,
+  values: unknown,
+  deck: Deck = { dials: 0 },
+): Effect.Effect<Resolved> =>
   Effect.flatMap(Effect.service(ConfigProvider.ConfigProvider), (ambient) =>
     Config.schema(preset.config)
       .parse(ConfigProvider.orElse(ConfigProvider.fromUnknown(values ?? {}), ambient))
       .pipe(
-        Effect.map((config): Resolved => ({
-          _tag: 'Ready',
-          title: preset.title,
-          ...(preset.icon === undefined ? {} : { icon: preset.icon }),
-          tile: preset.tile(config),
-        })),
+        Effect.map((config): Resolved => {
+          const tile = preset.tile(config, deck);
+          return {
+            _tag: 'Ready',
+            title: preset.title,
+            ...(preset.icon === undefined ? {} : { icon: preset.icon }),
+            ...(isStrip(tile) ? { tile: {}, strip: tile.slice(0, deck.dials) } : { tile }),
+          };
+        }),
         Effect.catch((error) =>
           Effect.succeed<Resolved>({
             _tag: 'Unconfigured',

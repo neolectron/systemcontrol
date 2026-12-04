@@ -2,8 +2,9 @@ import { Layer, Option, Schema } from 'effect';
 import { AsyncResult } from 'effect/reactivity';
 import { Component } from 'effect/ui';
 import { Html } from 'effect/ui/html';
-import { withPreset } from '../../../profile/Presets.ts';
-import { Dial, Tile } from '../../../profile/Profile.ts';
+import type { Resolved } from '@systemcontrol/core/contract/Preset.ts';
+import { stripDials, withPreset } from '../../../profile/Presets.ts';
+import { Dial, PresetRef, Tile } from '../../../profile/Profile.ts';
 import { shown as dialShows } from '../../../surfaces/DeckDial.ts';
 import { shown as keyShows } from '../../../surfaces/DeckKey.ts';
 import { faceView, vars, type Look } from '../../../surfaces/FaceView.ts';
@@ -15,11 +16,28 @@ import { StudioFace, StudioPreset } from '../../rpc/Queries.ts';
  * and icon on top. A preset tile is resolved as the engine resolves it, so an
  * unconfigured one shows "Set up" here too.
  */
+/** The surface the preview draws: its own, else what the page's strip app puts there. */
+const shownSurface = (
+  props: {
+    readonly surface?: Tile | Dial | undefined;
+    readonly strip?: { readonly index: number } | undefined;
+  },
+  resolved: Resolved | undefined,
+): Tile | Dial | undefined =>
+  props.surface ??
+  (props.strip === undefined || resolved === undefined
+    ? undefined
+    : stripDials(resolved, {})[String(props.strip.index)]);
+
 export const SurfacePreviewNoDeps = Html.component({
   name: 'SurfacePreview',
   props: Schema.Struct({
     kind: Schema.Literals(['key', 'dial']),
     surface: Schema.optional(Schema.Union([Tile, Dial])),
+    /** For a dial the page's strip app fills: the strip, and this dial's place in it. */
+    strip: Schema.optional(
+      Schema.Struct({ preset: PresetRef, index: Schema.Int, dials: Schema.Int }),
+    ),
     width: Schema.Int,
     height: Schema.Int,
   }),
@@ -28,14 +46,19 @@ export const SurfacePreviewNoDeps = Html.component({
   queries: {
     resolved: {
       query: StudioPreset,
-      args: ({ props }) => props.surface?.preset,
+      args: ({ props }) =>
+        props.surface?.preset ??
+        (props.strip === undefined
+          ? undefined
+          : { ...props.strip.preset, dials: props.strip.dials }),
     },
     face: {
       query: StudioFace,
       args: ({ props, queries }) => {
-        const { surface, kind } = props;
-        if (surface === undefined) return undefined;
+        const { kind } = props;
         const resolved = Option.getOrUndefined(AsyncResult.value(queries.resolved));
+        const surface = shownSurface(props, resolved);
+        if (surface === undefined) return undefined;
         if (surface.preset !== undefined && resolved === undefined) return undefined;
         const effective = resolved === undefined ? surface : withPreset(surface, resolved);
         return kind === 'key' ? keyShows(effective) : dialShows(effective);
@@ -46,7 +69,11 @@ export const SurfacePreviewNoDeps = Html.component({
   init: () => null,
   update: ($) => $.model,
   view: (h) => {
-    const { surface, width, height } = h.props;
+    const { width, height } = h.props;
+    const surface = shownSurface(
+      h.props,
+      Option.getOrUndefined(AsyncResult.value(h.queries.resolved)),
+    );
     if (surface === undefined)
       return h.div
         .class('deck-key-empty')

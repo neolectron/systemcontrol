@@ -23,40 +23,39 @@
   --warning: #f0c36b;
   --danger: #ff8a80;
   --key-radius: 10px;
-  --card-radius: 7px;
-  /* The touch screen: each segment and panel is a card set into a dark strip. */
-  --strip: #0d0d10;
-  --card-inset: 4px;
-  --card: linear-gradient(#41414d, #35353f);
+  /* The touch screen's glass, behind every segment. */
+  --strip: #000;
+  --panel-radius: 10px;
 }
 
-/* ── The touch screen: cards on the strip ──────────────────────────── */
+/* ── The touch screen ───────────────────────────────────────────────── */
 
+/*
+ * By default a segment is plain and fills its slot, as on the official deck.
+ * The plugin whose strip app fills the dials styles them its own way (the
+ * audio mixer's rounded segments are in the audio plugin).
+ */
 [data-surface^='dial'],
 [data-surface^='panel'] {
   display: flex;
   background-color: var(--strip);
 }
-[data-surface^='dial'] > .deck-face,
-[data-surface^='panel'] > .deck-panel {
-  width: calc(var(--w) - 2 * var(--card-inset));
-  height: calc(var(--h) - 2 * var(--card-inset));
-  margin: var(--card-inset);
-  border-radius: var(--card-radius);
-  background-image: var(--card);
+[data-surface^='dial'] > .deck-face {
+  background-color: var(--strip);
 }
 [data-surface^='dial'] > .deck-face[data-activity='pressed'] {
-  background-image: linear-gradient(#4f4f5c, #42424d);
+  background-color: var(--key);
 }
-/* An empty segment isn't a card: the strip shows through. */
+/* An empty segment is only the glass, pressed or not, whatever the strip's app. */
 [data-surface^='dial'] > .deck-face[data-vacant] {
-  background-color: transparent;
-  background-image: none;
+  background-color: var(--strip);
 }
-[data-surface^='panel'] .deck-panel-art,
-[data-surface^='panel'] .deck-panel-icon {
-  width: calc(var(--picture) - 2 * var(--card-inset));
-  height: calc(var(--picture) - 2 * var(--card-inset));
+/* A panel lies over several segments: a rounded card, full height. */
+[data-surface^='panel'] > .deck-panel {
+  width: calc(var(--w) - 4px);
+  margin: 0 2px;
+  border-radius: var(--panel-radius);
+  background-color: var(--key);
 }
 
 /* ── A key or a screen segment ─────────────────────────────────────── */

@@ -22,7 +22,8 @@ export const handlers = StudioRpcs.toLayer(
       Input: ({ input }) => painter.input(input),
       Face: ({ operation, input }) => backend.face(operation, input).pipe(Stream.orDie),
       Watch: ({ id, input }) => registry.watch(id, input),
-      Preset: ({ id, config }) => registry.preset(id, config),
+      Preset: ({ id, config, dials }) =>
+        registry.preset(id, config, dials === undefined ? undefined : { dials }),
       Invoke: ({ action, input }) => registry.invoke(action, input),
       Catalogue: () => registry.catalogue,
       SaveProfile: ({ profile }) =>

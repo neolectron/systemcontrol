@@ -131,7 +131,7 @@ export class StudioDeckStyle extends Query.StreamService<StudioDeckStyle>()('stu
 
 /** A preset resolved with a tile's config, for the editor's previews and setup form. */
 export class StudioPreset extends Query.StreamService<StudioPreset>()('studio/Preset', {
-  args: { id: Schema.String, config: Schema.Json },
+  args: { id: Schema.String, config: Schema.Json, dials: Schema.optional(Schema.Int) },
   success: Resolved,
   error: Schema.Union([InvocationError, BackendError]),
   idleTimeToLive: '10 seconds',
@@ -139,10 +139,10 @@ export class StudioPreset extends Query.StreamService<StudioPreset>()('studio/Pr
   static readonly layer = this.toLayer(
     Effect.gen(function* () {
       const client = yield* StudioClient;
-      return ({ id, config }) =>
+      return ({ id, config, dials }) =>
         Stream.fromEffect(
           client
-            .Preset({ id, config })
+            .Preset({ id, config, ...(dials === undefined ? {} : { dials }) })
             .pipe(
               Effect.mapError((error) => (error instanceof InvocationError ? error : lost(error))),
             ),

@@ -1,7 +1,7 @@
 import { Schema } from 'effect';
 import type { Operation } from '@systemcontrol/core/registry/Registry.ts';
 import { formFields } from './Forms.ts';
-import type { Binding, Dial, Page, Profile, Tile } from '../../profile/Profile.ts';
+import type { Binding, Dial, Page, PresetRef, Profile, Tile } from '../../profile/Profile.ts';
 
 /**
  * Pure edits of a draft profile, as the Studio's editor makes them. Every
@@ -254,3 +254,17 @@ export const place = <A extends Tile | Dial>(
     ? assign(surface, 'show' as keyof A, { operation: operation.id, input } as A[keyof A])
     : assign(surface, slot as keyof A, { action: operation.id, input } as A[keyof A]);
 };
+
+/** A page with its strip app set, or removed. */
+export const setStrip = (
+  profile: Profile,
+  page: string,
+  strip: PresetRef | undefined,
+): Profile => ({
+  ...profile,
+  pages: profile.pages.map((each) => {
+    if (each.id !== page) return each;
+    const { strip: _, ...rest } = each;
+    return strip === undefined ? rest : { ...rest, strip };
+  }),
+});

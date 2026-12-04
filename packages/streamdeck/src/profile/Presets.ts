@@ -24,3 +24,19 @@ export const withPreset = <A extends Tile | Dial>(surface: A, resolved: Resolved
   };
   return waiting as A;
 };
+
+/**
+ * The dials a strip preset fills, by index, under the page's own dials. While
+ * its config is incomplete the first dial asks to be set up and the rest stay
+ * empty, so the strip is clearly the app's but runs nothing.
+ */
+export const stripDials = (
+  resolved: Resolved,
+  own: Readonly<Record<string, Dial>>,
+): Readonly<Record<string, Dial>> => {
+  const filled: Record<string, Dial> =
+    resolved._tag === 'Ready'
+      ? Object.fromEntries((resolved.strip ?? []).map((dial, index) => [String(index), dial]))
+      : { '0': withPreset<Dial>({}, resolved) };
+  return { ...filled, ...own };
+};

@@ -51,7 +51,9 @@ export const layer = Layer.effect(
       snapshot: Stream.zipLatest(saved, registry.catalogue).pipe(
         Stream.mapEffect(([snapshot]) =>
           Effect.map(
-            resolveProfile(snapshot.profile).pipe(Effect.provideService(Registry, registry)),
+            resolveProfile(snapshot.profile, { dials: snapshot.layout.dials }).pipe(
+              Effect.provideService(Registry, registry),
+            ),
             (profile) => ({ ...snapshot, profile }),
           ),
         ),

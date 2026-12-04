@@ -19,13 +19,21 @@ export const PresetSetupEvents = UiSchema.TaggedEnum({ Changed: { config: Schema
  */
 export const PresetSetupNoDeps = Html.component({
   name: 'PresetSetup',
-  props: Schema.Struct({ preset: PresetRef }),
+  props: Schema.Struct({
+    preset: PresetRef,
+    /** For a strip preset, how many dials it fills. */
+    dials: Schema.optional(Schema.Int),
+  }),
   model: Schema.Null,
   message: PresetSetupMessage,
   events: PresetSetupEvents,
   queries: {
     catalogue: { query: StudioCatalogue, args: () => ({}) },
-    resolved: { query: StudioPreset, args: ({ props }) => props.preset },
+    resolved: {
+      query: StudioPreset,
+      args: ({ props }) =>
+        props.dials === undefined ? props.preset : { ...props.preset, dials: props.dials },
+    },
   },
 }).make({
   init: () => null,

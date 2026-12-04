@@ -25,7 +25,7 @@ export class StudioRpcs extends RpcGroup.make(
   Rpc.make('Snapshot', { success: Snapshot, stream: true }),
   Rpc.make('Surfaces', { success: SurfaceChange, stream: true }),
   Rpc.make('Preset', {
-    payload: { id: Schema.String, config: Schema.Json },
+    payload: { id: Schema.String, config: Schema.Json, dials: Schema.optional(Schema.Int) },
     success: Resolved,
     error: InvocationError,
   }),

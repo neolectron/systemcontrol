@@ -57,6 +57,13 @@ and runs nothing; the inspector shows a form generated from the config Schema
 and the tile goes live as soon as its config is complete. Bindings set on the
 tile itself override the preset's.
 
+A preset can also take the whole touch strip (`surface: 'strip'`): given the
+deck's dial count it returns one binding set per dial, and a page that sets it
+as its `strip` lets that plugin run the strip like an app; a dial set on the
+page overrides it there. The deck's default strip is plain, as on the official
+deck; a strip app styles its own segments with its plugin's scoped `styles`
+(the audio plugin's Mixer draws full-height rounded segments).
+
 ## Persistence
 
 `Store.document(key, schema)` gives a typed document with `get`, `set`,

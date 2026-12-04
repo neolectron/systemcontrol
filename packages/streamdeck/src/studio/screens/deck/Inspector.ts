@@ -38,6 +38,8 @@ export const InspectorMessage = UiSchema.TaggedEnum({
   ClickedOpenFolder: { page: Schema.String },
   ToggledAdvanced: { open: Schema.Boolean },
   ChangedPresetConfig: { config: Schema.Json },
+  ChangedStripConfig: { config: Schema.Json },
+  ClickedRemoveStrip: {},
 });
 
 type Surface = Tile & Dial;
@@ -67,6 +69,18 @@ export const Inspector = Html.component({
   update: ($, message) => {
     const { draft, page, selection } = $.reads.draft;
     if (message._tag === 'ToggledAdvanced') return $.evolve({ advanced: message.open });
+    if (message._tag === 'ChangedStripConfig' || message._tag === 'ClickedRemoveStrip') {
+      const strip = draft === null ? undefined : findPage(draft, page)?.strip;
+      if (strip === undefined) return $.model;
+      return $.send(
+        DeckDraft,
+        DeckDraftMessage.ChangedStrip({
+          page,
+          strip:
+            message._tag === 'ClickedRemoveStrip' ? null : { id: strip.id, config: message.config },
+        }),
+      );
+    }
     if (message._tag === 'ClickedOpenFolder')
       return $.send(DeckDraft, DeckDraftMessage.OpenedPage({ page: message.page }));
     const current = draft === null ? undefined : findPage(draft, page);
@@ -198,6 +212,25 @@ export const Inspector = Html.component({
               Icon(h, 'folder-open', 14),
               `Edit the “${findPage(draft, folder)?.name}” page`,
             ),
+        // A dial the page's strip app fills: the app's setup, and how to leave it.
+        !isKey &&
+          surface === undefined &&
+          page.strip !== undefined && [
+            PresetSetup(h, {
+              key: `${pageId}:strip`,
+              props: { preset: page.strip, dials: layout.dials },
+              onEmit: { Changed: ({ config }) => InspectorMessage.ChangedStripConfig({ config }) },
+            }),
+            h.p
+              .class('muted')
+              .children(
+                'This dial belongs to the strip app of this page. Set anything below to override it here.',
+              ),
+            Button(h, 'ghost')
+              .class('button-small')
+              .on('click', InspectorMessage.ClickedRemoveStrip())
+              .children(Icon(h, 'x', 14), 'Remove the strip app'),
+          ],
         surface?.preset !== undefined &&
           PresetSetup(h, {
             key: `${base}:preset`,

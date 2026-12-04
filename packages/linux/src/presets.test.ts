@@ -32,33 +32,36 @@ it.effect('every shipped preset resolves to bindings the plugins accept', () =>
     const presets = plugins.flatMap((plugin) => plugin.presets);
     assert.isAbove(presets.length, 6);
     for (const preset of presets) {
-      const resolved = yield* Preset.resolve(preset, examples[preset.id] ?? {});
+      const resolved = yield* Preset.resolve(preset, examples[preset.id] ?? {}, { dials: 6 });
       assert.strictEqual(resolved._tag, 'Ready', `${preset.id}: ${JSON.stringify(resolved)}`);
       if (resolved._tag !== 'Ready') continue;
-      const { label: _, icon: __, show, ...gestures } = resolved.tile;
-      for (const [gesture, binding] of Object.entries(gestures)) {
-        if (binding === undefined) continue;
-        const action = operations.get(binding.action);
-        assert.strictEqual(action?.kind, 'action', `${preset.id} ${gesture}: ${binding.action}`);
-        const input =
-          gesture === 'turn' || gesture === 'pushTurn'
-            ? { ...(binding.input as object), delta: 1 }
-            : binding.input;
-        const decoded = Schema.decodeUnknownExit(action?.input ?? Schema.Never)(input);
-        assert.strictEqual(
-          decoded._tag,
-          'Success',
-          `${preset.id} ${gesture} input: ${String(decoded)}`,
-        );
-      }
-      if (show !== undefined) {
-        const shown = operations.get(show.operation);
-        assert.isDefined(shown, `${preset.id} shows ${show.operation}`);
-        assert.strictEqual(
-          Schema.decodeUnknownExit(shown?.input ?? Schema.Never)(show.input)._tag,
-          'Success',
-          `${preset.id} show input`,
-        );
+      if (preset.surface === 'strip') assert.lengthOf(resolved.strip ?? [], 6, preset.id);
+      for (const tile of [resolved.tile, ...(resolved.strip ?? [])]) {
+        const { label: _, icon: __, show, ...gestures } = tile;
+        for (const [gesture, binding] of Object.entries(gestures)) {
+          if (binding === undefined) continue;
+          const action = operations.get(binding.action);
+          assert.strictEqual(action?.kind, 'action', `${preset.id} ${gesture}: ${binding.action}`);
+          const input =
+            gesture === 'turn' || gesture === 'pushTurn'
+              ? { ...(binding.input as object), delta: 1 }
+              : binding.input;
+          const decoded = Schema.decodeUnknownExit(action?.input ?? Schema.Never)(input);
+          assert.strictEqual(
+            decoded._tag,
+            'Success',
+            `${preset.id} ${gesture} input: ${String(decoded)}`,
+          );
+        }
+        if (show !== undefined) {
+          const shown = operations.get(show.operation);
+          assert.isDefined(shown, `${preset.id} shows ${show.operation}`);
+          assert.strictEqual(
+            Schema.decodeUnknownExit(shown?.input ?? Schema.Never)(show.input)._tag,
+            'Success',
+            `${preset.id} show input`,
+          );
+        }
       }
     }
     // A preset that needs a value is unconfigured without it, and says which.

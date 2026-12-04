@@ -77,6 +77,11 @@ export const Page = Schema.Struct({
   /** Keys by index; a missing index is an empty key. */
   keys: Schema.Record(Schema.String, Tile),
   dials: Schema.Record(Schema.String, Dial),
+  /**
+   * A plugin's strip preset: the app that fills every dial of the page. A
+   * dial set here overrides it at that index.
+   */
+  strip: Schema.optional(PresetRef),
 });
 export type Page = typeof Page.Type;
 

@@ -221,4 +221,25 @@ describe('DeckDraft', () => {
       assert.deepStrictEqual(s.model.draft, before);
     }),
   );
+
+  it.effect(
+    'a strip preset becomes the page’s strip app, wherever it is dropped, and can be removed',
+    () =>
+      Effect.gen(function* () {
+        const s = yield* loaded;
+        const strip = findPreset(catalogue, 'demo.strip');
+        if (strip === undefined) throw new Error('no demo.strip');
+        const home = () => Ops.findPage(s.model.draft as Profile, 'home');
+        const dialsBefore = home()?.dials;
+        s.send(
+          DeckDraftMessage.PlacedPreset({ preset: strip, target: Selection.Key({ index: 3 }) }),
+        );
+        assert.deepStrictEqual(home()?.strip, { id: 'demo.strip', config: {} });
+        // The page's own dials stay: they override the strip where they're set.
+        assert.deepStrictEqual(home()?.dials, dialsBefore);
+        assert.deepStrictEqual(s.model.selection, Selection.Dial({ index: 0 }));
+        s.send(DeckDraftMessage.ChangedStrip({ page: 'home', strip: null }));
+        assert.isUndefined(home()?.strip);
+      }),
+  );
 });

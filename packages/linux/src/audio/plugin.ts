@@ -223,6 +223,23 @@ const ToggleMute = Action.make('audio.toggle-mute', {
   feedback,
 });
 
+/** A mixer slot's dial: turn for its volume, press to mute, swipe to move the app. */
+const slotTile = (slot: number) => {
+  const target = `slot:${slot}`;
+  return {
+    turn: { action: 'audio.adjust-volume', input: { target } },
+    press: { action: 'audio.toggle-mute', input: { target } },
+    swipeLeft: { action: 'audio.move-slot', input: { target, by: -1 } },
+    swipeRight: { action: 'audio.move-slot', input: { target, by: 1 } },
+    show: { operation: 'audio.volume', input: { target } },
+  };
+};
+const masterTile = () => ({
+  turn: { action: 'audio.adjust-volume', input: { target: 'master' } },
+  press: { action: 'audio.toggle-mute', input: { target: 'master' } },
+  show: { operation: 'audio.volume', input: { target: 'master' } },
+});
+
 /** A mixer dial: the app in one slot, turned, muted and reordered with a swipe. */
 const MixerSlot = Preset.make('audio.mixer-slot', {
   title: 'Mixer slot',
@@ -235,28 +252,41 @@ const MixerSlot = Preset.make('audio.mixer-slot', {
       description: 'Which slot, from 0: the n-th app playing audio.',
     }),
   }),
-  tile: ({ slot }) => {
-    const target = `slot:${slot}`;
-    return {
-      turn: { action: 'audio.adjust-volume', input: { target } },
-      press: { action: 'audio.toggle-mute', input: { target } },
-      swipeLeft: { action: 'audio.move-slot', input: { target, by: -1 } },
-      swipeRight: { action: 'audio.move-slot', input: { target, by: 1 } },
-      show: { operation: 'audio.volume', input: { target } },
-    };
-  },
+  tile: ({ slot }) => slotTile(slot),
 });
 const MasterVolume = Preset.make('audio.master-volume', {
   title: 'Master volume',
   description: 'A dial for the default output: turn for the volume, press to mute.',
   icon: 'volume-2',
   surface: 'dial',
-  tile: () => ({
-    turn: { action: 'audio.adjust-volume', input: { target: 'master' } },
-    press: { action: 'audio.toggle-mute', input: { target: 'master' } },
-    show: { operation: 'audio.volume', input: { target: 'master' } },
-  }),
+  tile: masterTile,
 });
+
+/** The mixer as the strip's app: a slot per dial, then the master on the last one. */
+const Mixer = Preset.make('audio.mixer', {
+  title: 'Mixer',
+  description:
+    'The whole touch strip as a mixer: the apps playing audio, one per dial, and the master volume on the last.',
+  icon: 'sliders-horizontal',
+  surface: 'strip',
+  tile: (_, { dials }) => [
+    ...Array.from({ length: Math.max(0, dials - 1) }, (__, slot) => slotTile(slot)),
+    ...(dials > 0 ? [masterTile()] : []),
+  ],
+});
+
+/** The mixer's own look on the strip: full-height rounded segments in the key colour. */
+const styles = `
+.deck-face[data-gauge] {
+  width: calc(var(--w) - 4px);
+  margin: 0 2px;
+  border-radius: 10px;
+  background-color: var(--key);
+}
+.deck-face[data-gauge][data-activity='pressed'] {
+  background-color: var(--key-pressed);
+}
+`;
 
 export const plugin = Plugin.make('audio', {
   title: 'Audio',
@@ -264,7 +294,8 @@ export const plugin = Plugin.make('audio', {
   icon: 'volume-2',
   actions: [SetVolume, AdjustVolume, SetMute, ToggleMute, MoveSlot],
   sources: [Streams, OutputSource, Volume],
-  presets: [MixerSlot, MasterVolume],
+  presets: [Mixer, MixerSlot, MasterVolume],
+  styles,
 });
 
 export const layer = plugin.toLayer(

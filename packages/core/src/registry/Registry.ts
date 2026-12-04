@@ -236,6 +236,7 @@ export class Registry extends Context.Service<
     readonly preset: (
       id: string,
       config: unknown,
+      deck?: Preset.Deck,
     ) => Effect.Effect<Preset.Resolved, InvocationError>;
   }
 >()('@systemcontrol/core/Registry') {
@@ -380,7 +381,7 @@ export class Registry extends Context.Service<
               }),
             );
           }),
-        preset: (id, config) => {
+        preset: (id, config, deck) => {
           const found = findPreset(id);
           return found === undefined
             ? Effect.fail(
@@ -390,7 +391,7 @@ export class Registry extends Context.Service<
                   message: `Unknown preset ${id}.`,
                 }),
               )
-            : Preset.resolve(found, config);
+            : Preset.resolve(found, config, deck);
         },
         plugins: SubscriptionRef.get(catalogue),
         catalogue: SubscriptionRef.changes(catalogue),

@@ -54,6 +54,18 @@ const Demo = Plugin.make('demo', {
   ],
   sources: [Lamp],
   presets: [
+    // The strip as the lamp's app: every dial shows it and toggles it.
+    Preset.make('demo.lamp-strip', {
+      title: 'Lamp strip',
+      description: 'Every dial shows the lamp and toggles it.',
+      icon: 'lamp',
+      surface: 'strip',
+      tile: (_, { dials }) =>
+        Array.from({ length: dials }, () => ({
+          press: { action: 'demo.toggle', input: {} },
+          show: { operation: 'demo.lamp', input: {} },
+        })),
+    }),
     // Needs a value before it does anything: placed first, set up after.
     Preset.make('demo.dim-key', {
       title: 'Dim',
@@ -301,6 +313,37 @@ it.live(
         yield* mock.input({ _tag: 'KeyUp', key: 7 });
         yield* until('the configured preset runs on the device', () =>
           mock.writes.some((write) => write.kind === 'brightness' && write.percent === 25),
+        );
+
+        // ── A plugin's strip app dropped on the strip: it fills the dials the page doesn't set.
+        yield* play.drop(HtmlLocator.role('gridcell', { name: /^Dial 3/ }), {
+          data: { 'application/x-deck-preset': 'demo.lamp-strip' },
+        });
+        yield* see(
+          'dial 3 is the strip app’s',
+          HtmlLocator.role('gridcell', { name: 'Dial 3, Lamp strip' }),
+        );
+        yield* play.click(HtmlLocator.role('button', { name: 'Save' }));
+        yield* until(
+          'the strip app is saved',
+          () =>
+            Effect.runSync(state.profile.get.pipe(Effect.orDie)).pages[0]?.strip?.id ===
+            'demo.lamp-strip',
+        );
+        const togglesBefore = Effect.runSync(Ref.get(toggles));
+        yield* mock.input({ _tag: 'DialDown', dial: 4 });
+        yield* mock.input({ _tag: 'DialUp', dial: 4 });
+        yield* until(
+          'a strip dial toggles the lamp on the device',
+          () => Effect.runSync(Ref.get(toggles)) > togglesBefore,
+        );
+        // Removed from the inspector of one of its dials.
+        yield* play.click(HtmlLocator.role('gridcell', { name: 'Dial 4, Lamp strip' }));
+        yield* play.click(HtmlLocator.role('button', { name: 'Remove the strip app' }));
+        yield* play.click(HtmlLocator.role('button', { name: 'Save' }));
+        yield* until(
+          'the strip app is removed',
+          () => Effect.runSync(state.profile.get.pipe(Effect.orDie)).pages[0]?.strip === undefined,
         );
 
         // ── A folder, opened from the device; the browser follows.

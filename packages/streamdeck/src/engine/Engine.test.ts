@@ -69,6 +69,17 @@ const Demo = Plugin.make('demo', {
         show: { operation: 'demo.lamp', input: {} },
       }),
     }),
+    Preset.make('demo.strip', {
+      title: 'Notes strip',
+      description: 'Every dial notes its own word when pressed.',
+      surface: 'strip',
+      config: Schema.Struct({ word: Schema.String }),
+      tile: ({ word }, { dials }) =>
+        Array.from({ length: dials }, (_, index) => ({
+          label: `${word} ${index}`,
+          press: { action: 'demo.note', input: { gesture: `${word} ${index}` } },
+        })),
+    }),
     Preset.make('demo.noted', {
       title: 'Note',
       description: 'Notes a word on tap.',
@@ -642,5 +653,58 @@ it.live('a preset key runs once configured; until then it shows “Set up” and
       'it runs with its config',
       Effect.map(Ref.get(notes), (all) => (all.includes('hi') ? true : undefined)),
     );
+  }).pipe(Effect.scoped),
+);
+
+it.live('a strip preset fills every dial of its page; a dial set on the page overrides it', () =>
+  Effect.gen(function* () {
+    const mock = Mock.make();
+    const { layer: plugins, notes } = yield* demo;
+    const context = yield* Layer.build(
+      Engine.layer({ scan: '10 millis' }).pipe(
+        Layer.provideMerge(plugins),
+        Layer.provideMerge(Registry.layer),
+        Layer.provide([mock.layer, Store.layerMemory, NodeServices.layer]),
+      ),
+    );
+    const state = Context.get(context, DeckState);
+    const mirror = yield* mirrorOf(Context.get(context, Painter));
+    const text = (name: string) => Effect.map(mirror.surface(name), mirror.text);
+    const strip = (config: Schema.Json): Profile => ({
+      home: 'home',
+      pages: [
+        {
+          id: 'home',
+          name: 'Home',
+          keys: {},
+          dials: { '1': { press: note('own dial') } },
+          strip: { id: 'demo.strip', config },
+        },
+      ],
+    });
+    const press = (dial: number) =>
+      Effect.andThen(mock.input({ _tag: 'DialDown', dial }), mock.input({ _tag: 'DialUp', dial }));
+    yield* state.save(strip({}));
+    yield* eventually(
+      'the unconfigured strip asks to be set up',
+      Effect.map(text('dial:0'), (t) => (t.includes('Set up') ? true : undefined)),
+    );
+    yield* press(2);
+    yield* Effect.sleep('100 millis');
+    assert.deepStrictEqual(yield* Ref.get(notes), []);
+    yield* state.save(strip({ word: 'hi' }));
+    yield* eventually(
+      'every dial is the strip’s',
+      Effect.map(text('dial:5'), (t) => (t.includes('hi 5') ? true : undefined)),
+    );
+    yield* press(2);
+    yield* press(1);
+    yield* eventually(
+      'the strip’s dial and the page’s own one both run',
+      Effect.map(Ref.get(notes), (all) =>
+        all.includes('hi 2') && all.includes('own dial') ? true : undefined,
+      ),
+    );
+    assert.notInclude(yield* Ref.get(notes), 'hi 1');
   }).pipe(Effect.scoped),
 );

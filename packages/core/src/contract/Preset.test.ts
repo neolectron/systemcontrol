@@ -51,3 +51,28 @@ it.effect('a value the tile doesn’t set comes from the configuration the app r
     Effect.provideService(ConfigProvider.ConfigProvider, ConfigProvider.fromUnknown({ step: 10 })),
   ),
 );
+
+const mixer = Preset.make('mix.strip', {
+  title: 'Mixer',
+  description: 'Slots, then the master on the last dial.',
+  surface: 'strip',
+  tile: (_, { dials }) => [
+    ...Array.from({ length: dials - 1 }, (__, slot) => ({
+      show: { operation: 'mix.level', input: { slot } },
+    })),
+    { show: { operation: 'mix.master', input: {} } },
+  ],
+});
+
+it.effect('a strip preset gives one binding set per dial of the deck it lands on', () =>
+  Effect.gen(function* () {
+    const six = yield* Preset.resolve(mixer, {}, { dials: 6 });
+    assert.strictEqual(six._tag === 'Ready' && six.strip?.length, 6);
+    assert.deepStrictEqual(six._tag === 'Ready' && six.strip?.[5]?.show?.operation, 'mix.master');
+    const four = yield* Preset.resolve(mixer, {}, { dials: 4 });
+    assert.deepStrictEqual(
+      four._tag === 'Ready' && four.strip?.map((dial) => dial.show?.operation),
+      ['mix.level', 'mix.level', 'mix.level', 'mix.master'],
+    );
+  }).pipe(Effect.provideService(ConfigProvider.ConfigProvider, ConfigProvider.fromUnknown({}))),
+);

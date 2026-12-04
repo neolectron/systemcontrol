@@ -6,7 +6,7 @@ import { ToastProvider } from 'effect/ui/kit';
 import type { Snapshot } from '../../../surfaces/DeckBackend.ts';
 import { Operation, PresetInfo } from '@systemcontrol/core/registry/Registry.ts';
 import { formFields, initial } from '../../editor/Forms.ts';
-import { Dial, Profile, Tile } from '../../../profile/Profile.ts';
+import { Dial, PresetRef, Profile, Tile } from '../../../profile/Profile.ts';
 import { StudioSnapshot } from '../../rpc/Queries.ts';
 import { keyCount } from '../../../device/Device.ts';
 import { Selection } from '../../editor/Grid.ts';
@@ -33,6 +33,8 @@ export const DeckDraftMessage = UiSchema.TaggedEnum({
    * and may still need setting up.
    */
   PlacedPreset: { preset: PresetInfo, target: Schema.NullOr(Selection) },
+  /** The page's strip app set (or removed, with null). */
+  ChangedStrip: { page: Schema.String, strip: Schema.NullOr(PresetRef) },
   RequestedSave: {},
   RequestedDiscard: {},
   RequestedReload: {},
@@ -139,6 +141,7 @@ const DeckDraftDef = Html.component({
       'RemovedPage',
       'Placed',
       'PlacedPreset',
+      'ChangedStrip',
       'RequestedSave',
       'RequestedDiscard',
       'RequestedReload',
@@ -262,10 +265,24 @@ export const DeckDraft = DeckDraftDef.make({
             );
       return $.set({ ...settle($.model, next), selection: at });
     },
+    ChangedStrip: ($, { page, strip }) =>
+      $.set(edit($.model, (draft) => Ops.setStrip(draft, page, strip ?? undefined))),
     PlacedPreset: ($, { preset, target }) => {
       const { draft, page, selection } = $.model;
       const current = draft === null ? undefined : Ops.findPage(draft, page);
       if (draft === null || current === undefined) return $.model;
+      // A strip preset takes over the page's whole strip, wherever it was dropped.
+      if (preset.surface === 'strip')
+        return $.set({
+          ...settle(
+            $.model,
+            Ops.setStrip(draft, page, {
+              id: preset.id,
+              config: initial(formFields(preset.config)),
+            }),
+          ),
+          selection: Selection.Dial({ index: 0 }),
+        });
       const kind = preset.surface === 'key' ? 'Key' : 'Dial';
       const where = preset.surface === 'key' ? 'key' : 'dial';
       if (target !== null && target._tag !== kind)

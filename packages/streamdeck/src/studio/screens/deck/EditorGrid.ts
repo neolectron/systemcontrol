@@ -169,7 +169,15 @@ export const EditorGridNoDeps = Html.component({
           id: cellId(target),
           role: 'gridcell',
           'aria-selected': `${isSelected(target)}`,
-          'aria-label': `${surfaceName(target)}${dial === undefined ? ', empty' : dial.label === undefined ? '' : `, ${dial.label}`}`,
+          'aria-label': `${surfaceName(target)}${
+            dial !== undefined
+              ? dial.label === undefined
+                ? ''
+                : `, ${dial.label}`
+              : page.strip !== undefined
+                ? `, ${findPreset(catalogue, page.strip.id)?.title ?? page.strip.id}`
+                : ', empty'
+          }`,
           'data-surface': `dial:${index}`,
         })
         .attr('style', `grid-column:${index + 2}`)
@@ -189,6 +197,9 @@ export const EditorGridNoDeps = Html.component({
             props: {
               kind: 'dial',
               ...(dial === undefined ? {} : { surface: dial }),
+              ...(dial === undefined && page.strip !== undefined
+                ? { strip: { preset: page.strip, index, dials: layout.dials } }
+                : {}),
               width: segment,
               height: layout.lcd?.height ?? 0,
             },
