@@ -113,6 +113,12 @@ export const firstEmptyKey = (
   return undefined;
 };
 
+export const firstEmptyDial = (page: Page, dialCount: number): number | undefined => {
+  for (let index = 0; index < dialCount; index++)
+    if (page.dials[String(index)] === undefined) return index;
+  return undefined;
+};
+
 const slug = (name: string) =>
   name
     .normalize('NFKD')

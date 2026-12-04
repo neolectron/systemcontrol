@@ -4,6 +4,7 @@ import {
   Live,
   PluginInfo,
 } from '@systemcontrol/core/registry/Registry.ts';
+import { Resolved } from '@systemcontrol/core/contract/Preset.ts';
 import { Effect, Schema, Stream } from 'effect';
 import type { RpcClientError } from 'effect/rpc/RpcClientError';
 import { Query } from 'effect/ui';
@@ -124,6 +125,28 @@ export class StudioDeckStyle extends Query.StreamService<StudioDeckStyle>()('stu
     Effect.gen(function* () {
       const client = yield* StudioClient;
       return () => client.DeckStyle().pipe(Stream.mapError(lost));
+    }),
+  );
+}
+
+/** A preset resolved with a tile's config, for the editor's previews and setup form. */
+export class StudioPreset extends Query.StreamService<StudioPreset>()('studio/Preset', {
+  args: { id: Schema.String, config: Schema.Json },
+  success: Resolved,
+  error: Schema.Union([InvocationError, BackendError]),
+  idleTimeToLive: '10 seconds',
+}) {
+  static readonly layer = this.toLayer(
+    Effect.gen(function* () {
+      const client = yield* StudioClient;
+      return ({ id, config }) =>
+        Stream.fromEffect(
+          client
+            .Preset({ id, config })
+            .pipe(
+              Effect.mapError((error) => (error instanceof InvocationError ? error : lost(error))),
+            ),
+        );
     }),
   );
 }

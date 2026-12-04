@@ -13,6 +13,24 @@ import { page } from '../profile/Profile.ts';
 const Percent = Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 100 }));
 const Settings = Schema.Struct({ brightness: Percent });
 
+/** What a preset tile shows until its config is complete. */
+const Setup = Source.make('deck.setup', {
+  title: 'Set up',
+  description: 'The face of a preset tile that still needs its configuration.',
+  icon: 'settings-2',
+  input: Schema.Struct({
+    title: Schema.String,
+    icon: Schema.optional(Schema.String),
+    message: Schema.String,
+  }),
+  value: Schema.Null,
+  present: (_, { title, icon }) => ({
+    icon: icon ?? 'settings-2',
+    title,
+    value: 'Set up',
+    tone: 'warning',
+  }),
+});
 const CurrentPage = Source.make('deck.page', {
   title: 'Current page',
   description: 'The page the deck shows.',
@@ -113,7 +131,7 @@ export const plugin = Plugin.make('deck', {
       feedback: () => Source.ref(Brightness, {}),
     }),
   ],
-  sources: [CurrentPage, Connection, Brightness],
+  sources: [CurrentPage, Connection, Brightness, Setup],
 });
 
 /**
@@ -241,6 +259,7 @@ export const layer = plugin.toLayer(
           }),
         ),
       'deck.status': () => SubscriptionRef.changes(deck.status),
+      'deck.setup': () => Stream.succeed(null),
       'deck.brightness': () => settings.changes.pipe(Stream.map((saved) => saved.brightness)),
     };
   }),

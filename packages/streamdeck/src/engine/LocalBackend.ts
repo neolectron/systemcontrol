@@ -7,6 +7,7 @@ import { Effect, Layer, Stream, SubscriptionRef } from 'effect';
 import { BackendError, DeckBackend } from '../surfaces/DeckBackend.ts';
 import { DeckState } from '../profile/DeckState.ts';
 import { Deck } from '../device/Deck.ts';
+import { resolveProfile } from './Presets.ts';
 import { Raster } from './Raster.ts';
 
 /** A failed operation shows as unavailable rather than ending the stream. */
@@ -35,15 +36,25 @@ export const layer = Layer.effect(
       Stream.zipLatest(SubscriptionRef.changes(deck.layout), SubscriptionRef.changes(deck.status)),
       SubscriptionRef.changes(state.panel),
     );
+    const saved = Stream.zipLatest(persisted, device).pipe(
+      Stream.map(([[profile, navigation], [[layout, status], panel]]) => ({
+        profile,
+        navigation,
+        layout,
+        status,
+        panel,
+      })),
+    );
     return {
-      snapshot: Stream.zipLatest(persisted, device).pipe(
-        Stream.map(([[profile, navigation], [[layout, status], panel]]) => ({
-          profile,
-          navigation,
-          layout,
-          status,
-          panel,
-        })),
+      saved,
+      // Presets resolve again when the profile changes or plugins come and go.
+      snapshot: Stream.zipLatest(saved, registry.catalogue).pipe(
+        Stream.mapEffect(([snapshot]) =>
+          Effect.map(
+            resolveProfile(snapshot.profile).pipe(Effect.provideService(Registry, registry)),
+            (profile) => ({ ...snapshot, profile }),
+          ),
+        ),
       ),
       face: (operation, input) => unavailable(registry.face(operation, input)),
       panel: (operation, input) => unavailable(registry.panel(operation, input)),

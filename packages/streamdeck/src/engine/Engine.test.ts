@@ -2,6 +2,7 @@ import { NodeServices } from '@effect/platform-node';
 import { assert, it } from '@effect/vitest';
 import * as Action from '@systemcontrol/core/contract/Action.ts';
 import * as Plugin from '@systemcontrol/core/contract/Plugin.ts';
+import * as Preset from '@systemcontrol/core/contract/Preset.ts';
 import { Registry } from '@systemcontrol/core/registry/Registry.ts';
 import * as Source from '@systemcontrol/core/contract/Source.ts';
 import { Store } from '@systemcontrol/core/store/Store.ts';
@@ -57,6 +58,26 @@ const Demo = Plugin.make('demo', {
     }),
   ],
   sources: [Lamp],
+  presets: [
+    Preset.make('demo.lamp-key', {
+      title: 'Lamp switch',
+      description: 'Toggles the lamp and shows it.',
+      icon: 'lamp',
+      surface: 'key',
+      tile: () => ({
+        tap: { action: 'demo.toggle', input: {} },
+        show: { operation: 'demo.lamp', input: {} },
+      }),
+    }),
+    Preset.make('demo.noted', {
+      title: 'Note',
+      description: 'Notes a word on tap.',
+      icon: 'pen',
+      surface: 'key',
+      config: Schema.Struct({ word: Schema.String }),
+      tile: ({ word }) => ({ tap: { action: 'demo.note', input: { gesture: word } } }),
+    }),
+  ],
 });
 const demo = Effect.gen(function* () {
   const lamp = yield* SubscriptionRef.make(false);
@@ -560,5 +581,66 @@ it.live('a plugin’s styles draw its own keys on the device, and nothing else',
     // Key 1 opens a page (the deck plugin): the demo plugin's styles don't reach it.
     assert.isDefined(yield* edge(1));
     assert.isFalse(blue(yield* edge(1)));
+  }).pipe(Effect.scoped),
+);
+
+it.live('a preset key runs once configured; until then it shows “Set up” and runs nothing', () =>
+  Effect.gen(function* () {
+    const mock = Mock.make();
+    const { layer: plugins, toggles, notes } = yield* demo;
+    const context = yield* Layer.build(
+      Engine.layer({ scan: '10 millis' }).pipe(
+        Layer.provideMerge(plugins),
+        Layer.provideMerge(Registry.layer),
+        Layer.provide([mock.layer, Store.layerMemory, NodeServices.layer]),
+      ),
+    );
+    const state = Context.get(context, DeckState);
+    const mirror = yield* mirrorOf(Context.get(context, Painter));
+    const page = (keys: Profile['pages'][number]['keys']): Profile => ({
+      home: 'home',
+      pages: [{ id: 'home', name: 'Home', keys, dials: {} }],
+    });
+    yield* state.save(
+      page({
+        '0': { preset: { id: 'demo.lamp-key', config: {} } },
+        '1': { preset: { id: 'demo.noted', config: {} }, label: 'Hello' },
+      }),
+    );
+    const text = (name: string) => Effect.map(mirror.surface(name), mirror.text);
+    yield* eventually(
+      'the lamp preset shows the lamp',
+      Effect.map(text('key:0'), (t) => (t.includes('Off') ? true : undefined)),
+    );
+    yield* eventually(
+      'the unconfigured key asks to be set up',
+      Effect.map(text('key:1'), (t) =>
+        t.includes('Set up') && t.includes('Hello') ? true : undefined,
+      ),
+    );
+    yield* tap(mock, 0);
+    yield* eventually(
+      'the lamp preset toggles it',
+      Effect.map(Ref.get(toggles), (n) => (n === 1 ? true : undefined)),
+    );
+    yield* tap(mock, 1);
+    yield* Effect.sleep('100 millis');
+    assert.deepStrictEqual(yield* Ref.get(notes), []);
+    // Set up from the Studio: its config saved, the key runs.
+    yield* state.save(
+      page({
+        '0': { preset: { id: 'demo.lamp-key', config: {} } },
+        '1': { preset: { id: 'demo.noted', config: { word: 'hi' } }, label: 'Hello' },
+      }),
+    );
+    yield* eventually(
+      'the configured key no longer asks',
+      Effect.map(text('key:1'), (t) => (t.includes('Set up') ? undefined : true)),
+    );
+    yield* tap(mock, 1);
+    yield* eventually(
+      'it runs with its config',
+      Effect.map(Ref.get(notes), (all) => (all.includes('hi') ? true : undefined)),
+    );
   }).pipe(Effect.scoped),
 );

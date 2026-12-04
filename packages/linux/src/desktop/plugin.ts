@@ -1,6 +1,7 @@
 import * as Action from '@systemcontrol/core/contract/Action.ts';
 import type { Face } from '@systemcontrol/core/contract/Face.ts';
 import * as Plugin from '@systemcontrol/core/contract/Plugin.ts';
+import * as Preset from '@systemcontrol/core/contract/Preset.ts';
 import * as Source from '@systemcontrol/core/contract/Source.ts';
 import { Effect, Schema, Stream } from 'effect';
 import { Base64 } from 'effect/encoding';
@@ -89,6 +90,19 @@ const OpenApp = Action.make('desktop.open-app', {
   feedback: (target) => Source.ref(AppSource, target),
 });
 
+/** An app's key: opens or focuses it, and shows whether it runs. */
+const AppKey = Preset.make('desktop.app-key', {
+  title: 'App',
+  description: 'Opens an application, or focuses its window when it is open.',
+  icon: 'app-window',
+  surface: 'key',
+  config: Target,
+  tile: (target) => ({
+    tap: { action: 'desktop.open-app', input: target },
+    show: { operation: 'desktop.app', input: target },
+  }),
+});
+
 export const plugin = Plugin.make('desktop', {
   title: 'Desktop',
   description:
@@ -96,6 +110,7 @@ export const plugin = Plugin.make('desktop', {
   icon: 'app-window',
   actions: [OpenApp],
   sources: [AppSource, Apps, Windows, Active],
+  presets: [AppKey],
 });
 
 const windowInfo = (window: Window) => ({

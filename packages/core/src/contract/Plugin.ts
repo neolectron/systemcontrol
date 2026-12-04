@@ -1,5 +1,6 @@
 import { Effect, Layer, Stream, type Scope } from 'effect';
 import type * as Action from './Action.ts';
+import type * as Preset from './Preset.ts';
 import type * as Source from './Source.ts';
 import { Registry } from '../registry/Registry.ts';
 
@@ -27,6 +28,8 @@ export interface Plugin<
   readonly styles: string | undefined;
   readonly actions: ReadonlyArray<A>;
   readonly sources: ReadonlyArray<S>;
+  /** Ready-made tiles of this plugin's actions and sources, to drop on a deck. */
+  readonly presets: ReadonlyArray<Preset.Any>;
   /**
    * Builds the handlers once, registers them with the `Registry` for the
    * Layer's lifetime and unregisters them when it closes. Handlers capture the
@@ -66,12 +69,14 @@ export const make = <
     readonly styles?: string;
     readonly actions?: A;
     readonly sources?: S;
+    readonly presets?: ReadonlyArray<Preset.Any>;
   },
 ): Plugin<Id, A[number], S[number]> => {
   const actions = options.actions ?? ([] as unknown as A);
   const sources = options.sources ?? ([] as unknown as S);
   const seen = new Set<string>();
-  for (const operation of [...actions, ...sources]) {
+  const presets = options.presets ?? [];
+  for (const operation of [...actions, ...sources, ...presets]) {
     if (!operation.id.startsWith(`${id}.`))
       throw new Error(`Plugin ${id}: ${operation.id} must start with "${id}."`);
     if (seen.has(operation.id)) throw new Error(`Plugin ${id}: ${operation.id} is declared twice.`);
@@ -85,6 +90,7 @@ export const make = <
     styles: options.styles,
     actions,
     sources,
+    presets,
     toLayer: (build) =>
       Layer.effectDiscard(
         Effect.gen(function* () {

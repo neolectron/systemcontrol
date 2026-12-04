@@ -1,4 +1,4 @@
-import { Operation, PluginInfo } from '@systemcontrol/core/registry/Registry.ts';
+import { Operation, PluginInfo, PresetInfo } from '@systemcontrol/core/registry/Registry.ts';
 import { Schema } from 'effect';
 
 /** Lookups and search over the Registry catalogue, as the Studio shows it. */
@@ -10,6 +10,9 @@ export const operations = (catalogue: Catalogue): ReadonlyArray<Operation> =>
 
 export const findOperation = (catalogue: Catalogue, id: string): Operation | undefined =>
   operations(catalogue).find((operation) => operation.id === id);
+
+export const findPreset = (catalogue: Catalogue, id: string): PresetInfo | undefined =>
+  catalogue.flatMap((plugin) => plugin.presets).find((preset) => preset.id === id);
 
 export const findPlugin = (catalogue: Catalogue, id: string): PluginInfo | undefined =>
   catalogue.find((plugin) => plugin.id === id);
@@ -31,9 +34,10 @@ export const matches = (query: string, ...haystack: ReadonlyArray<string | undef
   return words.every((word) => text.includes(word));
 };
 
-/** A plugin a search found, with the operations that matched. */
+/** A plugin a search found, with the presets and operations that matched. */
 export const PluginMatch = Schema.Struct({
   plugin: PluginInfo,
+  presets: Schema.Array(PresetInfo),
   actions: Schema.Array(Operation),
   sources: Schema.Array(Operation),
 });
@@ -48,15 +52,16 @@ export const searchPlugins = (catalogue: Catalogue, query: string): ReadonlyArra
   catalogue.flatMap((plugin) => {
     const whole =
       query.trim() === '' || matches(query, plugin.title, plugin.description, plugin.id);
-    const kept = plugin.operations.filter(
-      (operation) =>
-        whole || matches(query, operation.title, operation.description, operation.id, plugin.title),
-    );
-    return kept.length === 0
+    const found = (item: { title: string; description: string; id: string }) =>
+      whole || matches(query, item.title, item.description, item.id, plugin.title);
+    const kept = plugin.operations.filter(found);
+    const presets = plugin.presets.filter(found);
+    return kept.length === 0 && presets.length === 0
       ? []
       : [
           {
             plugin,
+            presets,
             actions: kept.filter((operation) => operation.kind === 'action'),
             sources: kept.filter((operation) => operation.kind === 'source'),
           },

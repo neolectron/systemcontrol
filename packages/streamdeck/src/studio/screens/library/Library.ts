@@ -1,9 +1,14 @@
-import type { Operation } from '@systemcontrol/core/registry/Registry.ts';
+import type { Operation, PresetInfo } from '@systemcontrol/core/registry/Registry.ts';
 import { Option, Schema } from 'effect';
 import { AsyncResult } from 'effect/reactivity';
 import { Component, UiSchema } from 'effect/ui';
 import { Html } from 'effect/ui/html';
-import { findOperation, searchPlugins, type PluginMatch } from '../../editor/Catalogue.ts';
+import {
+  findOperation,
+  findPreset,
+  searchPlugins,
+  type PluginMatch,
+} from '../../editor/Catalogue.ts';
 import { formFields, initial } from '../../editor/Forms.ts';
 import { StudioCatalogue } from '../../rpc/Queries.ts';
 import { Icon, IconButton, Notice, operationIcon } from '../components/ui.ts';
@@ -13,6 +18,8 @@ import { SourceCard } from './SourceCard.ts';
 
 /** The drag type of a library item: its operation id. */
 export const operationDrag = 'application/x-deck-operation';
+/** The drag type of a plugin's preset tile: its preset id. */
+export const presetDrag = 'application/x-deck-preset';
 
 /** What a dropped or placed operation starts with: its form's defaults. */
 export const startingInput = (operation: Operation) => initial(formFields(operation.input));
@@ -22,6 +29,7 @@ export const LibraryMessage = UiSchema.TaggedEnum({
   ToggledPlugin: { id: Schema.String },
   ToggledOperation: { id: Schema.String },
   ClickedPlace: { id: Schema.String },
+  ClickedPlacePreset: { id: Schema.String },
 });
 
 /**
@@ -49,6 +57,13 @@ export const LibraryNoDeps = Html.component({
       }),
     ToggledOperation: ($, { id }) =>
       $.evolve({ expanded: (expanded) => (expanded === id ? null : id) }),
+    ClickedPlacePreset: ($, { id }) => {
+      const catalogue = Option.getOrElse(AsyncResult.value($.queries.catalogue), () => []);
+      const preset = findPreset(catalogue, id);
+      return preset === undefined
+        ? $.model
+        : $.send(DeckDraft, DeckDraftMessage.PlacedPreset({ preset, target: null }));
+    },
     ClickedPlace: ($, { id }) => {
       const catalogue = Option.getOrElse(AsyncResult.value($.queries.catalogue), () => []);
       const operation = findOperation(catalogue, id);
@@ -100,7 +115,26 @@ export const LibraryNoDeps = Html.component({
               ),
         );
     };
-    const plugin = ({ plugin: info, actions, sources }: PluginMatch) => {
+    const tile = (preset: PresetInfo) =>
+      h.li
+        .key(preset.id)
+        .class('library-item', 'library-preset')
+        .attrs({ 'data-preset': preset.id, title: preset.description })
+        .draggable({ [presetDrag]: preset.id }, { effectAllowed: 'copy' })
+        .children(
+          h.div
+            .class('library-row')
+            .children(
+              h.span.class('library-item-icon').children(Icon(h, preset.icon ?? 'square', 16)),
+              h.span.class('library-item-title').children(preset.title),
+              h.span.class('library-surface').children(preset.surface),
+              IconButton(h, 'plus', `Put ${preset.title} on the deck`).on(
+                'click',
+                LibraryMessage.ClickedPlacePreset({ id: preset.id }),
+              ),
+            ),
+        );
+    const plugin = ({ plugin: info, presets, actions, sources }: PluginMatch) => {
       const open = searching || model.open.includes(info.id);
       const bodyId = h.id(`plugin-${info.id}`);
       return h.section
@@ -119,10 +153,18 @@ export const LibraryNoDeps = Html.component({
               ),
           ),
           open &&
-            h.ul
-              .class('library-items')
+            h.div
               .attr('id', bodyId)
-              .children([...actions, ...sources].map(item)),
+              .children(
+                presets.length > 0 && [
+                  h.h4.class('library-group').children('Tiles'),
+                  h.ul.class('library-items').children(presets.map(tile)),
+                ],
+                actions.length + sources.length > 0 && [
+                  presets.length > 0 && h.h4.class('library-group').children('Actions and sources'),
+                  h.ul.class('library-items').children([...actions, ...sources].map(item)),
+                ],
+              ),
         );
     };
     return h.aside

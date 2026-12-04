@@ -34,7 +34,10 @@ export class BackendError extends Schema.TaggedError<BackendError>()('BackendErr
 export class DeckBackend extends Context.Service<
   DeckBackend,
   {
+    /** What the deck runs: presets resolved into bindings. */
     readonly snapshot: Stream.Stream<Snapshot, BackendError>;
+    /** The same as saved, presets as references, for the editor. */
+    readonly saved: Stream.Stream<Snapshot, BackendError>;
     readonly face: (
       operation: string,
       input: Schema.Json,

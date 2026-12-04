@@ -7,7 +7,7 @@ import * as Ops from '../../editor/ProfileOps.ts';
 import { toast } from '../components/Toasts.ts';
 import { Selection } from '../../editor/Grid.ts';
 import { DeckDraft, DeckDraftMessage, SaveProfile, dirty } from './DeckDraft.ts';
-import { findOperation } from '../../editor/Catalogue.ts';
+import { findOperation, findPreset } from '../../editor/Catalogue.ts';
 import { catalogue, profile, snapshot } from '../../testing/fixtures.ts';
 
 const toggle = { action: 'demo.toggle', input: {} };
@@ -187,6 +187,38 @@ describe('DeckDraft', () => {
       assert.isUndefined(page?.keys['0']);
       assert.deepStrictEqual(page?.keys['4'], { tap: toggle });
       assert.deepStrictEqual(s.model.selection, Selection.Key({ index: 4 }));
+    }),
+  );
+
+  it.effect('a preset goes on a surface of its kind, unconfigured if its config is empty', () =>
+    Effect.gen(function* () {
+      const s = yield* loaded;
+      const preset = (id: string) => {
+        const found = findPreset(catalogue, id);
+        if (found === undefined) throw new Error(`no ${id}`);
+        return found;
+      };
+      const home = () => Ops.findPage(s.model.draft as Profile, 'home');
+      s.send(DeckDraftMessage.PlacedPreset({ preset: preset('demo.lamp-key'), target: null }));
+      assert.deepStrictEqual(home()?.keys['2'], { preset: { id: 'demo.lamp-key', config: {} } });
+      assert.deepStrictEqual(s.model.selection, Selection.Key({ index: 2 }));
+      // A dial preset fills the first free dial, waiting for its slot.
+      s.send(DeckDraftMessage.PlacedPreset({ preset: preset('demo.slot'), target: null }));
+      const [index] = Object.keys(home()?.dials ?? {}).filter(
+        (key) => home()?.dials[key]?.preset !== undefined,
+      );
+      assert.deepStrictEqual(home()?.dials[index ?? '']?.preset?.id, 'demo.slot');
+      assert.strictEqual(s.model.selection?._tag, 'Dial');
+      // Dropped on the wrong kind of surface: refused, and said.
+      const before = s.model.draft;
+      s.send(
+        DeckDraftMessage.PlacedPreset({
+          preset: preset('demo.slot'),
+          target: Selection.Key({ index: 6 }),
+        }),
+      );
+      s.sent(ToastProvider, toast('place', 'Slot goes on a dial', 'error', 'Drop it on a dial.'));
+      assert.deepStrictEqual(s.model.draft, before);
     }),
   );
 });

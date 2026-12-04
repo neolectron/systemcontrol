@@ -2,6 +2,7 @@ import { NodeHttpServer, NodeServices, NodeSocket } from '@effect/platform-node'
 import { assert, it } from '@effect/vitest';
 import * as Action from '@systemcontrol/core/contract/Action.ts';
 import * as Plugin from '@systemcontrol/core/contract/Plugin.ts';
+import * as Preset from '@systemcontrol/core/contract/Preset.ts';
 import { Registry } from '@systemcontrol/core/registry/Registry.ts';
 import * as Source from '@systemcontrol/core/contract/Source.ts';
 import { Store } from '@systemcontrol/core/store/Store.ts';
@@ -52,6 +53,19 @@ const Demo = Plugin.make('demo', {
     }),
   ],
   sources: [Lamp],
+  presets: [
+    // Needs a value before it does anything: placed first, set up after.
+    Preset.make('demo.dim-key', {
+      title: 'Dim',
+      description: 'Sets the deck backlight to a level.',
+      icon: 'sun-dim',
+      surface: 'key',
+      config: Schema.Struct({
+        percent: Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 100 })),
+      }),
+      tile: ({ percent }) => ({ tap: { action: 'deck.set-brightness', input: { percent } } }),
+    }),
+  ],
 });
 
 const profile: Profile = {
@@ -244,6 +258,49 @@ it.live(
           () =>
             Effect.runSync(state.profile.get.pipe(Effect.orDie)).pages[0]?.keys['5']?.tap
               ?.action === 'demo.toggle',
+        );
+
+        // ── A plugin's preset dropped on a key: placed unconfigured, set up, then live.
+        yield* play.drop(HtmlLocator.role('gridcell', { name: 'Key 8, empty' }), {
+          data: { 'application/x-deck-preset': 'demo.dim-key' },
+        });
+        yield* see(
+          'the tile asks to be set up',
+          Locator.inside(
+            HtmlLocator.role('gridcell', { name: /^Key 8, Dim/ }),
+            Locator.text('Set up'),
+          ),
+        );
+        yield* see(
+          'the inspector shows its setup',
+          HtmlLocator.role('region', { name: 'Tile setup' }),
+        );
+        yield* see('and what it still needs', Locator.text('Needs setting up'));
+        yield* play.click(HtmlLocator.role('button', { name: 'Save' }));
+        yield* until(
+          'the unconfigured tile is saved',
+          () =>
+            Effect.runSync(state.profile.get.pipe(Effect.orDie)).pages[0]?.keys['7']?.preset?.id ===
+            'demo.dim-key',
+        );
+        // Pressed on the device while unconfigured, it runs nothing.
+        const brightness = () => mock.writes.filter((write) => write.kind === 'brightness').length;
+        const dimmedBefore = brightness();
+        yield* mock.input({ _tag: 'KeyDown', key: 7 });
+        yield* mock.input({ _tag: 'KeyUp', key: 7 });
+        yield* Effect.sleep('200 millis');
+        assert.strictEqual(brightness(), dimmedBefore);
+        yield* play.type(HtmlLocator.role('textbox', { name: /Percent/ }), '25');
+        yield* see('it is ready', Locator.text('Ready'));
+        yield* play.click(HtmlLocator.role('button', { name: 'Save' }));
+        yield* until('its config is saved', () => {
+          const key = Effect.runSync(state.profile.get.pipe(Effect.orDie)).pages[0]?.keys['7'];
+          return JSON.stringify(key?.preset?.config) === '{"percent":25}';
+        });
+        yield* mock.input({ _tag: 'KeyDown', key: 7 });
+        yield* mock.input({ _tag: 'KeyUp', key: 7 });
+        yield* until('the configured preset runs on the device', () =>
+          mock.writes.some((write) => write.kind === 'brightness' && write.percent === 25),
         );
 
         // ── A folder, opened from the device; the browser follows.

@@ -1,6 +1,7 @@
 import * as Action from '@systemcontrol/core/contract/Action.ts';
 import type { Face, Panel } from '@systemcontrol/core/contract/Face.ts';
 import * as Plugin from '@systemcontrol/core/contract/Plugin.ts';
+import * as Preset from '@systemcontrol/core/contract/Preset.ts';
 import * as Source from '@systemcontrol/core/contract/Source.ts';
 import { Effect, Result, Schema, Stream } from 'effect';
 import { IntegrationError } from '../errors.ts';
@@ -193,12 +194,45 @@ const CycleLoop = Action.make('media.cycle-loop', {
   feedback: (input) => Source.ref(LoopSource, input),
 });
 
+const PresetPlayer = Schema.Struct({
+  player: Player.annotate({ description: 'Which player; the one that last played by default.' }),
+});
+/** Play / pause on a key, showing what plays. */
+const PlayPauseKey = Preset.make('media.play-pause-key', {
+  title: 'Play / pause',
+  description: 'Plays or pauses, and shows the track; hold for the next one.',
+  icon: 'play',
+  surface: 'key',
+  config: PresetPlayer,
+  tile: ({ player }) => ({
+    tap: { action: 'media.play-pause', input: { player } },
+    hold: { action: 'media.next', input: { player } },
+    show: { operation: 'media.now-playing', input: { player } },
+  }),
+});
+/** What plays on a dial: press to play or pause, swipe for tracks. */
+const NowPlayingDial = Preset.make('media.now-playing-dial', {
+  title: 'Now playing',
+  description:
+    'The track on the screen: press to play or pause, swipe for the previous or next track.',
+  icon: 'music',
+  surface: 'dial',
+  config: PresetPlayer,
+  tile: ({ player }) => ({
+    press: { action: 'media.play-pause', input: { player } },
+    swipeLeft: { action: 'media.previous', input: { player } },
+    swipeRight: { action: 'media.next', input: { player } },
+    show: { operation: 'media.now-playing', input: { player } },
+  }),
+});
+
 export const plugin = Plugin.make('media', {
   title: 'Media',
   description: 'Playback control of MPRIS players such as Spotify, browsers and video players.',
   icon: 'music',
   actions: [PlayPause, Play, Pause, Stop, Next, Previous, Seek, ToggleShuffle, CycleLoop],
   sources: [NowPlaying, Players, Shuffle, LoopSource],
+  presets: [PlayPauseKey, NowPlayingDial],
 });
 
 /** What every player target offers; each returns its own result, which callers ignore. */

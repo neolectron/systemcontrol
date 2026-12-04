@@ -2,14 +2,12 @@ import { Option, Schema } from 'effect';
 import { AsyncResult } from 'effect/reactivity';
 import { Component, UiSchema } from 'effect/ui';
 import { Html } from 'effect/ui/html';
-import { shown as dialShows } from '../../../surfaces/DeckDial.ts';
-import { shown as keyShows } from '../../../surfaces/DeckKey.ts';
 import { Layout } from '../../../device/Device.ts';
 import { direction, neighbour, Selection, step, surfaceName } from '../../editor/Grid.ts';
 import { findPage } from '../../editor/ProfileOps.ts';
 import { StudioCatalogue } from '../../rpc/Queries.ts';
-import { findOperation, titleOf } from '../../editor/Catalogue.ts';
-import { operationDrag, startingInput } from '../library/Library.ts';
+import { findOperation, findPreset, titleOf } from '../../editor/Catalogue.ts';
+import { operationDrag, presetDrag, startingInput } from '../library/Library.ts';
 import { knobView } from '../../../surfaces/Knob.ts';
 import { deckVars, geometry } from '../../../surfaces/Geometry.ts';
 import { DeckDraft, DeckDraftMessage } from './DeckDraft.ts';
@@ -22,15 +20,18 @@ export const EditorGridMessage = UiSchema.TaggedEnum({
   PressedGridKey: { key: Schema.String, alt: Schema.Boolean },
   DroppedKey: { from: Schema.Int, to: Schema.Int },
   DroppedOperation: { id: Schema.String, target: Selection },
+  DroppedPreset: { id: Schema.String, target: Selection },
 });
 
 /** A drop on a cell: a key moved from another cell, or an operation from the library. */
 const dropped = (data: Readonly<Record<string, string>>, target: Selection) =>
-  data[operationDrag] !== undefined
-    ? EditorGridMessage.DroppedOperation({ id: data[operationDrag], target })
-    : data[dragType] !== undefined && target._tag === 'Key'
-      ? EditorGridMessage.DroppedKey({ from: Number(data[dragType]), to: target.index })
-      : undefined;
+  data[presetDrag] !== undefined
+    ? EditorGridMessage.DroppedPreset({ id: data[presetDrag], target })
+    : data[operationDrag] !== undefined
+      ? EditorGridMessage.DroppedOperation({ id: data[operationDrag], target })
+      : data[dragType] !== undefined && target._tag === 'Key'
+        ? EditorGridMessage.DroppedKey({ from: Number(data[dragType]), to: target.index })
+        : undefined;
 
 const handled = (key: string) =>
   direction(key) !== undefined || key === 'Delete' || key === 'Backspace' || key === 'Escape';
@@ -52,6 +53,13 @@ export const EditorGridNoDeps = Html.component({
   update: {
     ClickedSurface: ($, { selection }) =>
       $.send(DeckDraft, DeckDraftMessage.SelectedSurface({ selection })),
+    DroppedPreset: ($, { id, target }) => {
+      const catalogue = Option.getOrElse(AsyncResult.value($.queries.catalogue), () => []);
+      const preset = findPreset(catalogue, id);
+      return preset === undefined
+        ? $.model
+        : $.send(DeckDraft, DeckDraftMessage.PlacedPreset({ preset, target }));
+    },
     DroppedOperation: ($, { id, target }) => {
       const catalogue = Option.getOrElse(AsyncResult.value($.queries.catalogue), () => []);
       const operation = findOperation(catalogue, id);
@@ -114,9 +122,13 @@ export const EditorGridNoDeps = Html.component({
     const keyCell = (index: number) => {
       const tile = page.keys[String(index)];
       const target = Selection.Key({ index });
-      const show = keyShows(tile);
       const name =
-        tile?.label ?? (tile?.tap === undefined ? undefined : titleOf(catalogue, tile.tap.action));
+        tile?.label ??
+        (tile?.preset !== undefined
+          ? (findPreset(catalogue, tile.preset.id)?.title ?? tile.preset.id)
+          : tile?.tap === undefined
+            ? undefined
+            : titleOf(catalogue, tile.tap.action));
       const cell = h.div
         .key(`key-${index}`)
         .attrs({
@@ -128,15 +140,14 @@ export const EditorGridNoDeps = Html.component({
         })
         .class('editor-cell', isSelected(target) && 'is-selected', tile === undefined && 'is-empty')
         .on('click', EditorGridMessage.ClickedSurface({ selection: target }))
-        .dropTarget({ accepts: [dragType, operationDrag] })
+        .dropTarget({ accepts: [dragType, operationDrag, presetDrag] })
         .on('drop', ({ data }) => dropped(data, target))
         .children(
           SurfacePreview(h, {
             key: `${pageId}:key:${index}`,
             props: {
-              show: show ?? null,
-              ...(tile?.label !== undefined ? { label: tile.label } : {}),
-              ...(tile?.icon !== undefined ? { icon: tile.icon } : {}),
+              kind: 'key',
+              ...(tile === undefined ? {} : { surface: tile }),
               width: layout.key.width,
               height: layout.key.height,
             },
@@ -168,15 +179,14 @@ export const EditorGridNoDeps = Html.component({
           dial === undefined && 'is-empty',
         )
         .on('click', EditorGridMessage.ClickedSurface({ selection: target }))
-        .dropTarget({ accepts: [operationDrag], dropEffect: 'copy' })
+        .dropTarget({ accepts: [operationDrag, presetDrag], dropEffect: 'copy' })
         .on('drop', ({ data }) => dropped(data, target))
         .children(
           SurfacePreview(h, {
             key: `${pageId}:dial:${index}`,
             props: {
-              show: dialShows(dial) ?? null,
-              ...(dial?.label !== undefined ? { label: dial.label } : {}),
-              ...(dial?.icon !== undefined ? { icon: dial.icon } : {}),
+              kind: 'dial',
+              ...(dial === undefined ? {} : { surface: dial }),
               width: segment,
               height: layout.lcd?.height ?? 0,
             },

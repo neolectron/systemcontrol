@@ -4,7 +4,8 @@ import { Command, UiSchema } from 'effect/ui';
 import { Html } from 'effect/ui/html';
 import { ToastProvider } from 'effect/ui/kit';
 import type { Snapshot } from '../../../surfaces/DeckBackend.ts';
-import { Operation } from '@systemcontrol/core/registry/Registry.ts';
+import { Operation, PresetInfo } from '@systemcontrol/core/registry/Registry.ts';
+import { formFields, initial } from '../../editor/Forms.ts';
 import { Dial, Profile, Tile } from '../../../profile/Profile.ts';
 import { StudioSnapshot } from '../../rpc/Queries.ts';
 import { keyCount } from '../../../device/Device.ts';
@@ -26,6 +27,12 @@ export const DeckDraftMessage = UiSchema.TaggedEnum({
   RemovedPage: { page: Schema.String },
   /** An operation put on a surface: `target`, else the selected key, else the first empty one. */
   Placed: { operation: Operation, input: Schema.Json, target: Schema.NullOr(Selection) },
+  /**
+   * A plugin's preset put on a surface of its kind: `target`, else the
+   * selection, else the first empty one. It starts from its config's defaults
+   * and may still need setting up.
+   */
+  PlacedPreset: { preset: PresetInfo, target: Schema.NullOr(Selection) },
   RequestedSave: {},
   RequestedDiscard: {},
   RequestedReload: {},
@@ -131,6 +138,7 @@ const DeckDraftDef = Html.component({
       'RenamedPage',
       'RemovedPage',
       'Placed',
+      'PlacedPreset',
       'RequestedSave',
       'RequestedDiscard',
       'RequestedReload',
@@ -165,6 +173,15 @@ const keyTotal = ($: {
   Option.match(AsyncResult.value($.queries.snapshot), {
     onNone: () => 0,
     onSome: ({ layout }) => keyCount(layout),
+  });
+
+/** How many dials the deck has; none until the engine answers. */
+const dialTotal = ($: {
+  readonly queries: { readonly snapshot: AsyncResult.AsyncResult<Snapshot, unknown> };
+}) =>
+  Option.match(AsyncResult.value($.queries.snapshot), {
+    onNone: () => 0,
+    onSome: ({ layout }) => layout.dials,
   });
 
 export const DeckDraft = DeckDraftDef.make({
@@ -244,6 +261,36 @@ export const DeckDraft = DeckDraftDef.make({
               Ops.place(current.dials[key], operation, input, 'Dial'),
             );
       return $.set({ ...settle($.model, next), selection: at });
+    },
+    PlacedPreset: ($, { preset, target }) => {
+      const { draft, page, selection } = $.model;
+      const current = draft === null ? undefined : Ops.findPage(draft, page);
+      if (draft === null || current === undefined) return $.model;
+      const kind = preset.surface === 'key' ? 'Key' : 'Dial';
+      const where = preset.surface === 'key' ? 'key' : 'dial';
+      if (target !== null && target._tag !== kind)
+        return $.send(
+          ToastProvider,
+          toast('place', `${preset.title} goes on a ${where}`, 'error', `Drop it on a ${where}.`),
+        );
+      const empty =
+        kind === 'Key'
+          ? Ops.firstEmptyKey(current, keyTotal($))
+          : Ops.firstEmptyDial(current, dialTotal($));
+      const index =
+        target?.index ?? (selection?._tag === kind ? selection.index : undefined) ?? empty;
+      if (index === undefined)
+        return $.send(
+          ToastProvider,
+          toast('place', `No free ${where} on this page`, 'error', `Select a ${where} to replace.`),
+        );
+      const ref = { preset: { id: preset.id, config: initial(formFields(preset.config)) } };
+      const next =
+        kind === 'Key' ? Ops.setKey(draft, page, index, ref) : Ops.setDial(draft, page, index, ref);
+      return $.set({
+        ...settle($.model, next),
+        selection: kind === 'Key' ? Selection.Key({ index }) : Selection.Dial({ index }),
+      });
     },
     RequestedSave: ($) =>
       $.model.draft === null || !dirty($.model)

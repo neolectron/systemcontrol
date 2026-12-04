@@ -2,8 +2,6 @@ import { Schema } from 'effect';
 import { UiSchema } from 'effect/ui';
 import { Html } from 'effect/ui/html';
 import { Binding, type Dial, type Profile, type Tile } from '../../../profile/Profile.ts';
-import { shown as dialShows } from '../../../surfaces/DeckDial.ts';
-import { shown as keyShows } from '../../../surfaces/DeckKey.ts';
 import { Layout } from '../../../device/Device.ts';
 import { get } from '../../editor/Forms.ts';
 import { surfaceName } from '../../editor/Grid.ts';
@@ -12,6 +10,7 @@ import { IconPicker } from '../components/IconPicker.ts';
 import { Button, EmptyState, Icon } from '../components/ui.ts';
 import { BindingSection } from './BindingSection.ts';
 import { DeckDraft, DeckDraftMessage } from './DeckDraft.ts';
+import { PresetSetup } from './PresetSetup.ts';
 import { SurfacePreview } from './SurfacePreview.ts';
 
 const Slot = Schema.Literals([
@@ -38,6 +37,7 @@ export const InspectorMessage = UiSchema.TaggedEnum({
   ClickedClear: {},
   ClickedOpenFolder: { page: Schema.String },
   ToggledAdvanced: { open: Schema.Boolean },
+  ChangedPresetConfig: { config: Schema.Json },
 });
 
 type Surface = Tile & Dial;
@@ -84,6 +84,10 @@ export const Inspector = Html.component({
             return assign(surface, 'icon', message.icon ?? undefined);
           case 'ClickedClear':
             return undefined;
+          case 'ChangedPresetConfig':
+            return surface?.preset === undefined
+              ? surface
+              : assign(surface, 'preset', { id: surface.preset.id, config: message.config });
           case 'ChangedBinding':
             return message.slot === 'show'
               ? assign(
@@ -164,7 +168,6 @@ export const Inspector = Html.component({
           width: layout.lcd !== null ? Math.floor(layout.lcd.width / Math.max(1, layout.dials)) : 0,
           height: layout.lcd?.height ?? 0,
         };
-    const show = isKey ? keyShows(surface) : dialShows(surface);
     const labelId = h.id('label');
     return h.aside
       .class('inspector')
@@ -175,9 +178,8 @@ export const Inspector = Html.component({
             SurfacePreview(h, {
               key: base,
               props: {
-                show: show ?? null,
-                ...(surface?.label !== undefined ? { label: surface.label } : {}),
-                ...(surface?.icon !== undefined ? { icon: surface.icon } : {}),
+                kind: isKey ? 'key' : 'dial',
+                ...(surface === undefined ? {} : { surface }),
                 width: size.width,
                 height: size.height,
               },
@@ -202,6 +204,12 @@ export const Inspector = Html.component({
               Icon(h, 'folder-open', 14),
               `Edit the “${findPage(draft, folder)?.name}” page`,
             ),
+        surface?.preset !== undefined &&
+          PresetSetup(h, {
+            key: `${base}:preset`,
+            props: { preset: surface.preset },
+            onEmit: { Changed: ({ config }) => InspectorMessage.ChangedPresetConfig({ config }) },
+          }),
         h.div.class('field').children(
           h.label
             .class('field-label')

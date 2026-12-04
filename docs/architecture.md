@@ -42,6 +42,21 @@ A plugin is a contract plus a Layer (see `packages/core/src/contract/Plugin.ts`)
 Adapters list the catalogue and call `Registry.invoke` / `Registry.watch` with
 JSON; Schemas validate at the edge. Nothing in an adapter knows a plugin.
 
+### Presets
+
+A plugin also offers ready-made tiles (`Preset.make` in
+`packages/core/src/contract/Preset.ts`): a key or a dial, a `config` Schema of
+what the user sets per tile, and a `tile` function from that config to the
+tile's bindings, made of the plugin's own actions and sources. The Studio lists
+them in the library; dropped on a key or a dial they are saved as
+`{ preset: { id, config } }`, possibly incomplete. The engine resolves each one
+with Effect's `Config.schema` over `ConfigProvider.fromUnknown(config)`, falling
+back to the app's configuration provider (the environment), so a plugin can
+take a default from there. A tile whose config doesn't resolve shows “Set up”
+and runs nothing; the inspector shows a form generated from the config Schema
+and the tile goes live as soon as its config is complete. Bindings set on the
+tile itself override the preset's.
+
 ## Persistence
 
 `Store.document(key, schema)` gives a typed document with `get`, `set`,

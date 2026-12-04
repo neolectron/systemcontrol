@@ -1,5 +1,6 @@
 import * as Action from '@systemcontrol/core/contract/Action.ts';
 import * as Plugin from '@systemcontrol/core/contract/Plugin.ts';
+import * as Preset from '@systemcontrol/core/contract/Preset.ts';
 import * as Source from '@systemcontrol/core/contract/Source.ts';
 import { Effect, Schema, Stream } from 'effect';
 import { SecureRandom } from 'effect/crypto';
@@ -126,6 +127,21 @@ const Authorize = Action.make('discord.authorize', {
   feedback: () => Source.ref(Connection, {}),
 });
 
+const MuteKey = Preset.make('discord.mute-key', {
+  title: 'Mute',
+  description: 'Mutes or unmutes your Discord microphone, and shows it.',
+  icon: 'mic-off',
+  surface: 'key',
+  tile: () => ({ tap: { action: 'discord.toggle-mute', input: {} } }),
+});
+const DeafenKey = Preset.make('discord.deafen-key', {
+  title: 'Deafen',
+  description: 'Deafens or undeafens you on Discord, and shows it.',
+  icon: 'headphone-off',
+  surface: 'key',
+  tile: () => ({ tap: { action: 'discord.toggle-deafen', input: {} } }),
+});
+
 export const plugin = Plugin.make('discord', {
   title: 'Discord',
   description: 'Voice controls of the Discord desktop client over local RPC.',
@@ -141,6 +157,7 @@ export const plugin = Plugin.make('discord', {
     Authorize,
   ],
   sources: [VoiceSource, Muted, Deafened, Connection],
+  presets: [MuteKey, DeafenKey],
 });
 
 export const layer = plugin.toLayer(

@@ -40,6 +40,9 @@ diagnostics are errors. Editors get the same diagnostics with
   implementation (`Effect.Success<typeof make>`). The `systemcontrol/schema-data`
   lint rule (`tools/oxlint-plugin-systemcontrol.mjs`) reports hand-written data
   shapes; a shape no Schema can express says why in its disable comment.
+- Plugins ship ready-made tiles as `Preset`s: a config Schema resolved with
+  Effect's `Config` module, and a function to the tile's bindings. A tile may
+  be placed before it is configured.
 - Everything a user can do is a plugin operation with Schemas; adapters derive
   forms, flags and tools from them. Sources that a key shows define `present`;
   toggles link `feedback` to the source that shows their state.

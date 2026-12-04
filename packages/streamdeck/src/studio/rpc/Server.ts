@@ -16,12 +16,13 @@ export const handlers = StudioRpcs.toLayer(
     const state = yield* DeckState;
     const painter = yield* Painter;
     return {
-      Snapshot: () => backend.snapshot.pipe(Stream.orDie),
+      Snapshot: () => backend.saved.pipe(Stream.orDie),
       Surfaces: () => painter.surfaces,
       DeckStyle: () => painter.css,
       Input: ({ input }) => painter.input(input),
       Face: ({ operation, input }) => backend.face(operation, input).pipe(Stream.orDie),
       Watch: ({ id, input }) => registry.watch(id, input),
+      Preset: ({ id, config }) => registry.preset(id, config),
       Invoke: ({ action, input }) => registry.invoke(action, input),
       Catalogue: () => registry.catalogue,
       SaveProfile: ({ profile }) =>

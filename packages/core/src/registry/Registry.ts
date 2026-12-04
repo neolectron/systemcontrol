@@ -14,6 +14,7 @@ import {
 import type * as Action from '../contract/Action.ts';
 import { panelOf, type Face, type Panel } from '../contract/Face.ts';
 import type * as Plugin from '../contract/Plugin.ts';
+import * as Preset from '../contract/Preset.ts';
 import type * as Source from '../contract/Source.ts';
 import * as Json from '../contract/Json.ts';
 
@@ -66,11 +67,25 @@ export type Activity = typeof Activity.Type;
 /** How many invocations the activity log keeps. */
 const remembered = 200;
 
+/** A preset as the catalogue lists it; `config` is the JSON Schema document of its config. */
+export const PresetInfo = Schema.Struct({
+  id: Schema.String,
+  plugin: Schema.String,
+  title: Schema.String,
+  description: Schema.String,
+  icon: Schema.optional(Schema.String),
+  surface: Preset.Surface,
+  config: Schema.Json,
+});
+export type PresetInfo = typeof PresetInfo.Type;
+
 export const PluginInfo = Schema.Struct({
   id: Schema.String,
   title: Schema.String,
   description: Schema.String,
   icon: Schema.optional(Schema.String),
+  /** Ready-made tiles; `config` is the JSON Schema document of what each tile sets. */
+  presets: Schema.Array(PresetInfo),
   /** CSS for the plugin's looks on a deck; see `Plugin.styles`. */
   styles: Schema.optional(Schema.String),
   operations: Schema.Array(Operation),
@@ -87,6 +102,15 @@ const describe = (plugin: Plugin.Any): PluginInfo => ({
   description: plugin.description,
   ...icon(plugin.icon),
   ...(plugin.styles === undefined ? {} : { styles: plugin.styles }),
+  presets: plugin.presets.map((preset) => ({
+    id: preset.id,
+    plugin: plugin.id,
+    title: preset.title,
+    description: preset.description,
+    ...icon(preset.icon),
+    surface: preset.surface,
+    config: jsonSchema(preset.config),
+  })),
   operations: [
     ...plugin.actions.map((action): Operation => ({
       kind: 'action',
@@ -208,6 +232,11 @@ export class Registry extends Context.Service<
      * `panel`, else its face; an action shows its feedback source.
      */
     readonly panel: (id: string, input: unknown) => Stream.Stream<Live<Panel>, InvocationError>;
+    /** A preset resolved with a tile's saved config: its bindings, or what it still needs. */
+    readonly preset: (
+      id: string,
+      config: unknown,
+    ) => Effect.Effect<Preset.Resolved, InvocationError>;
   }
 >()('@systemcontrol/core/Registry') {
   static readonly layer = Layer.effect(
@@ -216,6 +245,8 @@ export class Registry extends Context.Service<
       const scope = yield* Effect.scope;
       const entries = new Map<string, Entry>();
       const owners = new Map<string, Plugin.Any>();
+      const findPreset = (id: string) =>
+        [...owners.values()].flatMap((plugin) => plugin.presets).find((each) => each.id === id);
       const catalogue = yield* SubscriptionRef.make<ReadonlyArray<PluginInfo>>([]);
       const shared = new Map<string, Stream.Stream<Live<unknown>>>();
       const log = yield* SubscriptionRef.make<ReadonlyArray<Activity>>([]);
@@ -349,6 +380,18 @@ export class Registry extends Context.Service<
               }),
             );
           }),
+        preset: (id, config) => {
+          const found = findPreset(id);
+          return found === undefined
+            ? Effect.fail(
+                new InvocationError({
+                  operation: id,
+                  reason: 'NotFound',
+                  message: `Unknown preset ${id}.`,
+                }),
+              )
+            : Preset.resolve(found, config);
+        },
         plugins: SubscriptionRef.get(catalogue),
         catalogue: SubscriptionRef.changes(catalogue),
         activity: SubscriptionRef.changes(log),

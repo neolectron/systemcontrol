@@ -9,7 +9,7 @@ import { Inspector, InspectorMessage } from './Inspector.ts';
 import { Naming, PageBar, PageBarMessage } from './PageBar.ts';
 import { OpenOnDeck, PageDotsMessage, PageDotsNoDeps, topPages } from './PageDots.ts';
 import { LibraryMessage, LibraryNoDeps, startingInput } from '../library/Library.ts';
-import { findOperation } from '../../editor/Catalogue.ts';
+import { findOperation, findPreset } from '../../editor/Catalogue.ts';
 import { catalogue, profile, snapshot } from '../../testing/fixtures.ts';
 
 const operation = (id: string) => {
@@ -298,6 +298,49 @@ describe('Library', () => {
           operation: operation('deck.set-brightness'),
           input: startingInput(operation('deck.set-brightness')),
           target: null,
+        }),
+      );
+    }),
+  );
+});
+
+describe('Presets in the editor', () => {
+  it.effect('the library places a tile; the grid takes one dropped; the inspector sets it up', () =>
+    Effect.gen(function* () {
+      const preset = findPreset(catalogue, 'demo.slot');
+      if (preset === undefined) throw new Error('no demo.slot');
+      const library = yield* Story.make(LibraryNoDeps, {});
+      library.loaded('catalogue', catalogue);
+      library
+        .send(LibraryMessage.ClickedPlacePreset({ id: 'demo.slot' }))
+        .sent(DeckDraft, DeckDraftMessage.PlacedPreset({ preset, target: null }));
+
+      const grid = yield* Story.make(EditorGrid, { layout });
+      grid.loaded('catalogue', catalogue);
+      grid.shared(DeckDraft, share());
+      const target = Selection.Dial({ index: 3 });
+      grid
+        .send(EditorGridMessage.DroppedPreset({ id: 'demo.slot', target }))
+        .sent(DeckDraft, DeckDraftMessage.PlacedPreset({ preset, target }));
+
+      const placed = { preset: { id: 'demo.slot', config: {} } };
+      const inspector = yield* Story.make(Inspector, { layout });
+      inspector.shared(
+        DeckDraft,
+        share({
+          draft: {
+            ...profile,
+            pages: [{ ...profile.pages[0]!, dials: { '3': placed } }, ...profile.pages.slice(1)],
+          } as Profile,
+          selection: target,
+        }),
+      );
+      inspector.send(InspectorMessage.ChangedPresetConfig({ config: { slot: 2 } })).sent(
+        DeckDraft,
+        DeckDraftMessage.ReplacedDial({
+          page: 'home',
+          index: 3,
+          dial: { preset: { id: 'demo.slot', config: { slot: 2 } } },
         }),
       );
     }),

@@ -1,6 +1,7 @@
 import * as Action from '@systemcontrol/core/contract/Action.ts';
 import type { Face } from '@systemcontrol/core/contract/Face.ts';
 import * as Plugin from '@systemcontrol/core/contract/Plugin.ts';
+import * as Preset from '@systemcontrol/core/contract/Preset.ts';
 import * as Source from '@systemcontrol/core/contract/Source.ts';
 import { Store } from '@systemcontrol/core/store/Store.ts';
 import { Effect, PubSub, Ref, Schema, Stream } from 'effect';
@@ -222,12 +223,48 @@ const ToggleMute = Action.make('audio.toggle-mute', {
   feedback,
 });
 
+/** A mixer dial: the app in one slot, turned, muted and reordered with a swipe. */
+const MixerSlot = Preset.make('audio.mixer-slot', {
+  title: 'Mixer slot',
+  description:
+    'A dial for the app in one mixer slot: turn for its volume, press to mute, swipe to move it.',
+  icon: 'sliders-vertical',
+  surface: 'dial',
+  config: Schema.Struct({
+    slot: Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)).annotate({
+      description: 'Which slot, from 0: the n-th app playing audio.',
+    }),
+  }),
+  tile: ({ slot }) => {
+    const target = `slot:${slot}`;
+    return {
+      turn: { action: 'audio.adjust-volume', input: { target } },
+      press: { action: 'audio.toggle-mute', input: { target } },
+      swipeLeft: { action: 'audio.move-slot', input: { target, by: -1 } },
+      swipeRight: { action: 'audio.move-slot', input: { target, by: 1 } },
+      show: { operation: 'audio.volume', input: { target } },
+    };
+  },
+});
+const MasterVolume = Preset.make('audio.master-volume', {
+  title: 'Master volume',
+  description: 'A dial for the default output: turn for the volume, press to mute.',
+  icon: 'volume-2',
+  surface: 'dial',
+  tile: () => ({
+    turn: { action: 'audio.adjust-volume', input: { target: 'master' } },
+    press: { action: 'audio.toggle-mute', input: { target: 'master' } },
+    show: { operation: 'audio.volume', input: { target: 'master' } },
+  }),
+});
+
 export const plugin = Plugin.make('audio', {
   title: 'Audio',
   description: 'Master and per-application volume through PipeWire.',
   icon: 'volume-2',
   actions: [SetVolume, AdjustVolume, SetMute, ToggleMute, MoveSlot],
   sources: [Streams, OutputSource, Volume],
+  presets: [MixerSlot, MasterVolume],
 });
 
 export const layer = plugin.toLayer(

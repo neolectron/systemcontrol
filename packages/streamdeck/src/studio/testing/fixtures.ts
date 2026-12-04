@@ -57,6 +57,26 @@ export const catalogue: ReadonlyArray<PluginInfo> = [
     title: 'Demo',
     description: 'A lamp to toggle.',
     icon: 'lamp',
+    presets: [
+      {
+        id: 'demo.lamp-key',
+        plugin: 'demo',
+        title: 'Lamp switch',
+        description: 'Toggles the lamp and shows it.',
+        icon: 'lamp',
+        surface: 'key',
+        config: document(Schema.Struct({})),
+      },
+      {
+        id: 'demo.slot',
+        plugin: 'demo',
+        title: 'Slot',
+        description: 'A dial for one slot.',
+        icon: 'sliders',
+        surface: 'dial',
+        config: document(Schema.Struct({ slot: Schema.Int })),
+      },
+    ],
     operations: [
       {
         kind: 'action',
@@ -100,6 +120,7 @@ export const catalogue: ReadonlyArray<PluginInfo> = [
     title: 'Stream Deck',
     description: 'Pages, folders and backlight.',
     icon: 'layout-grid',
+    presets: [],
     operations: [
       {
         kind: 'action',

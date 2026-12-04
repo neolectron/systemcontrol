@@ -4,6 +4,7 @@ import {
   Live,
   PluginInfo,
 } from '@systemcontrol/core/registry/Registry.ts';
+import { Resolved } from '@systemcontrol/core/contract/Preset.ts';
 import { Schema } from 'effect';
 import { Rpc, RpcGroup } from 'effect/rpc';
 import { LiveFace, Snapshot } from '../../surfaces/DeckBackend.ts';
@@ -23,6 +24,11 @@ export class SaveFailed extends Schema.TaggedError<SaveFailed>()('SaveFailed', {
 export class StudioRpcs extends RpcGroup.make(
   Rpc.make('Snapshot', { success: Snapshot, stream: true }),
   Rpc.make('Surfaces', { success: SurfaceChange, stream: true }),
+  Rpc.make('Preset', {
+    payload: { id: Schema.String, config: Schema.Json },
+    success: Resolved,
+    error: InvocationError,
+  }),
   Rpc.make('DeckStyle', { success: Schema.String, stream: true }),
   Rpc.make('Input', { payload: { input: Input } }),
   Rpc.make('Face', {

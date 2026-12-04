@@ -15,6 +15,13 @@ export const Show = Schema.Struct({
 export type Show = typeof Show.Type;
 
 /**
+ * A plugin's ready-made tile and the config set for it here, possibly
+ * incomplete: the engine turns it into bindings once its config resolves.
+ */
+export const PresetRef = Schema.Struct({ id: Schema.String, config: Schema.Json });
+export type PresetRef = typeof PresetRef.Type;
+
+/**
  * One key. Each gesture runs its own action; `release` runs whenever the key
  * comes back up (or the press is cancelled), so hold + release make a
  * push-to-talk. The key shows `show`, or the face of its tap action (a toggle
@@ -22,6 +29,8 @@ export type Show = typeof Show.Type;
  */
 export const Tile = Schema.Struct({
   label: Schema.optional(Schema.String),
+  /** A plugin's preset; the bindings set here override its own. */
+  preset: Schema.optional(PresetRef),
   icon: Schema.optional(Schema.String),
   tap: Schema.optional(Binding),
   hold: Schema.optional(Binding),
@@ -41,6 +50,8 @@ export type Tile = typeof Tile.Type;
  */
 export const Dial = Schema.Struct({
   label: Schema.optional(Schema.String),
+  /** A plugin's preset; the bindings set here override its own. */
+  preset: Schema.optional(PresetRef),
   icon: Schema.optional(Schema.String),
   turn: Schema.optional(Binding),
   pushTurn: Schema.optional(Binding),
