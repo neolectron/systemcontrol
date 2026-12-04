@@ -11,7 +11,11 @@ const bezel = 16;
 /** Decks without a screen keep the same spacing ratio as the + XL. */
 const gapRatio = 0.25;
 
-export const geometry = (layout: Layout) => {
+/**
+ * `head` is the casing's top, where the Studio puts the deck's bar; it may be
+ * taller than the default so the bar stays readable on a small deck.
+ */
+export const geometry = (layout: Layout, options: { readonly head?: number } = {}) => {
   const keys = layout.columns * layout.key.width;
   const keyGap =
     layout.lcd !== null && layout.columns > 1
@@ -20,7 +24,7 @@ export const geometry = (layout: Layout) => {
   const grid = keys + (layout.columns - 1) * keyGap;
   const frame = Math.round(layout.key.width * 0.36);
   /** The casing's top, above the keys, where the logo sits. */
-  const head = Math.round(layout.key.width * 0.28);
+  const head = options.head ?? Math.round(layout.key.width * 0.28);
   const screenGap = Math.round(layout.key.width * 0.4);
   const trayGap = Math.round(layout.key.width * 0.3);
   const tray = Math.round(layout.key.width * 1.3);
@@ -57,7 +61,6 @@ export const deckVars = (layout: Layout) => {
   return vars({
     width: g.width,
     frame: g.frame,
-    head: g.head,
     columns: String(layout.columns),
     'key-w': layout.key.width,
     'key-h': layout.key.height,

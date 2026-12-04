@@ -193,6 +193,30 @@ export const isOpened = (profile: Profile, id: string): boolean =>
     ),
   );
 
+/** The page whose key opens page `id`, if one does. */
+const parentOf = (profile: Profile, id: string): Page | undefined =>
+  profile.pages.find(
+    (page) =>
+      page.id !== id &&
+      Object.values(page.keys).some(
+        (tile) => opens(tile.tap, id) || opens(tile.hold, id) || opens(tile.double, id),
+      ),
+  );
+
+/**
+ * Where page `id` sits: the pages from a top page down to it, each opening
+ * the next, such as Home › Lights › Desk.
+ */
+export const trail = (profile: Profile, id: string): ReadonlyArray<Page> => {
+  const pages: Array<Page> = [];
+  let current = findPage(profile, id);
+  while (current !== undefined && !pages.some((page) => page.id === current?.id)) {
+    pages.unshift(current);
+    current = current.id === profile.home ? undefined : parentOf(profile, current.id);
+  }
+  return pages;
+};
+
 /**
  * Removes a page (never the home page), and every gesture that opened it;
  * a key left with nothing to do is cleared.

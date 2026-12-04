@@ -8,6 +8,7 @@ import { lightOf } from './DeckLogo.ts';
 import {
   DeckScreenMessage,
   DeckScreenNoDeps,
+  casingHead,
   deckScale,
   deckZoom,
   paneWidth,
@@ -79,4 +80,12 @@ it('the deck is drawn at the chosen size, smaller only when its column is', () =
   assert.strictEqual(deckScale(0.8, { width: 3000, height: 3000 }, deck), 0.8);
   // A narrow column: (798 - 48) / 1500.
   assert.strictEqual(deckScale(0.8, { width: 798, height: 3000 }, deck), 0.5);
+});
+
+it('the casing bar stays readable: a small deck gets a taller casing top', () => {
+  const plain = { frame: 40, head: 31 };
+  // Full size: the default top is enough with the frame (40 + 31 ≥ 44).
+  assert.strictEqual(casingHead(plain, 1), 31);
+  // At 30 %, 44 px on screen needs 147 device pixels: 107 above the frame.
+  assert.strictEqual(casingHead(plain, 0.3), 107);
 });

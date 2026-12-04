@@ -181,7 +181,7 @@ it.live(
         // ── Use: the live deck view shows faces from the engine.
         yield* see(
           'the deck connects',
-          Locator.and(Locator.className('deck-logo'), Locator.attr('data-status', 'connected')),
+          Locator.and(Locator.className('casing-logo'), Locator.attr('data-status', 'connected')),
         );
         yield* see(
           'key 0 shows the lamp face',
@@ -405,8 +405,11 @@ it.live(
         );
         yield* see('the browser deck shows the folder', Locator.attr('data-page', 'lights'));
         yield* see(
-          'the breadcrumb follows',
-          Locator.inside(HtmlLocator.role('navigation', { name: 'Pages' }), Locator.text('Lights')),
+          'the casing bar names the folder',
+          Locator.inside(
+            HtmlLocator.role('navigation', { name: 'Current page' }),
+            Locator.text('Lights'),
+          ),
         );
 
         // ── A profile from a file, in Settings → Storage: loaded into Edit, applied with ✓.
@@ -473,11 +476,11 @@ it.live(
         const router = yield* Router.Router;
         yield* see(
           'its logo says it is still connecting',
-          Locator.and(Locator.className('deck-logo'), Locator.attr('data-status', 'connecting')),
+          Locator.and(Locator.className('casing-logo'), Locator.attr('data-status', 'connecting')),
         );
         yield* see(
           'and says so beside it',
-          Locator.inside(Locator.className('deck-logo'), Locator.text('Connecting…')),
+          Locator.inside(Locator.className('casing-logo'), Locator.text('Connecting…')),
         );
         // The + XL's 36 keys and 6 knobs, empty but there.
         yield* see('the last key is drawn', Locator.attr('data-mirror', 'key:35'));

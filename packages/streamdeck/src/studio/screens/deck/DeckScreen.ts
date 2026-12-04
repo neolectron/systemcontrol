@@ -11,10 +11,10 @@ import { plusXl } from '../../../device/Device.ts';
 import { DeckMirror } from './DeckMirror.ts';
 import { EditorGrid } from './EditorGrid.ts';
 import { SidePane } from './SidePane.ts';
-import { PageBar } from './PageBar.ts';
+import { PageTitle } from './PageTitle.ts';
 import { PageDots } from './PageDots.ts';
 import { EditControls } from './EditControls.ts';
-import { lightOf } from './DeckLogo.ts';
+import { deckLogo, lightOf } from './DeckLogo.ts';
 import { Icon } from '../components/ui.ts';
 
 const DeckRoute = StudioRoute.subset(['Deck']);
@@ -44,6 +44,14 @@ export const deckScale = (
       size,
     ),
   );
+
+/** How tall the casing's bar is on screen, at least. */
+const barHeight = 44;
+/** The casing's top, in device pixels: its default, or enough to fit the bar at `zoom`. */
+export const casingHead = (
+  plain: { readonly frame: number; readonly head: number },
+  zoom: number,
+) => Math.max(plain.head, Math.ceil(barHeight / Math.max(zoom, 0.05)) - plain.frame);
 
 /** How wide the side column may be dragged. */
 export const paneWidth = { min: 280, max: 760, initial: 360 } as const;
@@ -114,7 +122,11 @@ export const DeckScreenNoDeps = Html.component({
       () => ({ layout: plusXl, profile: empty, navigation: { stack: [] } }),
     );
     const onDeck = page(profile, navigation).id;
-    const zoom = deckScale(model.zoom, model.room, geometry(layout));
+    // The casing's top holds the bar: tall enough on screen to read, at any size.
+    const plain = geometry(layout);
+    const head = casingHead(plain, deckScale(model.zoom, model.room, plain));
+    const g = geometry(layout, { head });
+    const zoom = deckScale(model.zoom, model.room, g);
     const zoomId = h.id('zoom');
     return h.section
       .class('studio-deck', `mode-${mode}`, model.drag !== null && 'is-resizing')
@@ -130,30 +142,34 @@ export const DeckScreenNoDeps = Html.component({
                 .key('canvas')
                 .class('editor-canvas')
                 .children(
-                  h.div
-                    .class(mode === 'use' ? 'live-deck' : 'editing-deck')
-                    .style({ zoom: String(zoom) })
-                    .children(
-                      mode === 'use'
-                        ? DeckMirror(h, {
-                            props: { layout, page: onDeck, zoom, light, route: h.props.route },
-                          })
-                        : EditorGrid(h, { props: { layout, light } }),
-                    ),
+                  h.div.class('casing').children(
+                    h.div
+                      .class(mode === 'use' ? 'live-deck' : 'editing-deck')
+                      .attr('style', `zoom:${zoom};--head:${head}px`)
+                      .children(
+                        mode === 'use'
+                          ? DeckMirror(h, {
+                              props: { layout, page: onDeck, zoom, route: h.props.route },
+                            })
+                          : EditorGrid(h, { props: { layout } }),
+                      ),
+                    // Over the casing's top: the deck's state, its page, and editing.
+                    h.header
+                      .class('casing-bar')
+                      .attr(
+                        'style',
+                        `height:${Math.round((g.frame + head) * zoom)}px;padding:0 ${Math.round(g.frame * zoom)}px`,
+                      )
+                      .children(
+                        deckLogo(h, light),
+                        PageTitle(h, { props: { mode, saved: profile, onDeck } }),
+                        EditControls(h, { props: { route: h.props.route } }),
+                      ),
+                  ),
                 ),
-              // The pages, and in Edit the tools of the one being edited, in one slim row.
               h.div
                 .class('page-row')
-                .children(
-                  h.span.children(),
-                  h.div
-                    .class('page-center')
-                    .children(
-                      PageDots(h, { props: { mode, saved: profile, onDeck } }),
-                      EditControls(h, { props: { route: h.props.route } }),
-                    ),
-                  mode === 'edit' ? PageBar(h, {}) : h.span.children(),
-                ),
+                .children(PageDots(h, { props: { mode, saved: profile, onDeck } })),
             ),
           h.div.class('zoom-control').children(
             h.label.class('sr-only').attr('for', zoomId).children('Deck size'),

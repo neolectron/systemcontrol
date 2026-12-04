@@ -2,9 +2,9 @@ import { Effect, Schema } from 'effect';
 import { Command, Component, UiSchema } from 'effect/ui';
 import { Html } from 'effect/ui/html';
 import { Profile } from '../../../profile/Profile.ts';
-import { findPage, isOpened, openPage } from '../../editor/ProfileOps.ts';
+import { isOpened, openPage, trail } from '../../editor/ProfileOps.ts';
 import { StudioClient } from '../../rpc/StudioClient.ts';
-import { Icon, IconButton } from '../components/ui.ts';
+import { IconButton } from '../components/ui.ts';
 import { DeckMode } from '../routes.ts';
 import { DeckDraft, DeckDraftMessage } from './DeckDraft.ts';
 
@@ -35,9 +35,10 @@ export const topPages = (profile: Profile) =>
   profile.pages.filter((page) => page.id === profile.home || !isOpened(profile, page.id));
 
 /**
- * The pages under the deck, as dots numbered like the official app's. In Use
- * a dot shows that page on the deck; in Edit it opens it in the editor, and
- * + adds one. A folder being shown appears beside them.
+ * The top pages under the deck, as dots numbered like the official app's. In
+ * Use a dot shows that page on the deck, and a single page needs no dots; in
+ * Edit a dot opens it in the editor, and + adds one. Folders have no dot:
+ * their keys open them, and the casing's bar names them.
  */
 export const PageDotsNoDeps = Html.component({
   name: 'PageDots',
@@ -75,9 +76,9 @@ export const PageDotsNoDeps = Html.component({
     const profile = mode === 'use' ? saved : (draft ?? saved);
     const current = mode === 'use' ? onDeck : editing;
     const pages = topPages(profile);
-    const folder = pages.some((page) => page.id === current)
-      ? undefined
-      : findPage(profile, current);
+    // The page the deck shows, or the top page its folder sits under.
+    const top = trail(profile, current)[0]?.id ?? current;
+    if (mode === 'use' && pages.length < 2) return h.nav.class('page-dots').children();
     return h.nav
       .class('page-dots')
       .attr('aria-label', 'Pages')
@@ -90,18 +91,13 @@ export const PageDotsNoDeps = Html.component({
               type: 'button',
               title: page.name,
               'aria-label': page.name,
-              'aria-current': page.id === current ? 'page' : undefined,
+              'aria-current': page.id === top ? 'page' : undefined,
             })
             .on('click', PageDotsMessage.ClickedPage({ page: page.id }))
             .children(String(index + 1)),
         ),
         mode === 'edit' &&
           IconButton(h, 'plus', 'Add a page').on('click', PageDotsMessage.ClickedAdd()),
-        folder !== undefined &&
-          h.span
-            .class('page-folder')
-            .attr('aria-current', 'page')
-            .children(Icon(h, 'folder', 14), folder.name),
       );
   },
 });

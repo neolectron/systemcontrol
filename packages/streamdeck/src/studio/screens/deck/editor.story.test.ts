@@ -8,10 +8,11 @@ import { EditorGrid, EditorGridMessage } from './EditorGrid.ts';
 import { SurfaceEditor, SurfaceEditorMessage } from './SurfaceEditor.ts';
 import { ItemEditor, ItemEditorMessage } from '../library/ItemEditor.ts';
 import type { Slot } from '../../editor/Gestures.ts';
-import { Naming, PageBar, PageBarMessage } from './PageBar.ts';
+import { Naming, PageTitle, PageTitleMessage } from './PageTitle.ts';
 import { OpenOnDeck, PageDotsMessage, PageDotsNoDeps, topPages } from './PageDots.ts';
 import { LibraryMessage, LibraryNoDeps, startingInput } from '../library/Library.ts';
 import { findOperation, findPreset } from '../../editor/Catalogue.ts';
+import { trail } from '../../editor/ProfileOps.ts';
 import { catalogue, profile, snapshot } from '../../testing/fixtures.ts';
 
 const operation = (id: string) => {
@@ -21,7 +22,6 @@ const operation = (id: string) => {
 };
 
 const layout = snapshot().layout;
-const light = { state: 'connected', caption: '', label: 'Connected' } as const;
 const share = (overrides: Partial<DeckDraftShare> = {}): DeckDraftShare => ({
   draft: profile as Profile,
   page: 'home',
@@ -105,7 +105,7 @@ describe('ItemEditor', () => {
 describe('EditorGrid', () => {
   it.effect('arrows move the selection, Alt+arrows move the key, Delete clears it', () =>
     Effect.gen(function* () {
-      const s = yield* Story.make(EditorGrid, { layout, light });
+      const s = yield* Story.make(EditorGrid, { layout });
       s.keepPending('catalogue');
       s.shared(DeckDraft, share());
       s.send(EditorGridMessage.PressedGridKey({ key: 'ArrowRight', alt: false })).sent(
@@ -137,7 +137,7 @@ describe('EditorGrid', () => {
 describe('EditorGrid drops', () => {
   it.effect('an action or source dropped from the library goes on that key or dial', () =>
     Effect.gen(function* () {
-      const s = yield* Story.make(EditorGrid, { layout, light });
+      const s = yield* Story.make(EditorGrid, { layout });
       s.loaded('catalogue', catalogue);
       s.shared(DeckDraft, share());
       const target = Selection.Dial({ index: 2 });
@@ -173,21 +173,44 @@ describe('EditorGrid drops', () => {
   );
 });
 
-describe('PageBar', () => {
+describe('PageTitle', () => {
+  it.effect('names the page by its path, and a page above it opens that page', () =>
+    Effect.gen(function* () {
+      assert.deepStrictEqual(
+        trail(profile as Profile, 'music').map((page) => page.name),
+        ['Home', 'Music'],
+      );
+      const s = yield* Story.make(PageTitle, {
+        mode: 'edit',
+        saved: profile as Profile,
+        onDeck: 'home',
+      });
+      s.shared(DeckDraft, share({ page: 'music' }));
+      s.send(PageTitleMessage.ClickedCrumb({ page: 'home' })).sent(
+        DeckDraft,
+        DeckDraftMessage.OpenedPage({ page: 'home' }),
+      );
+    }),
+  );
+
   it.effect('adds a folder after asking its name, and refuses an empty one', () =>
     Effect.gen(function* () {
-      const s = yield* Story.make(PageBar, {});
+      const s = yield* Story.make(PageTitle, {
+        mode: 'edit',
+        saved: profile as Profile,
+        onDeck: 'home',
+      });
       s.shared(DeckDraft, share());
-      s.send(PageBarMessage.ClickedNewFolder());
+      s.send(PageTitleMessage.ClickedNewFolder());
       assert.deepStrictEqual(s.model.naming, Naming.NewFolder());
-      s.send(PageBarMessage.UpdatedName({ text: '   ' })).send(PageBarMessage.SubmittedName());
+      s.send(PageTitleMessage.UpdatedName({ text: '   ' })).send(PageTitleMessage.SubmittedName());
       assert.strictEqual(s.model.error, 'Give it a name');
-      s.send(PageBarMessage.UpdatedName({ text: '  Lights ' }))
-        .send(PageBarMessage.SubmittedName())
+      s.send(PageTitleMessage.UpdatedName({ text: '  Lights ' }))
+        .send(PageTitleMessage.SubmittedName())
         .sent(DeckDraft, DeckDraftMessage.AddedFolder({ name: 'Lights' }));
       assert.isNull(s.model.naming);
-      s.send(PageBarMessage.ClickedNewFolder()).send(
-        PageBarMessage.PressedNameKey({ key: 'Escape' }),
+      s.send(PageTitleMessage.ClickedNewFolder()).send(
+        PageTitleMessage.PressedNameKey({ key: 'Escape' }),
       );
       assert.isNull(s.model.naming);
     }),
@@ -195,16 +218,20 @@ describe('PageBar', () => {
 
   it.effect('renames and deletes (after confirming) the page being edited', () =>
     Effect.gen(function* () {
-      const s = yield* Story.make(PageBar, {});
+      const s = yield* Story.make(PageTitle, {
+        mode: 'edit',
+        saved: profile as Profile,
+        onDeck: 'home',
+      });
       s.shared(DeckDraft, share({ page: 'music' }));
-      s.send(PageBarMessage.ClickedRename());
+      s.send(PageTitleMessage.ClickedRename());
       assert.strictEqual(s.model.text, 'Music');
-      s.send(PageBarMessage.UpdatedName({ text: 'Tunes' }))
-        .send(PageBarMessage.SubmittedName())
+      s.send(PageTitleMessage.UpdatedName({ text: 'Tunes' }))
+        .send(PageTitleMessage.SubmittedName())
         .sent(DeckDraft, DeckDraftMessage.RenamedPage({ page: 'music', name: 'Tunes' }));
-      s.send(PageBarMessage.ClickedDelete()).send(PageBarMessage.ClosedConfirm()).expectNone();
-      s.send(PageBarMessage.ClickedDelete())
-        .send(PageBarMessage.ConfirmedDelete())
+      s.send(PageTitleMessage.ClickedDelete()).send(PageTitleMessage.ClosedConfirm()).expectNone();
+      s.send(PageTitleMessage.ClickedDelete())
+        .send(PageTitleMessage.ConfirmedDelete())
         .sent(DeckDraft, DeckDraftMessage.RemovedPage({ page: 'music' }));
     }),
   );
@@ -296,7 +323,7 @@ describe('Presets in the editor', () => {
         .send(LibraryMessage.ClickedPlacePreset({ id: 'demo.slot' }))
         .sent(DeckDraft, DeckDraftMessage.PlacedPreset({ preset, target: null }));
 
-      const grid = yield* Story.make(EditorGrid, { layout, light });
+      const grid = yield* Story.make(EditorGrid, { layout });
       grid.loaded('catalogue', catalogue);
       grid.shared(DeckDraft, share());
       const target = Selection.Dial({ index: 3 });
