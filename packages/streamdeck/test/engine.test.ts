@@ -5,9 +5,10 @@ import * as Plugin from '@systemcontrol/core/Plugin.ts';
 import { Registry } from '@systemcontrol/core/Registry.ts';
 import * as Source from '@systemcontrol/core/Source.ts';
 import { Store } from '@systemcontrol/core/Store.ts';
-import { Effect, Layer, Ref, Schedule, Schema, SubscriptionRef } from 'effect';
+import { Context, Effect, Layer, Ref, Schedule, Schema, SubscriptionRef } from 'effect';
 import { DeckState } from '../src/deck/DeckState.ts';
 import type { Profile } from '../src/deck/Profile.ts';
+import type { Input } from '../src/device/Device.ts';
 import * as Mock from '../src/device/Mock.ts';
 import * as Engine from '../src/engine/Engine.ts';
 
@@ -31,12 +32,18 @@ const Demo = Plugin.make('demo', {
       description: 'Turns the lamp on or off.',
       feedback: () => Source.ref(Lamp, {}),
     }),
+    Action.make('demo.note', {
+      title: 'Note',
+      description: 'Records that a gesture happened.',
+      input: Schema.Struct({ gesture: Schema.String, delta: Schema.optional(Schema.Int) }),
+    }),
   ],
   sources: [Lamp],
 });
 const demo = Effect.gen(function* () {
   const lamp = yield* SubscriptionRef.make(false);
   const toggles = yield* Ref.make(0);
+  const notes = yield* Ref.make<ReadonlyArray<string>>([]);
   const layer = Demo.toLayer(
     Effect.succeed({
       'demo.toggle': () =>
@@ -44,11 +51,14 @@ const demo = Effect.gen(function* () {
           Ref.update(toggles, (n) => n + 1),
           SubscriptionRef.update(lamp, (on) => !on),
         ),
+      'demo.note': ({ gesture }) => Ref.update(notes, (all) => [...all, gesture]),
       'demo.lamp': () => SubscriptionRef.changes(lamp),
     }),
   );
-  return { layer, toggles };
+  return { layer, toggles, notes };
 });
+
+const note = (gesture: string) => ({ action: 'demo.note', input: { gesture } });
 
 const profile: Profile = {
   home: 'home',
@@ -64,7 +74,17 @@ const profile: Profile = {
           tap: { action: 'deck.open-page', input: { page: 'music' } },
         },
       },
-      dials: { '0': { turn: { action: 'deck.adjust-brightness', input: {} } } },
+      dials: {
+        '0': { turn: { action: 'deck.adjust-brightness', input: {} } },
+        '1': {
+          press: note('knob press'),
+          touch: note('screen tap'),
+          touchHold: note('screen hold'),
+          swipeLeft: note('swipe left'),
+          swipeRight: note('swipe right'),
+          pushTurn: note('push turn'),
+        },
+      },
     },
     {
       id: 'music',
@@ -187,4 +207,54 @@ it.live(
       );
     }).pipe(Effect.scoped),
   20_000,
+);
+
+it.live('the knobs and the touch screen take every hardware gesture', () =>
+  Effect.gen(function* () {
+    const mock = Mock.make();
+    const { layer: plugins, notes } = yield* demo;
+    const context = yield* Layer.build(
+      Engine.layer({ scan: '10 millis' }).pipe(
+        Layer.provideMerge(plugins),
+        Layer.provideMerge(Registry.layer),
+        Layer.provide([mock.layer, Store.layerMemory, NodeServices.layer]),
+      ),
+    );
+    const state = Context.get(context, DeckState);
+    yield* state.save(profile);
+    yield* eventually(
+      'the deck is drawn',
+      Effect.sync(() => (keyWrites(mock, 35) > 0 ? true : undefined)),
+    );
+    const expect = (gestures: ReadonlyArray<string>) =>
+      eventually(
+        `${gestures.join(', ')} ran`,
+        Effect.map(Ref.get(notes), (all) => (all.join() === gestures.join() ? true : undefined)),
+      );
+    const done: Array<string> = [];
+    const step = (input: Input, gesture: string) =>
+      Effect.andThen(
+        mock.input(input),
+        Effect.suspend(() => expect([...done, gesture])),
+      ).pipe(Effect.tap(() => Effect.sync(() => void done.push(gesture))));
+
+    yield* mock.input({ _tag: 'DialDown', dial: 1 });
+    yield* step({ _tag: 'DialUp', dial: 1 }, 'knob press');
+    yield* step({ _tag: 'TouchTap', position: { x: 300, y: 50 }, hold: false }, 'screen tap');
+    yield* step({ _tag: 'TouchTap', position: { x: 300, y: 50 }, hold: true }, 'screen hold');
+    yield* step(
+      { _tag: 'TouchSwipe', from: { x: 380, y: 50 }, to: { x: 220, y: 50 } },
+      'swipe left',
+    );
+    yield* step(
+      { _tag: 'TouchSwipe', from: { x: 220, y: 50 }, to: { x: 390, y: 50 } },
+      'swipe right',
+    );
+    // Turning while the knob is held is a push-turn, and the press doesn't count.
+    yield* mock.input({ _tag: 'DialDown', dial: 1 });
+    yield* step({ _tag: 'DialRotate', dial: 1, delta: 2 }, 'push turn');
+    yield* mock.input({ _tag: 'DialUp', dial: 1 });
+    yield* Effect.sleep('300 millis');
+    yield* expect(done);
+  }).pipe(Effect.scoped),
 );

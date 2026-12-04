@@ -831,6 +831,14 @@ textarea.input {
 .deck-live [data-surface^='dial'] {
   border-radius: 0;
 }
+.deck-live [data-surface^='knob'] {
+  overflow: visible;
+  border-radius: 0;
+  outline-offset: -6px;
+}
+.deck-live [data-surface^='knob']:active {
+  cursor: grabbing;
+}
 
 /* ── Deck: edit ────────────────────────────────────────────────────── */
 
@@ -1031,6 +1039,18 @@ textarea.input {
   zoom: 0.72;
   box-shadow: 0 0 0 1px #000;
 }
+.inspector-group {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: var(--space-3) 0 0;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted, #9a9fab);
+}
+
 .inspector-heading {
   display: flex;
   flex-direction: column;

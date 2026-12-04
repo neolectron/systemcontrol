@@ -60,7 +60,7 @@ export const DeckScreenNoDeps = Html.component({
           .class('screen-hint')
           .children(
             mode === 'use'
-              ? 'Click a key to press it; hold for its hold action. Focus a dial and use the arrow keys to turn it, Enter to press.'
+              ? 'Keys: click, hold, double-click. Knobs: scroll or drag to turn, click to press, scroll while pressed to push-turn (arrow keys and Space work too). Screen: tap, double tap, long press or right-click, swipe.'
               : 'Changes stay in a draft until you save. The deck keeps running the saved profile.',
           ),
       ),

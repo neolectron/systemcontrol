@@ -6,17 +6,18 @@ import { DeckView } from '../deck/DeckView.ts';
 import { DeckHost, type Frame } from '../render/DeckHost.ts';
 import { Raster } from '../render/Raster.ts';
 
-const pointer = {
-  button: 0,
-  x: 0,
-  y: 0,
-  shift: false,
-  ctrl: false,
-  alt: false,
-  meta: false,
-  pointerId: 1,
-  pointerType: 'touch',
-} as const;
+const pointer = (x = 0) =>
+  ({
+    button: 0,
+    x,
+    y: 0,
+    shift: false,
+    ctrl: false,
+    alt: false,
+    meta: false,
+    pointerId: 1,
+    pointerType: 'touch',
+  }) as const;
 const arrow = (key: 'ArrowUp' | 'ArrowDown') => ({
   key,
   code: key,
@@ -31,32 +32,48 @@ const arrow = (key: 'ArrowUp' | 'ArrowDown') => ({
 const segmentWidth = (layout: Layout) =>
   layout.lcd && layout.dials > 0 ? Math.floor(layout.lcd.width / layout.dials) : 0;
 
-/** Hardware input, delivered to the deck view as the browser delivers clicks and keys. */
+/**
+ * Hardware input, delivered to the deck view as the browser delivers it: a
+ * key or a knob is pressed and released, a turn is an arrow key on the knob,
+ * a screen tap is a press and release where the finger was, a long press is
+ * a right-click and a swipe is a press that moved. The view's state machines
+ * then recognise holds, double presses and push-turns the same way for both.
+ */
 export const route = (host: DeckHost['Service'], layout: Layout, input: Input) => {
+  const segment = (x: number) => {
+    const width = segmentWidth(layout);
+    return width > 0 ? `dial:${Math.min(layout.dials - 1, Math.floor(x / width))}` : undefined;
+  };
   switch (input._tag) {
     case 'KeyDown':
-      return void host.fire(`key:${input.key}`, 'pointerdown', pointer);
+      return void host.fire(`key:${input.key}`, 'pointerdown', pointer());
     case 'KeyUp':
-      return void host.fire(`key:${input.key}`, 'pointerup', pointer);
+      return void host.fire(`key:${input.key}`, 'pointerup', pointer());
     case 'DialDown':
-      return void host.fire(`dial:${input.dial}`, 'click', pointer);
+      return void host.fire(`knob:${input.dial}`, 'pointerdown', pointer());
     case 'DialUp':
-      return;
+      return void host.fire(`knob:${input.dial}`, 'pointerup', pointer());
     case 'DialRotate':
       for (let step = 0; step < Math.abs(input.delta); step++)
         host.fire(
-          `dial:${input.dial}`,
+          `knob:${input.dial}`,
           'keydown',
           arrow(input.delta > 0 ? 'ArrowUp' : 'ArrowDown'),
         );
       return;
     case 'TouchTap': {
-      const width = segmentWidth(layout);
-      if (width > 0) host.fire(`dial:${Math.floor(input.position.x / width)}`, 'click', pointer);
-      return;
+      const at = segment(input.position.x);
+      if (at === undefined) return;
+      if (input.hold) return void host.fire(at, 'contextmenu', pointer(input.position.x));
+      host.fire(at, 'pointerdown', pointer(input.position.x));
+      return void host.fire(at, 'pointerup', pointer(input.position.x));
     }
-    case 'TouchSwipe':
-      return;
+    case 'TouchSwipe': {
+      const at = segment(input.from.x);
+      if (at === undefined) return;
+      host.fire(at, 'pointerdown', pointer(input.from.x));
+      return void host.fire(at, 'pointerup', pointer(input.to.x));
+    }
   }
 };
 
@@ -104,7 +121,11 @@ export const layer = Layer.effectDiscard(
           : Effect.flatMap(SubscriptionRef.get(deck.layout), (layout) =>
               Effect.sync(() => {
                 for (let key = 0; key < keyCount(layout); key++)
-                  host.fire(`key:${key}`, 'pointercancel', pointer);
+                  host.fire(`key:${key}`, 'pointercancel', pointer());
+                for (let dial = 0; dial < layout.dials; dial++) {
+                  host.fire(`knob:${dial}`, 'pointercancel', pointer());
+                  host.fire(`dial:${dial}`, 'pointercancel', pointer());
+                }
               }),
             ),
       ),

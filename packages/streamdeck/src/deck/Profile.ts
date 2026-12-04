@@ -32,15 +32,27 @@ export const Tile = Schema.Struct({
 export type Tile = typeof Tile.Type;
 
 /**
- * One dial and its touch-strip segment. Turning runs `turn` with the
- * rotation merged into its input as `delta`; pressing the dial or tapping
- * its segment runs `press`.
+ * One dial: its knob and the touch-screen segment above it, with every
+ * gesture the hardware has. Turning runs `turn`, or `pushTurn` while the knob
+ * is held down, with the rotation merged into the input as `delta`. The knob
+ * presses like a key (`press`, `hold`, `double`, `release`). The segment
+ * takes taps (`touch`, falling back to `press`), long presses, double taps
+ * and horizontal swipes.
  */
 export const Dial = Schema.Struct({
   label: Schema.optional(Schema.String),
   icon: Schema.optional(Schema.String),
   turn: Schema.optional(Binding),
+  pushTurn: Schema.optional(Binding),
   press: Schema.optional(Binding),
+  hold: Schema.optional(Binding),
+  double: Schema.optional(Binding),
+  release: Schema.optional(Binding),
+  touch: Schema.optional(Binding),
+  touchHold: Schema.optional(Binding),
+  touchDouble: Schema.optional(Binding),
+  swipeLeft: Schema.optional(Binding),
+  swipeRight: Schema.optional(Binding),
   show: Schema.optional(Show),
 });
 export type Dial = typeof Dial.Type;

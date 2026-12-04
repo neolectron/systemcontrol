@@ -14,7 +14,21 @@ import { BindingSection } from './BindingSection.ts';
 import { DeckDraft, DeckDraftMessage } from './DeckDraft.ts';
 import { SurfacePreview } from './SurfacePreview.ts';
 
-const Slot = Schema.Literals(['tap', 'hold', 'double', 'turn', 'press', 'show']);
+const Slot = Schema.Literals([
+  'tap',
+  'hold',
+  'double',
+  'release',
+  'turn',
+  'pushTurn',
+  'press',
+  'touch',
+  'touchHold',
+  'touchDouble',
+  'swipeLeft',
+  'swipeRight',
+  'show',
+]);
 type Slot = typeof Slot.Type;
 
 export const InspectorMessage = UiSchema.TaggedEnum({
@@ -217,18 +231,50 @@ export const Inspector = Html.component({
               section('tap', 'Tap', 'Runs when you press the key.'),
               section('hold', 'Hold', 'Runs after holding the key for half a second.'),
               section('double', 'Double press', 'Runs on two quick presses.'),
+              section(
+                'release',
+                'Release',
+                'Runs when the key comes back up, after any press. With Hold, a push-to-talk.',
+              ),
             ]
           : [
+              h.h3.class('inspector-group').children(Icon(h, 'circle-dot', 14), 'Knob'),
               section(
                 'turn',
                 'Turn',
-                'Runs as you turn the dial; the engine adds how far as “delta”.',
+                'Runs as you turn the knob; the engine adds how far as “delta”.',
                 {
                   omit: ['delta'],
                   run: { label: 'Turn +1', extra: { delta: 1 } },
                 },
               ),
-              section('press', 'Press', 'Runs when you press the dial or tap its screen.'),
+              section(
+                'pushTurn',
+                'Turn while pressed',
+                'Runs when you turn the knob held down, instead of Turn.',
+                {
+                  omit: ['delta'],
+                  run: { label: 'Turn +1', extra: { delta: 1 } },
+                },
+              ),
+              section(
+                'press',
+                'Press',
+                'Runs when you press the knob, and when you tap its screen unless Screen › Tap is set.',
+              ),
+              section('hold', 'Hold', 'Runs after holding the knob down for half a second.'),
+              section('double', 'Double press', 'Runs on two quick presses of the knob.'),
+              section('release', 'Release', 'Runs when the knob comes back up, after any press.'),
+              h.h3.class('inspector-group').children(Icon(h, 'pointer', 14), 'Screen'),
+              section('touch', 'Tap', 'Runs when you tap the screen above the knob.'),
+              section(
+                'touchHold',
+                'Long press',
+                'Runs on a long press, or a right-click in the Studio.',
+              ),
+              section('touchDouble', 'Double tap', 'Runs on two quick taps.'),
+              section('swipeLeft', 'Swipe left', 'Runs when you swipe left across the screen.'),
+              section('swipeRight', 'Swipe right', 'Runs when you swipe right across the screen.'),
             ],
         h.details
           .class('advanced')

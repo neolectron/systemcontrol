@@ -4,13 +4,9 @@ import { Command, Subscription, UiSchema } from 'effect/ui';
 import { Html } from 'effect/ui/html';
 import { faceView, type Activity, type Look } from '../ui/FaceView.ts';
 import { DeckBackend } from './DeckBackend.ts';
+import * as Gesture from './Gesture.ts';
 import { Binding, Tile } from './Profile.ts';
 import { TileFace } from './Queries.ts';
-
-/** Long enough that a firm tap is not a hold; short enough not to feel stuck. */
-export const holdAfter = '500 millis';
-/** How long a release waits for a second press before running the tap. */
-export const doubleWithin = '250 millis';
 
 export const KeyMessage = UiSchema.TaggedEnum({
   PressedKey: {},
@@ -23,18 +19,6 @@ export const KeyMessage = UiSchema.TaggedEnum({
   ExpiredFailure: {},
 });
 export type KeyMessage = typeof KeyMessage.Type;
-
-/**
- * Where a press is. A key with only a tap fires on press for snappiness;
- * a hold or a double press needs the gesture to finish first.
- */
-const Phase = Schema.Union([
-  Schema.TaggedStruct('Idle', {}),
-  Schema.TaggedStruct('Down', { fired: Schema.Boolean }),
-  Schema.TaggedStruct('Held', {}),
-  Schema.TaggedStruct('AwaitingSecond', {}),
-  Schema.TaggedStruct('DownAgain', {}),
-]);
 
 export class RunKeyAction extends Command.Service<RunKeyAction>()('deck/RunKeyAction', {
   args: { binding: Binding },
@@ -70,7 +54,7 @@ const DeckKeyDef = Html.component({
     height: Schema.Int,
   }),
   model: Schema.Struct({
-    phase: Phase,
+    phase: Gesture.Phase,
     /** Counts presses, so each one gets its own hold and double-press timers. */
     presses: Schema.Int,
     failure: Schema.NullOr(Schema.String),
@@ -81,62 +65,48 @@ const DeckKeyDef = Html.component({
   },
 });
 
-const run = (binding: Binding | undefined) => (binding ? [RunKeyAction.make({ binding })] : []);
+const run = (bindings: ReadonlyArray<Binding>) =>
+  bindings.map((binding) => RunKeyAction.make({ binding }));
 
 export const DeckKey = DeckKeyDef.make({
-  init: () => ({ phase: { _tag: 'Idle' }, presses: 0, failure: null }),
+  init: () => ({ phase: Gesture.idle, presses: 0, failure: null }),
   update: {
     PressedKey: ($) => {
-      const { tile } = $.props;
-      const presses = $.model.presses + 1;
-      if ($.model.phase._tag === 'AwaitingSecond')
-        return $.evolve({ phase: { _tag: 'DownAgain' }, presses, failure: null });
-      const immediate = !tile?.hold && !tile?.double;
-      return $.evolve({ phase: { _tag: 'Down', fired: immediate }, presses, failure: null }).run(
-        ...(immediate ? run(tile?.tap) : []),
+      const step = Gesture.pressed($.model.phase, $.props.tile ?? {}, true);
+      return $.evolve({ phase: step.phase, presses: (n) => n + 1, failure: null }).run(
+        ...run(step.run),
       );
     },
     ReleasedKey: ($) => {
-      const { phase } = $.model;
-      const { tile } = $.props;
-      const release =
-        phase._tag === 'AwaitingSecond' || phase._tag === 'Idle' ? [] : run(tile?.release);
-      if (phase._tag === 'Down' && !phase.fired)
-        return tile?.double
-          ? $.evolve({ phase: { _tag: 'AwaitingSecond' } }).run(...release)
-          : $.evolve({ phase: { _tag: 'Idle' } }).run(...run(tile?.tap), ...release);
-      if (phase._tag === 'DownAgain')
-        return $.evolve({ phase: { _tag: 'Idle' } }).run(...run(tile?.double), ...release);
-      return phase._tag === 'AwaitingSecond'
-        ? $.model
-        : $.evolve({ phase: { _tag: 'Idle' } }).run(...release);
+      const step = Gesture.released($.model.phase, $.props.tile ?? {});
+      return $.evolve({ phase: step.phase }).run(...run(step.run));
     },
-    CancelledPress: ($) =>
-      $.model.phase._tag === 'AwaitingSecond' || $.model.phase._tag === 'Idle'
-        ? $.model
-        : $.evolve({ phase: { _tag: 'Idle' } }).run(...run($.props.tile?.release)),
-    ElapsedHold: ($) =>
-      $.model.phase._tag === 'Down'
-        ? $.evolve({ phase: { _tag: 'Held' } }).run(...run($.props.tile?.hold))
-        : $.model,
-    ElapsedDoubleWindow: ($) =>
-      $.model.phase._tag === 'AwaitingSecond'
-        ? $.evolve({ phase: { _tag: 'Idle' } }).run(...run($.props.tile?.tap))
-        : $.model,
+    CancelledPress: ($) => {
+      const step = Gesture.cancelled($.model.phase, $.props.tile ?? {});
+      return $.evolve({ phase: step.phase }).run(...run(step.run));
+    },
+    ElapsedHold: ($) => {
+      const step = Gesture.heldLong($.model.phase, $.props.tile ?? {});
+      return $.evolve({ phase: step.phase }).run(...run(step.run));
+    },
+    ElapsedDoubleWindow: ($) => {
+      const step = Gesture.secondMissed($.model.phase, $.props.tile ?? {});
+      return $.evolve({ phase: step.phase }).run(...run(step.run));
+    },
     SucceededAction: ($) => $.model,
     FailedAction: ($, { reason }) => $.evolve({ failure: reason }),
     ExpiredFailure: ($) => $.evolve({ failure: null }),
   },
   subscriptions: ({ model, props }) => [
-    model.phase._tag === 'Down' &&
-      !model.phase.fired &&
-      props.tile?.hold !== undefined &&
+    Gesture.awaitsHold(model.phase, props.tile ?? {}) &&
       Subscription.make('hold', model.presses, () =>
-        Stream.fromEffect(Effect.as(Effect.sleep(holdAfter), KeyMessage.ElapsedHold())),
+        Stream.fromEffect(Effect.as(Effect.sleep(Gesture.holdAfter), KeyMessage.ElapsedHold())),
       ),
     model.phase._tag === 'AwaitingSecond' &&
       Subscription.make('double', model.presses, () =>
-        Stream.fromEffect(Effect.as(Effect.sleep(doubleWithin), KeyMessage.ElapsedDoubleWindow())),
+        Stream.fromEffect(
+          Effect.as(Effect.sleep(Gesture.doubleWithin), KeyMessage.ElapsedDoubleWindow()),
+        ),
       ),
     model.failure !== null &&
       Subscription.make('failure', model.presses, () =>
@@ -145,10 +115,7 @@ export const DeckKey = DeckKeyDef.make({
   ],
   view: (h, model) => {
     const { tile, index, width, height } = h.props;
-    const pressed =
-      model.phase._tag === 'Down' ||
-      model.phase._tag === 'DownAgain' ||
-      model.phase._tag === 'Held';
+    const pressed = Gesture.isDown(model.phase);
     const activity: Activity =
       model.failure !== null
         ? 'failed'
