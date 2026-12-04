@@ -3,13 +3,11 @@ import { AsyncResult } from 'effect/reactivity';
 import { Component } from 'effect/ui';
 import { Html } from 'effect/ui/html';
 import { keyCount } from '../device/Device.ts';
-import { palette } from '../ui/FaceView.ts';
 import { DeckDial, RunDialAction } from './DeckDial.ts';
 import { DeckKey, RunKeyAction } from './DeckKey.ts';
+import { bezelStyle, casing, geometry, trayStyle } from './Geometry.ts';
 import { page } from './Profile.ts';
 import { DeckSnapshot, TileFace } from './Queries.ts';
-
-const gap = 12;
 
 /**
  * The whole deck: the current page's keys and the dial strip. The server
@@ -31,18 +29,19 @@ export const DeckViewNoDeps = Html.component({
       onFailure: () => h.div.class('deck deck-offline').children('The deck engine is unreachable.'),
       onSuccess: ({ value: { profile, navigation, layout } }) => {
         const current = page(profile, navigation);
-        const segment =
-          layout.lcd && layout.dials > 0 ? Math.floor(layout.lcd.width / layout.dials) : 0;
+        const g = geometry(layout);
+        const lcd = layout.lcd;
         return h.div
           .class('deck')
           .attrs({ 'data-page': current.id, 'aria-label': `${layout.model}, page ${current.name}` })
           .style({
+            ...casing,
             display: 'flex',
             flexDirection: 'column',
-            gap: `${gap}px`,
-            padding: `${gap}px`,
-            background: palette.background,
-            width: 'fit-content',
+            alignItems: 'center',
+            padding: `${g.frame}px`,
+            width: `${g.width}px`,
+            boxSizing: 'border-box',
           })
           .children(
             h.div
@@ -50,7 +49,7 @@ export const DeckViewNoDeps = Html.component({
               .style({
                 display: 'grid',
                 gridTemplateColumns: `repeat(${layout.columns}, ${layout.key.width}px)`,
-                gap: `${gap}px`,
+                gap: `${g.keyGap}px`,
               })
               .children(
                 Array.from({ length: keyCount(layout) }, (_, index) =>
@@ -65,19 +64,30 @@ export const DeckViewNoDeps = Html.component({
                   }),
                 ),
               ),
-            layout.lcd !== null &&
+            lcd !== null &&
+              layout.dials > 0 &&
+              // The screen in its bezel, then the knob tray; each dial puts its
+              // screen segment and its knob in its own column of this grid.
               h.div
                 .class('deck-dials')
-                .style({ display: 'flex', width: `${layout.lcd.width}px` })
+                .style({
+                  display: 'grid',
+                  gridTemplateColumns: `${g.bezel}px repeat(${layout.dials}, ${g.segment}px) ${g.bezel}px`,
+                  gridTemplateRows: `${g.bezel}px ${lcd.height}px ${g.bezel}px ${g.trayGap}px ${g.tray}px`,
+                  marginTop: `${g.screenGap}px`,
+                })
                 .children(
+                  h.div.style({ ...bezelStyle, gridRow: '1 / 4', gridColumn: '1 / -1' }).children(),
+                  h.div.style({ ...trayStyle, gridRow: '5', gridColumn: '1 / -1' }).children(),
                   Array.from({ length: layout.dials }, (_, index) =>
                     DeckDial(h, {
                       key: `${current.id}:${index}`,
                       props: {
                         index,
                         ...(current.dials[index] ? { dial: current.dials[index] } : {}),
-                        width: segment,
-                        height: layout.lcd?.height ?? 0,
+                        width: g.segment,
+                        height: lcd.height,
+                        knob: g.knob,
                       },
                     }),
                   ),

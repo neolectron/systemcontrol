@@ -5,7 +5,7 @@ import { DeckDial, DialMessage, RunDialAction, shown } from '../src/deck/DeckDia
 import type { Dial } from '../src/deck/Profile.ts';
 
 const bind = (action: string) => ({ action, input: { target: 'master' } });
-const props = (dial: Dial) => ({ index: 0, dial, width: 200, height: 100 });
+const props = (dial: Dial) => ({ index: 0, dial, width: 200, height: 100, knob: 90 });
 const start = (dial: Dial) =>
   Effect.gen(function* () {
     const s = yield* Story.make(DeckDial, props(dial));

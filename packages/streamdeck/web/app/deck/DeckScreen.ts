@@ -1,10 +1,11 @@
 import { Schema } from 'effect';
 import { AsyncResult } from 'effect/reactivity';
-import { Component, Head } from 'effect/ui';
+import { Component, Head, Mount, UiSchema } from 'effect/ui';
 import { Html } from 'effect/ui/html';
 import { DeckView } from '../../../src/deck/DeckView.ts';
 import { DeckSnapshot } from '../../../src/deck/Queries.ts';
-import { naturalWidth } from '../../../src/studio/Grid.ts';
+import { geometry } from '../../../src/deck/Geometry.ts';
+import { fit, MeasureRoom, Room } from '../components/Fit.ts';
 import { Icon, Notice } from '../components/ui.ts';
 import { StudioRoute, type DeckMode } from '../routes.ts';
 import { EditorGrid } from './EditorGrid.ts';
@@ -12,6 +13,8 @@ import { Inspector } from './Inspector.ts';
 import { PagesSidebar } from './PagesSidebar.ts';
 
 const DeckRoute = StudioRoute.subset(['Deck']);
+
+const DeckScreenMessage = UiSchema.TaggedEnum({ MeasuredRoom: { room: Room } });
 
 const modes: ReadonlyArray<{
   readonly mode: DeckMode;
@@ -29,15 +32,19 @@ const modes: ReadonlyArray<{
 export const DeckScreenNoDeps = Html.component({
   name: 'DeckScreen',
   props: Schema.Struct({ route: DeckRoute }),
-  model: Schema.Null,
-  message: Schema.Never,
+  /** The width the deck may take, measured, so it shrinks to fit its column. */
+  model: Schema.Struct({ room: Schema.NullOr(Room) }),
+  message: DeckScreenMessage,
   queries: { snapshot: { query: DeckSnapshot, args: () => ({}) } },
 }).make({
-  init: () => null,
-  update: ($) => $.model,
+  init: () => ({ room: null }),
+  update: { MeasuredRoom: ($, { room }) => $.evolve({ room }) },
   head: ({ props }) => [Head.title(props.route.search.mode === 'edit' ? 'Edit the deck' : 'Deck')],
-  view: (h) => {
+  view: (h, model) => {
     const { mode } = h.props.route.search;
+    const measure = MeasureRoom({}).pipe(
+      Mount.map((room) => DeckScreenMessage.MeasuredRoom({ room })),
+    );
     return h.section.class('screen', 'deck-screen', `deck-${mode}`).children(
       h.header.class('screen-header').children(
         h.h1.class('screen-title').children('Deck'),
@@ -72,15 +79,24 @@ export const DeckScreenNoDeps = Html.component({
           mode === 'use'
             ? h.div
                 .class('deck-live')
-                .style({ '--deck-natural': String(naturalWidth(layout)) })
-                .children(DeckView(h, {}))
-            : h.div
-                .class('editor')
+                .onMount(measure)
                 .children(
-                  PagesSidebar(h, {}),
-                  h.div.class('editor-canvas').children(EditorGrid(h, { props: { layout } })),
-                  Inspector(h, { props: { layout } }),
-                ),
+                  h.div
+                    .style({ zoom: String(fit(model.room, geometry(layout))) })
+                    .children(DeckView(h, {})),
+                )
+            : h.div.class('editor').children(
+                PagesSidebar(h, {}),
+                h.div
+                  .class('editor-canvas')
+                  .onMount(measure)
+                  .children(
+                    h.div
+                      .style({ zoom: String(fit(model.room, geometry(layout))) })
+                      .children(EditorGrid(h, { props: { layout } })),
+                  ),
+                Inspector(h, { props: { layout } }),
+              ),
       }),
     );
   },

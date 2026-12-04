@@ -16,7 +16,6 @@ export const travel = 24;
 const dragStep = 12;
 /** Pixels of wheel scroll per knob step: one mouse-wheel notch, like one detent of the knob. */
 const wheelStep = 100;
-const knobHeight = 76;
 
 export const DialMessage = UiSchema.TaggedEnum({
   PressedKnob: { button: Schema.Int, y: Schema.Number },
@@ -136,6 +135,8 @@ const DeckDialDef = Html.component({
     dial: Schema.optional(Dial),
     width: Schema.Int,
     height: Schema.Int,
+    /** The knob's diameter; it sits centred under its screen segment. */
+    knob: Schema.Int,
   }),
   model: DialModel,
   message: DialMessage,
@@ -328,7 +329,7 @@ export const DeckDial = DeckDialDef.make({
       ),
   ],
   view: (h, model) => {
-    const { dial, index, width, height } = h.props;
+    const { dial, index, width, height, knob } = h.props;
     const activity: Activity =
       model.failure !== null
         ? 'failed'
@@ -347,14 +348,11 @@ export const DeckDial = DeckDialDef.make({
     });
     const name = dial?.label ?? look.face.title ?? `Dial ${index + 1}`;
     const knobDown = Gesture.isDown(model.knob) || model.dragging;
+    const column = String(index + 2);
+    // Its screen segment and its knob go in the deck's dial grid, in its own column.
     return h.div
       .class('deck-dial')
-      .style({
-        display: 'flex',
-        flexDirection: 'column',
-        alignItems: 'center',
-        width: `${width}px`,
-      })
+      .style({ display: 'contents' })
       .children(
         h.div
           .attrs({
@@ -363,7 +361,7 @@ export const DeckDial = DeckDialDef.make({
             'aria-label': `${name} screen: tap, double tap, long press or right-click, swipe left or right`,
             ...(model.failure !== null ? { title: model.failure } : {}),
           })
-          .style({ touchAction: 'none' })
+          .style({ touchAction: 'none', gridRow: '2', gridColumn: column })
           .on('pointerdown', ({ button, x }) => DialMessage.PressedScreen({ button, x }), {
             capturePointer: true,
           })
@@ -397,11 +395,13 @@ export const DeckDial = DeckDialDef.make({
             'aria-valuetext': look.face.value ?? '',
           })
           .style({
-            width: `${width}px`,
-            height: `${knobHeight}px`,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
+            gridRow: '5',
+            gridColumn: column,
+            alignSelf: 'center',
+            justifySelf: 'center',
+            width: `${knob}px`,
+            height: `${knob}px`,
+            borderRadius: '50%',
             touchAction: 'none',
             cursor: 'grab',
           })
@@ -429,36 +429,36 @@ export const DeckDial = DeckDialDef.make({
           .on('keyup', ({ key }) =>
             key === 'Enter' || key === ' ' ? DialMessage.ReleasedKnob() : undefined,
           )
-          .children(knobView(h, model.rotation, knobDown)),
+          .children(knobView(h, model.rotation, knobDown, knob)),
       );
   },
 });
 
 /** A knob seen from the front, its mark turning with the steps. */
-const knobView = <M>(h: Html.H<M>, rotation: number, down: boolean) =>
+const knobView = <M>(h: Html.H<M>, rotation: number, down: boolean, size: number) =>
   h.div
     .style({
-      width: '52px',
-      height: '52px',
+      width: `${size}px`,
+      height: `${size}px`,
       borderRadius: '50%',
       position: 'relative',
       background: down
-        ? 'radial-gradient(circle at 50% 45%, #2b2d35, #1a1b20)'
-        : 'radial-gradient(circle at 50% 35%, #3d4049, #1f2026)',
+        ? 'radial-gradient(circle at 50% 45%, #2b2d35, #16171b)'
+        : 'radial-gradient(circle at 50% 30%, #4a4d57, #1c1d22 70%)',
       boxShadow: down
-        ? 'inset 0 2px 6px rgba(0,0,0,0.7)'
-        : '0 3px 8px rgba(0,0,0,0.6), inset 0 1px 0 rgba(255,255,255,0.08)',
-      transform: `rotate(${rotation * 15}deg) scale(${down ? 0.95 : 1})`,
+        ? 'inset 0 3px 8px rgba(0,0,0,0.8)'
+        : '0 6px 10px rgba(0,0,0,0.7), inset 0 1px 0 rgba(255,255,255,0.12)',
+      transform: `rotate(${rotation * 15}deg) scale(${down ? 0.96 : 1})`,
       transition: 'transform 80ms ease-out',
     })
     .children(
       h.div
         .style({
           position: 'absolute',
-          left: '24px',
-          top: '5px',
+          left: `${Math.round(size / 2 - 2)}px`,
+          top: `${Math.round(size * 0.08)}px`,
           width: '4px',
-          height: '12px',
+          height: `${Math.round(size * 0.18)}px`,
           borderRadius: '2px',
           background: palette.tones.active,
         })

@@ -2,7 +2,9 @@ import { assert, describe, it } from '@effect/vitest';
 import { Schema } from 'effect';
 import { searchOperations, searchPlugins } from '../src/studio/Catalogue.ts';
 import { formFields, initial, parseJson, problems, put, withChoices } from '../src/studio/Forms.ts';
-import { Selection, naturalWidth, step } from '../src/studio/Grid.ts';
+import { Selection, step } from '../src/studio/Grid.ts';
+import { geometry } from '../src/deck/Geometry.ts';
+import { plusXl } from '../src/device/Device.ts';
 import { iconNames, kebab, searchIcons } from '../src/studio/Icons.ts';
 import * as Ops from '../src/studio/ProfileOps.ts';
 import { exists } from '../src/ui/Icon.ts';
@@ -222,8 +224,14 @@ describe('Grid', () => {
     );
   });
 
-  it('knows the deck’s natural width', () => {
-    assert.strictEqual(naturalWidth(layout), 4 * 96 + 5 * 12);
+  it('lays the + XL out like the hardware: keys span the screen bezel, knobs under segments', () => {
+    const g = geometry(plusXl);
+    const keys = plusXl.columns * plusXl.key.width + (plusXl.columns - 1) * g.keyGap;
+    assert.strictEqual(keys, 1200 + 2 * g.bezel);
+    assert.strictEqual(g.segment, 200);
+    assert.strictEqual(g.width, keys + 2 * g.frame);
+    // Without a screen, keys keep the same spacing ratio.
+    assert.strictEqual(geometry({ ...plusXl, lcd: null, dials: 0 }).keyGap, 28);
   });
 });
 

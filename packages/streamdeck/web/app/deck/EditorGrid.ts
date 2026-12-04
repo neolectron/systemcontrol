@@ -5,23 +5,14 @@ import { Html } from 'effect/ui/html';
 import { shown as dialShows } from '../../../src/deck/DeckDial.ts';
 import { shown as keyShows } from '../../../src/deck/DeckKey.ts';
 import { Layout } from '../../../src/device/Device.ts';
-import {
-  direction,
-  naturalWidth,
-  neighbour,
-  Selection,
-  step,
-  surfaceName,
-} from '../../../src/studio/Grid.ts';
+import { direction, neighbour, Selection, step, surfaceName } from '../../../src/studio/Grid.ts';
 import { findPage } from '../../../src/studio/ProfileOps.ts';
 import { StudioCatalogue } from '../../../src/studio/Queries.ts';
 import { titleOf } from '../../../src/studio/Catalogue.ts';
-import { palette } from '../../../src/ui/FaceView.ts';
+import { bezelStyle, casing, geometry, trayStyle } from '../../../src/deck/Geometry.ts';
 import { DeckDraft, DeckDraftMessage } from './DeckDraft.ts';
 import { SurfacePreview } from './SurfacePreview.ts';
 
-/** The gap between keys on the device, in its own pixels. */
-const gap = 12;
 const dragType = 'application/x-deck-key';
 
 export const EditorGridMessage = UiSchema.TaggedEnum({
@@ -96,8 +87,8 @@ export const EditorGridNoDeps = Html.component({
     const cellId = (target: Selection) => h.id(`${target._tag}-${target.index}`);
     const isSelected = (target: Selection) =>
       selection?._tag === target._tag && selection.index === target.index;
-    const segment =
-      layout.lcd !== null && layout.dials > 0 ? Math.floor(layout.lcd.width / layout.dials) : 0;
+    const g = geometry(layout);
+    const segment = g.segment;
 
     const keyCell = (index: number) => {
       const tile = page.keys[String(index)];
@@ -151,6 +142,7 @@ export const EditorGridNoDeps = Html.component({
           'aria-label': `${surfaceName(target)}${dial === undefined ? ', empty' : dial.label === undefined ? '' : `, ${dial.label}`}`,
           'data-surface': `dial:${index}`,
         })
+        .style({ gridRow: '2', gridColumn: String(index + 2) })
         .class(
           'editor-cell',
           'editor-dial',
@@ -172,9 +164,26 @@ export const EditorGridNoDeps = Html.component({
         );
     };
 
+    /** The knob under a screen segment: another way to select its dial. */
+    const knob = (index: number) => {
+      const target = Selection.Dial({ index });
+      return h.div
+        .key(`knob-${index}`)
+        .attrs({ 'aria-hidden': 'true' })
+        .class('editor-knob', isSelected(target) && 'is-selected')
+        .style({
+          gridRow: '5',
+          gridColumn: String(index + 2),
+          width: `${g.knob}px`,
+          height: `${g.knob}px`,
+        })
+        .on('click', EditorGridMessage.ClickedSurface({ selection: target }))
+        .children();
+    };
+
     return h.div
       .class('deck-frame')
-      .style({ background: palette.background, '--deck-natural': String(naturalWidth(layout)) })
+      .style({ ...casing, padding: `${g.frame}px`, width: `${g.width}px` })
       .children(
         h.div
           .class('editor-grid')
@@ -192,14 +201,14 @@ export const EditorGridNoDeps = Html.component({
               preventDefault: true,
             },
           )
-          .style({ gap: `${gap}px`, padding: `${gap}px` })
+          .style({ gap: `${g.keyGap}px` })
           .children(
             Array.from({ length: layout.rows }, (_, row) =>
               h.div
                 .key(`row-${row}`)
                 .attr('role', 'row')
                 .class('editor-row')
-                .style({ gap: `${gap}px` })
+                .style({ gap: `${g.keyGap}px` })
                 .children(
                   Array.from({ length: layout.columns }, (__, column) =>
                     keyCell(row * layout.columns + column),
@@ -211,8 +220,24 @@ export const EditorGridNoDeps = Html.component({
               h.div
                 .key('dials')
                 .attr('role', 'row')
-                .class('editor-row', 'editor-dials')
-                .children(Array.from({ length: layout.dials }, (_, index) => dialCell(index))),
+                .class('editor-dials')
+                .style({
+                  gridTemplateColumns: `${g.bezel}px repeat(${layout.dials}, ${segment}px) ${g.bezel}px`,
+                  gridTemplateRows: `${g.bezel}px ${layout.lcd.height}px ${g.bezel}px ${g.trayGap}px ${g.tray}px`,
+                  marginTop: `${g.screenGap - g.keyGap}px`,
+                })
+                .children(
+                  h.div
+                    .attr('role', 'presentation')
+                    .style({ ...bezelStyle, gridRow: '1 / 4', gridColumn: '1 / -1' })
+                    .children(),
+                  h.div
+                    .attr('role', 'presentation')
+                    .style({ ...trayStyle, gridRow: '5', gridColumn: '1 / -1' })
+                    .children(),
+                  Array.from({ length: layout.dials }, (_, index) => dialCell(index)),
+                  Array.from({ length: layout.dials }, (_, index) => knob(index)),
+                ),
           ),
       );
   },

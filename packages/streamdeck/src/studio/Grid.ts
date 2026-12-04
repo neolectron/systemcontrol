@@ -74,10 +74,3 @@ export const neighbour = (index: number, to: Direction, layout: Layout): number 
 
 export const surfaceName = (selection: Selection) =>
   selection._tag === 'Key' ? `Key ${selection.index + 1}` : `Dial ${selection.index + 1}`;
-
-/** The deck's width in device pixels, gaps and padding included; CSS scales it to fit. */
-export const naturalWidth = (layout: Layout, gap = 12) =>
-  Math.max(
-    layout.columns * layout.key.width + (layout.columns + 1) * gap,
-    (layout.lcd?.width ?? 0) + 2 * gap,
-  );

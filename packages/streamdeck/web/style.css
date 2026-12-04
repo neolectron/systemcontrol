@@ -40,34 +40,6 @@
   --header-height: 56px;
   --inspector-width: 360px;
   --sidebar-width: 200px;
-
-  /* How wide the deck may be drawn, in CSS pixels, per window size. */
-  --live-room: 1000;
-  --editor-room: 480;
-}
-
-@media (min-width: 1280px) {
-  :root {
-    --live-room: 1180;
-    --editor-room: 640;
-  }
-}
-@media (min-width: 1440px) {
-  :root {
-    --live-room: 1340;
-    --editor-room: 780;
-  }
-}
-@media (min-width: 1680px) {
-  :root {
-    --live-room: 1580;
-    --editor-room: 1000;
-  }
-}
-@media (min-width: 1920px) {
-  :root {
-    --editor-room: 1240;
-  }
 }
 
 * {
@@ -811,13 +783,6 @@ textarea.input {
 .deck-live {
   display: flex;
   justify-content: center;
-  zoom: min(1, calc(var(--live-room) / var(--deck-natural, 1240)));
-}
-.deck-live .deck {
-  border-radius: 18px;
-  box-shadow:
-    0 0 0 1px #000,
-    0 20px 50px rgb(0 0 0 / 50%);
 }
 .deck-live [data-surface] {
   border-radius: 10px;
@@ -833,8 +798,7 @@ textarea.input {
 }
 .deck-live [data-surface^='knob'] {
   overflow: visible;
-  border-radius: 0;
-  outline-offset: -6px;
+  outline-offset: 4px;
 }
 .deck-live [data-surface^='knob']:active {
   cursor: grabbing;
@@ -858,9 +822,7 @@ textarea.input {
 }
 
 .deck-frame {
-  border-radius: 18px;
-  box-shadow: 0 0 0 1px #000;
-  zoom: min(1, calc(var(--editor-room) / var(--deck-natural, 1240)));
+  box-sizing: border-box;
 }
 
 .editor-grid {
@@ -875,7 +837,26 @@ textarea.input {
   display: flex;
 }
 .editor-dials {
-  gap: 0;
+  display: grid;
+}
+.editor-knob {
+  align-self: center;
+  justify-self: center;
+  border-radius: 50%;
+  cursor: pointer;
+  background: radial-gradient(circle at 50% 30%, #4a4d57, #1c1d22 70%);
+  box-shadow:
+    0 6px 10px rgb(0 0 0 / 70%),
+    inset 0 1px 0 rgb(255 255 255 / 12%);
+  outline: 0 solid transparent;
+  outline-offset: 4px;
+  transition: outline-color 100ms var(--ease);
+}
+.editor-knob:hover {
+  outline: 3px solid rgb(255 255 255 / 18%);
+}
+.editor-knob.is-selected {
+  outline: 4px solid var(--accent);
 }
 
 .editor-cell {
