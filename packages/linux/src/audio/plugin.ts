@@ -98,7 +98,8 @@ const levelOf = (state: AudioState, target: string): Level | null => {
         }
       : null;
   const app = state.applications.find((candidate) => candidate.key === target);
-  const player = app && keyForApplication(app.key);
+  // The media plugin names Spotify and Spotifast alike: `spotify`.
+  const player = app && keyForApplication(app.key) !== undefined ? 'spotify' : undefined;
   return app
     ? {
         key: app.key,

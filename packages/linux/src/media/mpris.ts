@@ -135,7 +135,7 @@ export class MprisTransport extends Context.Service<
   );
 }
 /** One player per service; queries/toggles are serialized and the cache survives app restarts. */
-export const make = (busName: string, name = 'Lecteur') =>
+export const make = (busName: string, name = 'Player') =>
   Effect.gen(function* () {
     if (
       busName.length > 255 ||

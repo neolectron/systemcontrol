@@ -11,10 +11,19 @@ import * as Mpris from './mpris.ts';
 import { MprisRegistry } from './mpris-registry.ts';
 import { Spotify } from './spotify.ts';
 
-const Player = Schema.String.annotate({
-  description:
-    '"active" (default) for the player that last played, "spotify" for Spotify or Spotifast, or an MPRIS bus name listed by media.players.',
-}).pipe(Schema.withDecodingDefaultKey(Effect.succeed('active')));
+/** What MPRIS accepts as a player's bus name. */
+const BusName = Schema.String.check(
+  Schema.isPattern(
+    /^org\.mpris\.MediaPlayer2\.[A-Za-z_][A-Za-z0-9_-]*(?:\.[A-Za-z_][A-Za-z0-9_-]*)*$/,
+  ),
+  Schema.isMaxLength(255),
+);
+const Player = Schema.Union([Schema.Literals(['active', 'spotify']), BusName])
+  .annotate({
+    description:
+      '"active" (default) for the player that last played, "spotify" for Spotify or Spotifast, or an MPRIS bus name listed by media.players.',
+  })
+  .pipe(Schema.withDecodingDefaultKey(Effect.succeed('active' as const)));
 const PlayerInput = Schema.Struct({ player: Player });
 type PlayerInput = typeof PlayerInput.Type;
 
