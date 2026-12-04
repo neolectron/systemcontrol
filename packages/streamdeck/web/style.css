@@ -1457,3 +1457,21 @@ label.button {
   font-size: 11px;
   text-transform: uppercase;
 }
+
+/* The deck's size, discreet, left of the page dots. */
+.zoom-control {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--muted);
+  opacity: 0.6;
+  transition: opacity 120ms;
+}
+.zoom-control:hover,
+.zoom-control:focus-within {
+  opacity: 1;
+}
+.zoom-slider {
+  width: 88px;
+  accent-color: var(--muted);
+}

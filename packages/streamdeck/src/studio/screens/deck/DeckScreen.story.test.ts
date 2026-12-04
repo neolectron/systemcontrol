@@ -5,7 +5,13 @@ import { Story } from 'effect/ui/testing';
 import { snapshot } from '../../testing/fixtures.ts';
 import { StudioRoute } from '../routes.ts';
 import { lightOf } from './DeckLogo.ts';
-import { DeckScreenMessage, DeckScreenNoDeps, paneWidth } from './DeckScreen.ts';
+import {
+  DeckScreenMessage,
+  DeckScreenNoDeps,
+  deckScale,
+  deckZoom,
+  paneWidth,
+} from './DeckScreen.ts';
 
 const route = StudioRoute.Deck({ search: { mode: 'use', pane: 'library' } });
 
@@ -49,4 +55,28 @@ describe('the deck logo', () => {
     assert.strictEqual(lightOf(AsyncResult.failure(Cause.fail('down'))).state, 'offline');
     assert.strictEqual(lightOf(AsyncResult.initial()).state, 'connecting');
   });
+});
+
+describe('the deck size', () => {
+  it.effect('starts at about the real deck’s size, and the slider sets it within bounds', () =>
+    Effect.gen(function* () {
+      const s = yield* Story.make(DeckScreenNoDeps, { route });
+      s.keepPending('snapshot');
+      assert.strictEqual(s.model.zoom, deckZoom.initial);
+      s.send(DeckScreenMessage.ChangedZoom({ zoom: 0.8 }));
+      assert.strictEqual(s.model.zoom, 0.8);
+      s.send(DeckScreenMessage.ChangedZoom({ zoom: 5 }));
+      assert.strictEqual(s.model.zoom, deckZoom.max);
+      s.send(DeckScreenMessage.ChangedZoom({ zoom: 0 }));
+      assert.strictEqual(s.model.zoom, deckZoom.min);
+    }),
+  );
+});
+
+it('the deck is drawn at the chosen size, smaller only when its column is', () => {
+  const deck = { width: 1500, height: 1000 };
+  assert.strictEqual(deckScale(0.5, { width: 3000, height: 3000 }, deck), 0.5);
+  assert.strictEqual(deckScale(0.8, { width: 3000, height: 3000 }, deck), 0.8);
+  // A narrow column: (798 - 48) / 1500.
+  assert.strictEqual(deckScale(0.8, { width: 798, height: 3000 }, deck), 0.5);
 });

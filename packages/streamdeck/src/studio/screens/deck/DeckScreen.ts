@@ -15,11 +15,35 @@ import { PageBar } from './PageBar.ts';
 import { PageDots } from './PageDots.ts';
 import { EditControls } from './EditControls.ts';
 import { lightOf } from './DeckLogo.ts';
+import { Icon } from '../components/ui.ts';
 
 const DeckRoute = StudioRoute.subset(['Deck']);
 
 /** Room the deck leaves around itself in its column: the padding, and the page row under it. */
 const around = { width: 48, height: 88 };
+
+/**
+ * How big the deck is drawn, as a share of the device's own pixels. Its
+ * keys are 112 px images on a 15 mm key, so about half size is the real
+ * thing on a desktop screen; the deck never grows past its column.
+ */
+export const deckZoom = { min: 0.3, max: 1, initial: 0.5, step: 0.05 } as const;
+
+/** The deck's scale: the chosen size, unless its column is too small for it. */
+export const deckScale = (
+  chosen: number,
+  room: Room | null,
+  size: { readonly width: number; readonly height: number },
+) =>
+  Math.min(
+    chosen,
+    fit(
+      room === null
+        ? null
+        : { width: room.width - around.width, height: room.height - around.height },
+      size,
+    ),
+  );
 
 /** How wide the side column may be dragged. */
 export const paneWidth = { min: 280, max: 760, initial: 360 } as const;
@@ -32,6 +56,7 @@ export const DeckScreenMessage = UiSchema.TaggedEnum({
   MovedResizer: { x: Schema.Number },
   ReleasedResizer: {},
   PressedResizerKey: { key: Schema.String },
+  ChangedZoom: { zoom: Schema.Number },
 });
 
 /**
@@ -49,13 +74,15 @@ export const DeckScreenNoDeps = Html.component({
     room: Schema.NullOr(Room),
     /** The side column's width. */
     pane: Schema.Number,
+    /** How big the deck is drawn: see `deckZoom`. */
+    zoom: Schema.Number,
     /** A drag of the handle: where it started, and the width then. */
     drag: Schema.NullOr(Schema.Struct({ x: Schema.Number, pane: Schema.Number })),
   }),
   message: DeckScreenMessage,
   queries: { snapshot: { query: StudioSnapshot, args: () => ({}) } },
 }).make({
-  init: () => ({ room: null, pane: paneWidth.initial, drag: null }),
+  init: () => ({ room: null, pane: paneWidth.initial, zoom: deckZoom.initial, drag: null }),
   update: {
     MeasuredRoom: ($, { room }) => $.evolve({ room }),
     PressedResizer: ($, { x }) => $.evolve({ drag: { x, pane: $.model.pane } }),
@@ -65,6 +92,8 @@ export const DeckScreenNoDeps = Html.component({
         ? $.model
         : $.evolve({ pane: clampPane($.model.drag.pane - (x - $.model.drag.x)) }),
     ReleasedResizer: ($) => $.evolve({ drag: null }),
+    ChangedZoom: ($, { zoom }) =>
+      $.evolve({ zoom: Math.min(deckZoom.max, Math.max(deckZoom.min, zoom)) }),
     PressedResizerKey: ($, { key }) =>
       key === 'ArrowLeft'
         ? $.evolve({ pane: clampPane($.model.pane + 24) })
@@ -85,12 +114,8 @@ export const DeckScreenNoDeps = Html.component({
       () => ({ layout: plusXl, profile: empty, navigation: { stack: [] } }),
     );
     const onDeck = page(profile, navigation).id;
-    const zoom = fit(
-      model.room === null
-        ? null
-        : { width: model.room.width - around.width, height: model.room.height - around.height },
-      geometry(layout),
-    );
+    const zoom = deckScale(model.zoom, model.room, geometry(layout));
+    const zoomId = h.id('zoom');
     return h.section
       .class('studio-deck', `mode-${mode}`, model.drag !== null && 'is-resizing')
       .attr('style', `--library-width:${model.pane}px`)
@@ -115,18 +140,33 @@ export const DeckScreenNoDeps = Html.component({
                   ),
               ),
             // The pages, and in Edit the tools of the one being edited, in one slim row.
-            h.div
-              .class('page-row')
-              .children(
-                h.span.children(),
-                h.div
-                  .class('page-center')
-                  .children(
-                    PageDots(h, { props: { mode, saved: profile, onDeck } }),
-                    EditControls(h, { props: { route: h.props.route } }),
+            h.div.class('page-row').children(
+              h.div.class('zoom-control').children(
+                h.label.class('sr-only').attr('for', zoomId).children('Deck size'),
+                Icon(h, 'zoom-in', 14),
+                h.input
+                  .class('zoom-slider')
+                  .attrs({
+                    id: zoomId,
+                    type: 'range',
+                    min: String(deckZoom.min),
+                    max: String(deckZoom.max),
+                    step: String(deckZoom.step),
+                    title: `${Math.round(model.zoom * 100)} %`,
+                  })
+                  .value(String(model.zoom))
+                  .on('input', ({ value }) =>
+                    DeckScreenMessage.ChangedZoom({ zoom: Number(value) }),
                   ),
-                mode === 'edit' ? PageBar(h, {}) : h.span.children(),
               ),
+              h.div
+                .class('page-center')
+                .children(
+                  PageDots(h, { props: { mode, saved: profile, onDeck } }),
+                  EditControls(h, { props: { route: h.props.route } }),
+                ),
+              mode === 'edit' ? PageBar(h, {}) : h.span.children(),
+            ),
           ),
         h.div
           .class('pane-resizer')
