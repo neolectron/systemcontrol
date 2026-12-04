@@ -23,13 +23,6 @@ atomically: `deck/profile.json`, `deck/navigation.json` (the page the deck shows
 so a restart lands on it), `deck/settings.json`, plugin state such as
 `plugins/counter/state.v1.json`, and `discord-connection.json`.
 
-On its first start, the service imports the previous Stream Deck Studio state
-from `~/.local/state/streamdeck-studio`: every key stays on its physical
-position, zone pages and folders become pages, push-to-talk keeps hold and
-release, counters keep their counts, the dials rebuild the app mixer with
-Master on the last dial, and the Discord authorization is copied. The old
-directory is left untouched; the import never runs again once a profile exists.
-
 ## USB access
 
 The service needs read/write access to the deck's hidraw device. Frostbit

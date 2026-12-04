@@ -8,7 +8,6 @@ import { Config, Effect, Layer, Option, Path, Stdio } from 'effect';
 import { Command, Flag } from 'effect/cli';
 import * as Hid from './device/Hid.ts';
 import * as Mock from './device/Mock.ts';
-import * as Legacy from './deck/Legacy.ts';
 import * as Engine from './engine/Engine.ts';
 import * as Server from './studio/Server.ts';
 
@@ -36,15 +35,7 @@ const system = (options: { readonly memory: boolean; readonly state: Option.Opti
       const path = yield* Path.Path;
       const directory = Option.isSome(options.state) ? options.state.value : yield* stateDirectory;
       const discordConnectionFile = path.join(directory, 'discord-connection.json');
-      const store = options.memory
-        ? Store.layerMemory
-        : Layer.provideMerge(
-            Legacy.layer(
-              path.join(path.dirname(directory), 'streamdeck-studio'),
-              discordConnectionFile,
-            ),
-            Store.layerFile(directory),
-          );
+      const store = options.memory ? Store.layerMemory : Store.layerFile(directory);
       return Plugins.layer({ discordConnectionFile }).pipe(
         Layer.provideMerge(Registry.layer),
         Layer.provideMerge(store),
