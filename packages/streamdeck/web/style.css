@@ -52,7 +52,7 @@
   --mono: ui-monospace, 'JetBrains Mono', 'Liberation Mono', monospace;
   --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
   --header-height: 56px;
-  --library-width: 320px;
+  --library-width: 360px;
 }
 
 * {
@@ -121,9 +121,11 @@ pre,
 /* ── Shell ─────────────────────────────────────────────────────────── */
 
 .app {
-  min-height: 100vh;
+  /* Exactly the window: the page never scrolls, each column scrolls on its own. */
+  height: 100vh;
+  overflow: hidden;
   display: grid;
-  grid-template-rows: var(--header-height) 1fr;
+  grid-template-rows: var(--header-height) minmax(0, 1fr);
   min-width: 1100px;
 }
 
@@ -151,33 +153,6 @@ pre,
 }
 .brand svg {
   color: var(--accent);
-}
-
-.app-nav {
-  display: flex;
-  gap: var(--space-1);
-}
-
-.nav-link {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  height: 32px;
-  padding: 0 var(--space-3);
-  border-radius: var(--radius-s);
-  color: var(--muted);
-  text-decoration: none;
-  transition:
-    background 120ms var(--ease),
-    color 120ms var(--ease);
-}
-.nav-link:hover {
-  background: var(--surface-2);
-  color: var(--text);
-}
-.nav-link[aria-current='page'] {
-  background: var(--surface-3);
-  color: var(--text);
 }
 
 .device {
@@ -288,8 +263,10 @@ pre,
 }
 
 .app-main {
-  padding: var(--space-5);
   min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
 }
 
 /* ── Screens ───────────────────────────────────────────────────────── */
@@ -298,8 +275,14 @@ pre,
   display: flex;
   flex-direction: column;
   gap: var(--space-5);
-  max-width: 1600px;
-  margin: 0 auto;
+  padding: var(--space-5);
+}
+.studio-deck {
+  /* The deck column and the side column, both the window's full height. */
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--library-width);
 }
 
 .screen-header {
@@ -824,17 +807,14 @@ textarea.input {
 
 /* ── Deck: edit ────────────────────────────────────────────────────── */
 
-.workspace {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) var(--library-width);
-  gap: var(--space-5);
-  align-items: start;
-}
 .workspace-main {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
-  min-width: 0;
+  padding: var(--space-4) var(--space-5) var(--space-5);
 }
 
 .editor-canvas {
@@ -1083,18 +1063,106 @@ textarea.input {
 
 /* ── Library: the right column of actions and sources ──────────────── */
 
-.library {
-  position: sticky;
-  top: calc(var(--header-height) + var(--space-5));
-  max-height: calc(100vh - var(--header-height) - 2 * var(--space-5));
+/* The side column: tabs on top, its tab's content scrolling below, full height. */
+.side-pane {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  border-left: 1px solid var(--border);
+  background: var(--surface);
+}
+.pane-tabs {
+  display: flex;
+  gap: var(--space-1);
+  padding: var(--space-2);
+  border-bottom: 1px solid var(--border);
+}
+.pane-tab {
+  flex: 1;
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: var(--space-2);
+  height: 32px;
+  border-radius: var(--radius-s);
+  color: var(--muted);
+  text-decoration: none;
+  font-size: 13px;
+}
+.pane-tab:hover {
+  color: var(--text);
+}
+.pane-tab[aria-current='page'] {
+  background: var(--surface-2);
+  color: var(--text);
+  font-weight: 600;
+}
+.pane-content {
+  flex: 1;
+  min-height: 0;
   overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.pane-body {
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
   padding: var(--space-3);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-l);
-  background: var(--surface);
+}
+.pane-toolbar {
+  display: flex;
+  justify-content: flex-start;
+}
+
+/* Activity, as a list fitting the column */
+.activity-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.activity-toggle {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  padding: var(--space-2);
+  border: 0;
+  border-radius: var(--radius-s);
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.activity-toggle:hover {
+  background: rgb(255 255 255 / 5%);
+}
+.activity-line {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.activity-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.activity-meta,
+.activity-message {
+  padding-left: 22px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.activity-entry.is-failure .activity-message {
+  color: var(--danger);
+}
+.activity-details {
+  padding: 0 var(--space-2) var(--space-2) 22px;
 }
 .library-plugin-heading {
   margin: 0;
@@ -1262,39 +1330,6 @@ textarea.input {
 
 /* ── Activity ──────────────────────────────────────────────────────── */
 
-.activity-table {
-  width: 100%;
-  border-collapse: collapse;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-l);
-  background: var(--surface);
-  overflow: hidden;
-}
-.activity-table th {
-  padding: var(--space-2) var(--space-3);
-  text-align: left;
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--faint);
-  border-bottom: 1px solid var(--border);
-}
-.activity-table td {
-  padding: var(--space-2) var(--space-3);
-  border-bottom: 1px solid var(--border);
-  vertical-align: middle;
-}
-.activity-row:hover {
-  background: var(--surface-2);
-}
-.activity-row.is-failure .activity-message {
-  color: var(--danger);
-}
-.activity-time,
-.activity-duration {
-  color: var(--muted);
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
 .activity-toggle {
   display: inline-flex;
   align-items: center;
@@ -1469,17 +1504,6 @@ textarea.input {
 .toast-description {
   color: var(--muted);
   font-size: 13px;
-}
-
-/* A narrow window: the library goes under the deck. */
-@media (max-width: 1100px) {
-  .workspace {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .library {
-    position: static;
-    max-height: none;
-  }
 }
 
 /* Presets: a plugin's ready-made tiles, at the top of its library section. */

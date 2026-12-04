@@ -2,7 +2,6 @@ import { Schema } from 'effect';
 import { Command, Component, Head, Router, UiSchema } from 'effect/ui';
 import { Html, HtmlHead } from 'effect/ui/html';
 import { ToastProvider } from 'effect/ui/kit';
-import { ActivityScreen } from './activity/ActivityScreen.ts';
 import { ToastStack } from './components/Toasts.ts';
 import { Button } from './components/ui.ts';
 import { DeckStyleSheet } from './DeckStyleSheet.ts';
@@ -10,7 +9,6 @@ import { DeckDraft, DeckDraftLayer } from './deck/DeckDraft.ts';
 import { DeckScreen } from './deck/DeckScreen.ts';
 import { Header } from './Header.ts';
 import { StudioRoute } from './routes.ts';
-import { SettingsScreen } from './settings/SettingsScreen.ts';
 
 const Navigation = Router.navigable(StudioRoute);
 
@@ -55,13 +53,6 @@ export const StudioNoDeps = Html.component({
                   StudioRoute.match(route, {
                     Deck: (deck) =>
                       DeckScreen(h, { key: StudioRoute.printPath(deck), props: { route: deck } }),
-                    Activity: (activity) =>
-                      ActivityScreen(h, {
-                        key: StudioRoute.printPath(activity),
-                        props: { route: activity },
-                      }),
-                    Settings: (settings) =>
-                      SettingsScreen(h, { key: StudioRoute.printPath(settings) }),
                     NotFound: () =>
                       h.section
                         .class('screen')

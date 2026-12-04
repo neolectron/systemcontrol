@@ -1,6 +1,6 @@
 import { Effect, Layer, Schema } from 'effect';
 import { AsyncResult } from 'effect/reactivity';
-import { Command, Component, Head, UiSchema } from 'effect/ui';
+import { Command, Component, UiSchema } from 'effect/ui';
 import { Html } from 'effect/ui/html';
 import { ToastProvider } from 'effect/ui/kit';
 import { SourceValue, StudioSnapshot } from '../../rpc/Queries.ts';
@@ -72,13 +72,11 @@ export const SettingsScreenNoDeps = Html.component({
         toast('brightness', 'Couldn’t change the brightness', 'error', reason),
       ),
   },
-  head: () => [Head.title('Settings')],
   view: (h, model) => {
     const sliderId = h.id('brightness');
     const live = brightnessOf(h.queries.brightness);
     const value = model.pending ?? live;
-    return h.section.class('screen', 'settings-screen').children(
-      h.header.class('screen-header').children(h.h1.class('screen-title').children('Settings')),
+    return h.section.class('pane-body', 'settings-pane').children(
       h.section.class('panel').children(
         h.h2.class('panel-title').children('Brightness'),
         h.p.class('muted').children('Applies right away and is remembered across restarts.'),

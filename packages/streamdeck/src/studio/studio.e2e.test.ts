@@ -20,7 +20,7 @@ import * as Engine from '../engine/Engine.ts';
 import * as Server from './rpc/Server.ts';
 import { StudioClient } from './rpc/StudioClient.ts';
 import { StudioRpcs } from './rpc/StudioRpcs.ts';
-import { StudioRoute } from './screens/routes.ts';
+import { StudioRoute, type Pane } from './screens/routes.ts';
 import { Studio } from './screens/Studio.ts';
 
 /**
@@ -337,6 +337,57 @@ it.live(
             HtmlLocator.role('navigation', { name: 'Page on the deck' }),
             Locator.text('Lights'),
           ),
+        );
+      }).pipe(Effect.provide(browser));
+    }).pipe(Effect.scoped),
+  30_000,
+);
+
+it.live(
+  'without the engine the deck still shows, in both modes, and the side tabs switch',
+  () =>
+    Effect.gen(function* () {
+      // Nothing listens on port 9: the socket keeps retrying, as it does while the engine is down.
+      const client = Layer.effect(StudioClient, RpcClient.make(StudioRpcs)).pipe(
+        Layer.provide(RpcClient.layerProtocolSocket({ retryTransientErrors: true })),
+        Layer.provide([
+          NodeSocket.layerWebSocket('ws://127.0.0.1:9/rpc'),
+          RpcSerialization.layerJson,
+        ]),
+      );
+      const browser = yield* Layer.build(
+        Layer.mergeAll(Router.memory({ routes: StudioRoute, url: '/' }), client).pipe(
+          Layer.provideMerge(TestHost.layer()),
+        ),
+      );
+      yield* Effect.gen(function* () {
+        const play = yield* HtmlPlay.make(Studio, Router.props(StudioRoute));
+        const see = (what: string, locator: Locator.Locator) =>
+          eventually(what, play.expect(locator).toExist());
+        const router = yield* Router.Router;
+        yield* see('it says it is connecting', Locator.text('Connecting to the deck engine'));
+        // The + XL's 36 keys and 6 knobs, empty but there.
+        yield* see('the last key is drawn', Locator.attr('data-mirror', 'key:35'));
+        yield* see('the knobs are drawn', HtmlLocator.role('slider', { name: /^Dial 6 knob/ }));
+        // The side column: the library first, then the other tabs by their links.
+        yield* see('the library tab', HtmlLocator.role('region', { name: 'Library' }));
+        const tab = (name: string, pane: Pane) =>
+          Effect.andThen(
+            play
+              .expect(HtmlLocator.role('link', { name }))
+              .toHaveAttribute('href', StudioRoute.Deck.href({ search: { mode: 'use', pane } })),
+            router.navigate(StudioRoute.Deck.href({ search: { mode: 'use', pane } })),
+          );
+        yield* tab('Activity', 'activity');
+        yield* see('the activity tab', Locator.text('Loading activity…'));
+        yield* see('the deck is still there', Locator.attr('data-mirror', 'key:0'));
+        yield* tab('Settings', 'settings');
+        yield* see('the settings tab', HtmlLocator.role('heading', { name: 'Brightness' }));
+        // Edit draws the deck too, from an empty profile.
+        yield* router.navigate(StudioRoute.Deck.href({ search: { mode: 'edit' } }));
+        yield* see(
+          'the editor grid is drawn',
+          HtmlLocator.role('gridcell', { name: 'Key 36, empty' }),
         );
       }).pipe(Effect.provide(browser));
     }).pipe(Effect.scoped),

@@ -167,8 +167,8 @@ export const LibraryNoDeps = Html.component({
               ),
         );
     };
-    return h.aside
-      .class('library')
+    return h.section
+      .class('pane-body', 'library')
       .attr('aria-label', 'Library')
       .children(
         h.div.class('search', 'library-search').children(

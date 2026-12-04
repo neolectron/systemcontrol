@@ -1,4 +1,4 @@
-import { Schema } from 'effect';
+import { Option, Schema } from 'effect';
 import { AsyncResult } from 'effect/reactivity';
 import { Component, Head, Mount, UiSchema } from 'effect/ui';
 import { Html } from 'effect/ui/html';
@@ -7,11 +7,12 @@ import { geometry } from '../../../surfaces/Geometry.ts';
 import { fit, MeasureRoom, Room } from '../components/Fit.ts';
 import { Icon, Notice } from '../components/ui.ts';
 import { StudioRoute, type DeckMode } from '../routes.ts';
-import { page } from '../../../profile/Profile.ts';
+import { empty, page } from '../../../profile/Profile.ts';
+import { plusXl } from '../../../device/Device.ts';
 import { DeckMirror } from './DeckMirror.ts';
 import { EditorGrid } from './EditorGrid.ts';
 import { Inspector } from './Inspector.ts';
-import { Library } from '../library/Library.ts';
+import { SidePane } from './SidePane.ts';
 import { PageBar } from './PageBar.ts';
 import { PageDots } from './PageDots.ts';
 
@@ -53,65 +54,75 @@ export const DeckScreenNoDeps = Html.component({
     const measure = MeasureRoom({}).pipe(
       Mount.map((room) => DeckScreenMessage.MeasuredRoom({ room })),
     );
-    return h.section.class('screen', 'deck-screen', `deck-${mode}`).children(
-      h.header.class('screen-header').children(
-        h.h1.class('screen-title').children('Deck'),
-        h.nav
-          .class('segmented')
-          .attr('aria-label', 'Mode')
-          .children(
-            modes.map((entry) =>
-              h.a
-                .key(entry.mode)
-                .class('segment')
-                .attrs({
-                  href: StudioRoute.Deck.href({ search: { mode: entry.mode } }),
-                  'aria-current': entry.mode === mode ? 'page' : undefined,
-                })
-                .children(Icon(h, entry.icon, 14), entry.label),
-            ),
+    const header = h.header.class('screen-header').children(
+      h.h1.class('screen-title').children('Deck'),
+      h.nav
+        .class('segmented')
+        .attr('aria-label', 'Mode')
+        .children(
+          modes.map((entry) =>
+            h.a
+              .key(entry.mode)
+              .class('segment')
+              .attrs({
+                href: StudioRoute.Deck.href({ search: { mode: entry.mode } }),
+                'aria-current': entry.mode === mode ? 'page' : undefined,
+              })
+              .children(Icon(h, entry.icon, 14), entry.label),
           ),
-        h.p
-          .class('screen-hint')
-          .children(
-            mode === 'use'
-              ? 'Click, hold or double-click like on the deck; drag or scroll knobs. Right-click anything to edit it.'
-              : 'Click a key or dial to edit it, or drag an action onto it. Changes stay in a draft until you save.',
+        ),
+      h.p
+        .class('screen-hint')
+        .children(
+          mode === 'use'
+            ? 'Click, hold or double-click like on the deck; drag or scroll knobs. Right-click anything to edit it.'
+            : 'Click a key or dial to edit it, or drag an action onto it. Changes stay in a draft until you save.',
+        ),
+    );
+    return h.section.class('studio-deck', `mode-${mode}`).children(
+      (() => {
+        // Without the engine the deck still shows, empty, with what's wrong above it.
+        const offline = !AsyncResult.isSuccess(h.queries.snapshot);
+        const { layout, profile, navigation } = Option.getOrElse(
+          AsyncResult.value(h.queries.snapshot),
+          () => ({ layout: plusXl, profile: empty, navigation: { stack: [] } }),
+        );
+        const onDeck = page(profile, navigation).id;
+        // Room under the deck for its pages and the top of the inspector, as in the official app.
+        const zoom = fit(model.room, geometry(layout), deckShare);
+        return [
+          h.div.class('workspace-main').children(
+            header,
+            offline &&
+              Notice(
+                h,
+                AsyncResult.isFailure(h.queries.snapshot) ? 'danger' : 'neutral',
+                AsyncResult.isFailure(h.queries.snapshot)
+                  ? 'The deck engine is unreachable. Is systemcontrol running? The deck comes back on its own.'
+                  : 'Connecting to the deck engine…',
+              ),
+            h.div
+              .key('canvas')
+              .class('editor-canvas')
+              .onMount(measure)
+              .children(
+                h.div
+                  .class(mode === 'use' ? 'live-deck' : 'editing-deck')
+                  .style({ zoom: String(zoom) })
+                  .children(
+                    mode === 'use'
+                      ? DeckMirror(h, { props: { layout, page: onDeck, zoom } })
+                      : EditorGrid(h, { props: { layout } }),
+                  ),
+              ),
+            PageDots(h, { props: { mode, saved: profile, onDeck } }),
+            h.div
+              .class('workspace-details')
+              .children(PageBar(h, {}), Inspector(h, { props: { layout } })),
           ),
-      ),
-      AsyncResult.match(h.queries.snapshot, {
-        onInitial: () => h.p.class('muted').children('Connecting to the deck engine…'),
-        onFailure: () =>
-          Notice(h, 'danger', 'The deck engine is unreachable. Is systemcontrol running?'),
-        onSuccess: ({ value: { layout, profile, navigation } }) => {
-          const onDeck = page(profile, navigation).id;
-          // Room under the deck for its pages and the top of the inspector, as in the official app.
-          const zoom = fit(model.room, geometry(layout), deckShare);
-          return h.div.class('workspace').children(
-            h.div.class('workspace-main').children(
-              h.div
-                .key('canvas')
-                .class('editor-canvas')
-                .onMount(measure)
-                .children(
-                  h.div
-                    .class(mode === 'use' ? 'live-deck' : 'editing-deck')
-                    .style({ zoom: String(zoom) })
-                    .children(
-                      mode === 'use'
-                        ? DeckMirror(h, { props: { layout, page: onDeck, zoom } })
-                        : EditorGrid(h, { props: { layout } }),
-                    ),
-                ),
-              PageDots(h, { props: { mode, saved: profile, onDeck } }),
-              h.div
-                .class('workspace-details')
-                .children(PageBar(h, {}), Inspector(h, { props: { layout } })),
-            ),
-            Library(h, {}),
-          );
-        },
-      }),
+          SidePane(h, h.props.route),
+        ];
+      })(),
     );
   },
 });

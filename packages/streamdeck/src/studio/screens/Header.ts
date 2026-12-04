@@ -17,17 +17,6 @@ export const HeaderMessage = UiSchema.TaggedEnum({
   PressedSaveShortcut: {},
 });
 
-const sections = [
-  { tag: 'Deck', label: 'Deck', icon: 'layout-grid', href: () => StudioRoute.Deck.href() },
-  {
-    tag: 'Activity',
-    label: 'Activity',
-    icon: 'list-checks',
-    href: () => StudioRoute.Activity.href(),
-  },
-  { tag: 'Settings', label: 'Settings', icon: 'settings', href: () => StudioRoute.Settings.href() },
-] as const;
-
 const deviceView = <M>(h: Html.H<M>, snapshot: Snapshot) => {
   const connected = snapshot.status._tag === 'Connected';
   const stack = [snapshot.profile.home, ...snapshot.navigation.stack];
@@ -87,27 +76,11 @@ export const HeaderNoDeps = Html.component({
   ],
   view: (h) => {
     const { dirty, conflict, saving } = h.reads.draft;
-    const current = h.props.route._tag;
     return h.header.class('app-header').children(
       h.a
         .class('brand')
         .attr('href', StudioRoute.Deck.href())
         .children(Icon(h, 'layout-grid', 18), h.span.children('Stream Deck Studio')),
-      h.nav
-        .class('app-nav')
-        .attr('aria-label', 'Sections')
-        .children(
-          sections.map((section) =>
-            h.a
-              .key(section.tag)
-              .class('nav-link')
-              .attrs({
-                href: section.href(),
-                'aria-current': current === section.tag ? 'page' : undefined,
-              })
-              .children(Icon(h, section.icon, 16), section.label),
-          ),
-        ),
       AsyncResult.match(h.queries.snapshot, {
         onInitial: () =>
           h.div.class('device').children(h.span.class('status-pill').children('Connecting…')),

@@ -2,14 +2,14 @@ import { pretty } from '@systemcontrol/core/contract/Json.ts';
 import type { Activity } from '@systemcontrol/core/registry/Registry.ts';
 import { DateTime, Layer, Option, Schema } from 'effect';
 import { AsyncResult } from 'effect/reactivity';
-import { Command, Component, Head, Router, UiSchema } from 'effect/ui';
+import { Command, Component, Router, UiSchema } from 'effect/ui';
 import { Html } from 'effect/ui/html';
 import { titleOf } from '../../editor/Catalogue.ts';
 import { StudioActivity, StudioCatalogue } from '../../rpc/Queries.ts';
 import { Badge, EmptyState, Icon, Notice } from '../components/ui.ts';
 import { Outcome, StudioRoute } from '../routes.ts';
 
-const ActivityRoute = StudioRoute.subset(['Activity']);
+const DeckRoute = StudioRoute.subset(['Deck']);
 
 export const ActivityScreenMessage = UiSchema.TaggedEnum({
   PickedOutcome: { outcome: Schema.NullOr(Outcome) },
@@ -32,7 +32,7 @@ const filters: ReadonlyArray<{
 /** Every action run lately, from any surface: deck, Studio, CLI, MCP or HTTP. */
 export const ActivityScreenNoDeps = Html.component({
   name: 'ActivityScreen',
-  props: Schema.Struct({ route: ActivityRoute }),
+  props: Schema.Struct({ route: DeckRoute }),
   model: Schema.Struct({ open: Schema.Array(Schema.Int) }),
   message: ActivityScreenMessage,
   queries: {
@@ -53,56 +53,48 @@ export const ActivityScreenNoDeps = Html.component({
         open: (open) => (open.includes(id) ? open.filter((other) => other !== id) : [...open, id]),
       }),
   },
-  head: () => [Head.title('Activity')],
   view: (h, model) => {
     const { outcome } = h.props.route.search;
     const catalogue = Option.getOrElse(AsyncResult.value(h.queries.catalogue), () => []);
     const row = (entry: Activity) => {
       const open = model.open.includes(entry.id);
       const detailsId = h.id(`details-${entry.id}`);
-      return [
-        h.tr
-          .key(`${entry.id}`)
-          .class('activity-row', entry.outcome === 'failure' && 'is-failure')
-          .children(
-            h.td.class('activity-time').children(time(entry.at)),
-            h.td.children(
-              h.button
-                .attrs({ type: 'button', 'aria-expanded': `${open}`, 'aria-controls': detailsId })
-                .class('activity-toggle')
-                .on('click', ActivityScreenMessage.ToggledEntry({ id: entry.id }))
+      return h.li
+        .key(`${entry.id}`)
+        .class('activity-entry', entry.outcome === 'failure' && 'is-failure')
+        .children(
+          h.button
+            .attrs({ type: 'button', 'aria-expanded': `${open}`, 'aria-controls': detailsId })
+            .class('activity-toggle')
+            .on('click', ActivityScreenMessage.ToggledEntry({ id: entry.id }))
+            .children(
+              h.span
+                .class('activity-line')
                 .children(
                   Icon(h, open ? 'chevron-down' : 'chevron-right', 14),
-                  h.span.children(titleOf(catalogue, entry.action)),
-                  h.code.class('op-id').children(entry.action),
+                  h.span.class('activity-title').children(titleOf(catalogue, entry.action)),
+                  entry.outcome === 'success'
+                    ? Badge(h, 'positive', 'OK')
+                    : Badge(h, 'danger', 'Failed'),
                 ),
+              h.span
+                .class('activity-meta')
+                .children(`${time(entry.at)} · ${duration(entry.durationMs)}`),
+              entry.message !== undefined &&
+                h.span.class('activity-message').children(entry.message),
             ),
-            h.td.children(
-              entry.outcome === 'success'
-                ? Badge(h, 'positive', 'Succeeded')
-                : Badge(h, 'danger', 'Failed'),
-            ),
-            h.td.class('activity-duration').children(duration(entry.durationMs)),
-            h.td.class('activity-message').children(entry.message ?? ''),
-          ),
-        open &&
-          h.tr
-            .key(`${entry.id}:details`)
-            .class('activity-details')
-            .attr('id', detailsId)
-            .children(
-              h.td
-                .attr('colspan', '5')
-                .children(
-                  h.span.class('field-label').children('Input'),
-                  h.pre.class('mono', 'raw').children(pretty(entry.input)),
-                ),
-            ),
-      ];
+          open &&
+            h.div
+              .class('activity-details')
+              .attr('id', detailsId)
+              .children(
+                h.code.class('op-id').children(entry.action),
+                h.pre.class('mono', 'raw').children(pretty(entry.input)),
+              ),
+        );
     };
-    return h.section.class('screen', 'activity-screen').children(
-      h.header.class('screen-header').children(
-        h.h1.class('screen-title').children('Activity'),
+    return h.section.class('pane-body', 'activity-pane').children(
+      h.div.class('pane-toolbar').children(
         h.div
           .class('segmented')
           .attrs({ role: 'radiogroup', 'aria-label': 'Outcome' })
@@ -132,20 +124,7 @@ export const ActivityScreenNoDeps = Html.component({
                 title: outcome === undefined ? 'Nothing has run yet' : 'No runs match this filter',
                 text: 'Press a key, turn a dial or run an action from the library; each run shows up here.',
               })
-            : h.table
-                .class('activity-table')
-                .children(
-                  h.thead.children(
-                    h.tr.children(
-                      h.th.attr('scope', 'col').children('Time'),
-                      h.th.attr('scope', 'col').children('Action'),
-                      h.th.attr('scope', 'col').children('Outcome'),
-                      h.th.attr('scope', 'col').children('Duration'),
-                      h.th.attr('scope', 'col').children('Message'),
-                    ),
-                  ),
-                  h.tbody.children(shown.flatMap(row)),
-                );
+            : h.ol.class('activity-list').children(shown.map(row));
         },
       }),
     );

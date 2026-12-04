@@ -3,6 +3,7 @@ import { AsyncResult } from 'effect/reactivity';
 import { Component, UiSchema } from 'effect/ui';
 import { Html } from 'effect/ui/html';
 import { Layout } from '../../../device/Device.ts';
+import { empty } from '../../../profile/Profile.ts';
 import { direction, neighbour, Selection, step, surfaceName } from '../../editor/Grid.ts';
 import { findPage } from '../../editor/ProfileOps.ts';
 import { StudioCatalogue } from '../../rpc/Queries.ts';
@@ -110,9 +111,10 @@ export const EditorGridNoDeps = Html.component({
     const { layout } = h.props;
     const { draft, page: pageId, selection } = h.reads.draft;
     const catalogue = Option.getOrElse(AsyncResult.value(h.queries.catalogue), () => []);
-    const page = draft === null ? undefined : findPage(draft, pageId);
-    if (draft === null || page === undefined)
-      return h.div.class('editor-loading', 'muted').children('Loading the profile…');
+    // Until the engine answers (or while it's down), an empty deck: nothing to lose, all to see.
+    const profile = draft ?? empty;
+    const page = findPage(profile, pageId) ?? findPage(profile, profile.home);
+    if (page === undefined) return h.div.children();
     const cellId = (target: Selection) => h.id(`${target._tag}-${target.index}`);
     const isSelected = (target: Selection) =>
       selection?._tag === target._tag && selection.index === target.index;
