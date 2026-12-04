@@ -9,6 +9,7 @@ import { shown } from '../surfaces/DeckDial.ts';
 import { Deck, Status } from '../device/Deck.ts';
 import { DeckState } from '../profile/DeckState.ts';
 import { page } from '../profile/Profile.ts';
+import { resolveProfile } from './Presets.ts';
 import { exportProfile, ProfileFile, review } from '../profile/ProfileFile.ts';
 
 const Percent = Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 100 }));
@@ -179,10 +180,11 @@ export const layer = plugin.toLayer(
     /** Whether each screen segment of the page shows nothing a panel would hide. */
     const vacancies = (dials: number) =>
       Effect.gen(function* () {
-        const current = page(
-          yield* state.profile.get.pipe(Effect.orDie),
-          yield* state.navigation.get.pipe(Effect.orDie),
-        );
+        // The dials as the deck runs them: a strip app's included, not only the saved ones.
+        const profile = yield* resolveProfile(yield* state.profile.get.pipe(Effect.orDie), {
+          dials,
+        }).pipe(Effect.provideService(Registry, registry));
+        const current = page(profile, yield* state.navigation.get.pipe(Effect.orDie));
         return yield* Effect.forEach(
           Array.from({ length: dials }, (_, index) => shown(current.dials[String(index)])),
           (show) =>

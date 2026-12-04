@@ -51,6 +51,13 @@ const Level = Source.make('demo.level', {
     gauge: { value: level / 200, mark: 0.5 },
   }),
 });
+/** An empty mixer slot: nothing to show, a panel may cover it. */
+const Empty = Source.make('demo.empty', {
+  title: 'Empty',
+  description: 'Nothing.',
+  value: Schema.Null,
+  present: () => ({ title: 'No app', vacant: true }),
+});
 const Demo = Plugin.make('demo', {
   title: 'Demo',
   description: 'A lamp to toggle.',
@@ -69,7 +76,7 @@ const Demo = Plugin.make('demo', {
       input: Schema.Struct({ gesture: Schema.String, delta: Schema.optional(Schema.Int) }),
     }),
   ],
-  sources: [Lamp, Level],
+  sources: [Lamp, Level, Empty],
   presets: [
     Preset.make('demo.lamp-key', {
       title: 'Lamp switch',
@@ -91,6 +98,18 @@ const Demo = Plugin.make('demo', {
           label: `${word} ${index}`,
           press: { action: 'demo.note', input: { gesture: `${word} ${index}` } },
         })),
+    }),
+    // Like the mixer: empty slots, then a master on the last dial.
+    Preset.make('demo.mixer', {
+      title: 'Mixer',
+      description: 'Empty slots, then a level.',
+      surface: 'strip',
+      tile: (_, { dials }) => [
+        ...Array.from({ length: dials - 1 }, () => ({
+          show: { operation: 'demo.empty', input: {} },
+        })),
+        { show: { operation: 'demo.level', input: {} } },
+      ],
     }),
     Preset.make('demo.noted', {
       title: 'Note',
@@ -116,6 +135,7 @@ const demo = Effect.gen(function* () {
       'demo.note': ({ gesture }) => Ref.update(notes, (all) => [...all, gesture]),
       'demo.lamp': () => SubscriptionRef.changes(lamp),
       'demo.level': () => Stream.succeed(40),
+      'demo.empty': () => Stream.succeed(null),
     }),
   );
   return { layer, toggles, notes };
@@ -826,5 +846,36 @@ it.live('a profile exported through the Registry imports back, with what won’t
     );
     assert.strictEqual(refused.reason, 'InvalidInput');
     assert.deepStrictEqual(yield* state.profile.get, saved);
+  }).pipe(Effect.scoped),
+);
+
+it.live('a panel opened over a strip app covers only its empty slots, never its master', () =>
+  Effect.gen(function* () {
+    const mock = Mock.make();
+    const { layer: plugins } = yield* demo;
+    const context = yield* Layer.build(
+      Engine.layer({ scan: '10 millis' }).pipe(
+        Layer.provideMerge(plugins),
+        Layer.provideMerge(Registry.layer),
+        Layer.provide([mock.layer, Store.layerMemory, NodeServices.layer]),
+      ),
+    );
+    const state = Context.get(context, DeckState);
+    const registry = Context.get(context, Registry);
+    yield* state.save({
+      home: 'home',
+      pages: [
+        { id: 'home', name: 'Home', keys: {}, dials: {}, strip: { id: 'demo.mixer', config: {} } },
+      ],
+    });
+    // Opened from slot 2, four wide: right over 3 and 4, then left over 1; dial 5 is the master.
+    yield* registry.invoke('deck.show-panel', {
+      operation: 'demo.lamp',
+      around: 2,
+      span: 4,
+      seconds: 0,
+    });
+    const open = yield* SubscriptionRef.get(state.panel);
+    assert.deepInclude(open, { from: 1, span: 4 });
   }).pipe(Effect.scoped),
 );
