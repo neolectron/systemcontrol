@@ -1,4 +1,5 @@
 import { Config, Context, Effect, FileSystem, Layer, Path, Schema } from 'effect';
+import { openInOwnScope } from '../process/app-scope.ts';
 import { Command, CommandError } from '../process/command.ts';
 import * as Vdf from './vdf.ts';
 
@@ -89,7 +90,7 @@ export class Steam extends Context.Service<
         return games.flat().toSorted((a, b) => (b.lastPlayed ?? 0) - (a.lastPlayed ?? 0));
       }).pipe(Effect.mapError((cause) => new SteamError({ message: cause.message })));
 
-      const open = (url: string) => command.run('xdg-open', [url]).pipe(Effect.asVoid);
+      const open = (url: string) => openInOwnScope(command, 'steam', url);
       return Steam.of({
         library,
         launch: (appId) => open(`steam://rungameid/${appId}`),

@@ -4,7 +4,7 @@ import { Niri } from '../niri/niri.ts';
 import * as SteamPlugin from './plugin.ts';
 import { Steam, toGame } from './steam.ts';
 import * as Vdf from './vdf.ts';
-import { makeCommand, registryWith } from '../testing/command.ts';
+import { inScope, makeCommand, registryWith } from '../testing/command.ts';
 
 const manifest = (appid: string, name: string, lastPlayed: string) =>
   `"AppState"\n{\n\t"appid"\t\t"${appid}"\n\t"name"\t\t"${name}"\n\t"LastPlayed"\t\t"${lastPlayed}"\n\t"SizeOnDisk"\t\t"42"\n}\n`;
@@ -57,7 +57,7 @@ it.effect(
     Effect.scoped(
       Effect.gen(function* () {
         const command = yield* makeCommand((invocation) =>
-          invocation[0] === 'xdg-open' ? '' : undefined,
+          invocation[0] === 'systemd-run' ? '' : undefined,
         );
         const registry = yield* registryWith(
           SteamPlugin.layer,
@@ -113,7 +113,9 @@ it.effect(
           },
         });
         yield* registry.invoke('steam.launch', { appId: '2060160' });
-        assert.deepStrictEqual(command.runs.at(-1), ['xdg-open', 'steam://rungameid/2060160']);
+        const scope = inScope(command.runs.at(-1));
+        assert.deepStrictEqual(scope?.argv, ['xdg-open', 'steam://rungameid/2060160']);
+        assert.match(scope?.unit ?? '', /^app-systemcontrol-steam-[0-9a-f]+$/);
       }),
     ),
 );

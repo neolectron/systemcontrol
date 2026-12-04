@@ -1,6 +1,7 @@
 import { Config, Context, Effect, FileSystem, Layer, Path, Result, Schema, Stream } from 'effect';
 import { ChildProcess, ChildProcessSpawner } from 'effect/process';
 import { IntegrationError } from '../errors.ts';
+import { inOwnScope } from '../process/app-scope.ts';
 import * as State from '../state.ts';
 
 /** An installed application, from its desktop entry. */
@@ -159,8 +160,11 @@ export class DesktopBackend extends Context.Service<
           ),
           Effect.mapError(() => new IntegrationError({ message: 'Could not read niri windows.' })),
         ),
+        // In a scope of its own, so restarting the service doesn't close it.
         launch: (application: Application) =>
-          run('gio', ['launch', application.file], true).pipe(Effect.asVoid),
+          Effect.flatMap(inOwnScope(application.id, ['gio', 'launch', application.file]), (args) =>
+            run('systemd-run', args, true),
+          ).pipe(Effect.asVoid),
         focus: (window: Window) =>
           run('niri', ['msg', 'action', 'focus-window', '--id', String(window.id)]).pipe(
             Effect.asVoid,

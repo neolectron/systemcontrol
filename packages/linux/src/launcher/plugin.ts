@@ -1,6 +1,7 @@
 import * as Action from '@systemcontrol/core/contract/Action.ts';
 import * as Plugin from '@systemcontrol/core/contract/Plugin.ts';
 import { Effect, Schema } from 'effect';
+import { openInOwnScope } from '../process/app-scope.ts';
 import { Command, CommandError } from '../process/command.ts';
 
 /** Any URI with a scheme: web UIs, `steam://`, `spotify:`, `discord://`… handled by the user's default apps. */
@@ -26,7 +27,8 @@ export const layer = plugin.toLayer(
   Effect.gen(function* () {
     const command = yield* Command;
     return {
-      'launcher.open-url': ({ url }) => command.run('xdg-open', [url]).pipe(Effect.asVoid),
+      // The app that opens it gets a scope of its own, named after the link's scheme.
+      'launcher.open-url': ({ url }) => openInOwnScope(command, url.split(':')[0] ?? 'url', url),
     };
   }),
 );

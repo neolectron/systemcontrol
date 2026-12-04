@@ -3,7 +3,7 @@ import { Effect, Fiber, Layer, Stream } from 'effect';
 import * as LauncherPlugin from '../launcher/plugin.ts';
 import { initial, Niri, reduce, type Event } from './niri.ts';
 import * as NiriPlugin from './plugin.ts';
-import { makeCommand, registryWith, settle } from '../testing/command.ts';
+import { inScope, makeCommand, registryWith, settle } from '../testing/command.ts';
 
 const workspace = (id: number, idx: number, output: string, active: boolean, focused = false) => ({
   id,
@@ -117,7 +117,11 @@ it.effect('launcher opens only URIs with a scheme', () =>
       yield* registry.invoke('launcher.open-url', { url: 'http://localhost:8096' });
       const invalid = yield* Effect.flip(registry.invoke('launcher.open-url', { url: '--help' }));
       assert.strictEqual(invalid.reason, 'InvalidInput');
-      assert.deepStrictEqual(command.runs, [['xdg-open', 'http://localhost:8096']]);
+      // The app that opens it lives in its own scope, outside the service's.
+      assert.lengthOf(command.runs, 1);
+      const scope = inScope(command.runs[0]);
+      assert.deepStrictEqual(scope?.argv, ['xdg-open', 'http://localhost:8096']);
+      assert.match(scope?.unit ?? '', /^app-systemcontrol-http-[0-9a-f]+$/);
     }),
   ),
 );

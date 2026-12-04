@@ -95,3 +95,21 @@ export const registryWith = <RIn, E1, E2>(
 export const settle = Effect.forEach(Array.from({ length: 100 }), () => Effect.yieldNow, {
   discard: true,
 });
+
+/**
+ * An invocation that started an app in its own systemd scope: the unit name
+ * and the app's own command line, or undefined for anything else.
+ */
+export const inScope = (invocation: Invocation | undefined) => {
+  if (invocation?.[0] !== 'systemd-run') return undefined;
+  const separator = invocation.indexOf('--');
+  const options = invocation.slice(1, separator);
+  if (
+    !['--user', '--scope', '--collect', '--slice=app.slice'].every((flag) => options.includes(flag))
+  )
+    return undefined;
+  return {
+    unit: options.find((option) => option.startsWith('--unit='))?.slice('--unit='.length),
+    argv: invocation.slice(separator + 1),
+  };
+};
