@@ -73,6 +73,17 @@ const demo = Effect.gen(function* () {
   return { layer, toggles, notes };
 });
 
+const click = {
+  button: 0,
+  x: 10,
+  y: 10,
+  shift: false,
+  ctrl: false,
+  alt: false,
+  meta: false,
+  pointerId: 1,
+  pointerType: 'mouse',
+} as const;
 const note = (gesture: string) => ({ action: 'demo.note', input: { gesture } });
 
 const profile: Profile = {
@@ -99,7 +110,8 @@ const profile: Profile = {
           swipeRight: note('swipe right'),
           pushTurn: note('push turn'),
         },
-        '3': { show: { operation: 'demo.lamp', input: {} } },
+        // Like a mixer slot: the knob press has an action, the face offers a panel.
+        '3': { press: note('knob 3'), show: { operation: 'demo.lamp', input: {} } },
       },
     },
     {
@@ -280,7 +292,7 @@ it.live(
   () =>
     Effect.gen(function* () {
       const mock = Mock.make();
-      const { layer: plugins } = yield* demo;
+      const { layer: plugins, notes } = yield* demo;
       const context = yield* Layer.build(
         Engine.layer({ scan: '10 millis' }).pipe(
           Layer.provideMerge(plugins),
@@ -336,6 +348,35 @@ it.live(
       );
       assert.deepStrictEqual([opened.operation, opened.from, opened.span], ['demo.lamp', 2, 4]);
       yield* registry.invoke('deck.hide-panel', {});
+      // The same tap from the browser's deck view opens it too.
+      const browser = yield* Layer.build(DeckHost.layer);
+      const host = Context.get(browser, DeckHost);
+      yield* Renderer.mount(DeckView, {}, host.root).pipe(
+        Effect.provideService(DeckBackend, Context.get(context, DeckBackend)),
+        Effect.provide(browser),
+      );
+      yield* eventually(
+        'the browser shows the lamp face on dial 3',
+        Effect.map(host.current, (frames) =>
+          frames.some((frame) => frame.surface === 'dial:3' && frame.html.includes('Lamp'))
+            ? true
+            : undefined,
+        ),
+      );
+      host.fire('dial:3', 'pointerdown', click);
+      host.fire('dial:3', 'pointerup', click);
+      yield* eventually(
+        'the browser tap opens the panel',
+        Effect.map(SubscriptionRef.get(state.panel), (open) => open ?? undefined),
+      );
+      yield* registry.invoke('deck.hide-panel', {});
+      // The knob keeps its own press.
+      yield* mock.input({ _tag: 'DialDown', dial: 3 });
+      yield* mock.input({ _tag: 'DialUp', dial: 3 });
+      yield* eventually(
+        'the knob press runs',
+        Effect.map(Ref.get(notes), (all) => (all.includes('knob 3') ? true : undefined)),
+      );
       // Showing the same panel twice toggles it; a timed one closes on its own.
       yield* registry.invoke('deck.show-panel', show);
       yield* registry.invoke('deck.show-panel', show);

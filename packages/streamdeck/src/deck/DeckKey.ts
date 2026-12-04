@@ -4,7 +4,7 @@ import { Command, Subscription, UiSchema } from 'effect/ui';
 import { Html } from 'effect/ui/html';
 import type { Face } from '@systemcontrol/core/Face.ts';
 import type { Live } from '@systemcontrol/core/Registry.ts';
-import { faceView, overflow, scrolled, type Activity, type Look } from '../ui/FaceView.ts';
+import { faceView, overflow, type Activity, type Look } from '../ui/FaceView.ts';
 import { DeckBackend } from './DeckBackend.ts';
 import * as Gesture from './Gesture.ts';
 import { Binding, Tile } from './Profile.ts';
@@ -168,8 +168,7 @@ export const DeckKey = DeckKeyDef.make({
             ? 'pressed'
             : 'idle';
     const look = lookOf(h.queries.face, tile, model.failure, activity);
-    const distance = overflow(look, { width, height });
-    const merged: Look = distance > 0 ? { ...look, scroll: scrolled(model.tick, distance) } : look;
+    const merged: Look = { ...look, tick: model.tick };
     return h.div
       .attrs({
         'data-surface': `key:${index}`,

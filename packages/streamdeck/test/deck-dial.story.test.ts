@@ -149,3 +149,58 @@ describe('DeckDial screen', () => {
     }),
   );
 });
+
+describe('DeckDial mixer slot', () => {
+  // The old mixer's binding: turn changes the volume, a knob press mutes.
+  const slot: Dial = {
+    turn: { action: 'audio.adjust-volume', input: { target: 'slot:1' } },
+    press: { action: 'audio.toggle-mute', input: { target: 'slot:1' } },
+    show: { operation: 'audio.volume', input: { target: 'slot:1' } },
+  };
+  const spotify = {
+    _tag: 'Ready' as const,
+    value: {
+      title: 'Spotify',
+      value: '30 %',
+      gauge: { value: 0.15, mark: 0.5 },
+      opens: { operation: 'media.now-playing', input: { player: 'spotify' } },
+    },
+  };
+
+  it.effect('a screen tap opens the panel the face offers; the knob press still mutes', () =>
+    Effect.gen(function* () {
+      const s = yield* Story.make(DeckDial, { ...props(slot), index: 1, dials: 6 });
+      s.loaded('face', spotify);
+      s.send(DialMessage.PressedScreen({ button: 0, x: 10 }))
+        .send(DialMessage.ReleasedScreen({ x: 10 }))
+        .expectExact(RunDialAction);
+      assert.deepStrictEqual(ran(s), {
+        action: 'deck.show-panel',
+        input: {
+          operation: 'media.now-playing',
+          input: { player: 'spotify' },
+          from: 1,
+          span: 4,
+        },
+      });
+      s.resolve(RunDialAction, DialMessage.SucceededAction());
+      s.send(pressKnob).send(DialMessage.ReleasedKnob()).expectExact(RunDialAction);
+      assert.strictEqual(ran(s).action, 'audio.toggle-mute');
+      s.resolve(RunDialAction, DialMessage.SucceededAction());
+    }),
+  );
+
+  it.effect('shows the value in the ring while the knob is used, then the icon again', () =>
+    Effect.gen(function* () {
+      const s = yield* Story.make(DeckDial, { ...props(slot), index: 1, dials: 6 });
+      s.loaded('face', spotify);
+      assert.isFalse(s.model.revealed);
+      s.send(DialMessage.TurnedDial({ delta: 1 }));
+      assert.isTrue(s.model.revealed);
+      s.send(DialMessage.ElapsedTurnWindow()).expectExact(RunDialAction);
+      s.resolve(RunDialAction, DialMessage.SucceededAction());
+      s.send(DialMessage.ElapsedReveal());
+      assert.isFalse(s.model.revealed);
+    }),
+  );
+});

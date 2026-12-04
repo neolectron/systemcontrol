@@ -24,31 +24,42 @@ export interface Look {
   /** Shown when the face is unavailable or still loading. */
   readonly note?: string | undefined;
   readonly activity: Activity;
-  /** How far the value line has scrolled, in pixels, when it doesn't fit. */
-  readonly scroll?: number | undefined;
+  /** Steps of the slow scroll of lines that don't fit; 0 keeps them at their start. */
+  readonly tick?: number | undefined;
+  /**
+   * A gauge shows its value inside the ring instead of the icon, such as
+   * while its knob turns; otherwise the ring holds the icon alone.
+   */
+  readonly reveal?: boolean | undefined;
 }
 
 type Size = { readonly width: number; readonly height: number };
 
-const clip = (text: string, length: number) =>
-  text.length > length ? `${text.slice(0, length - 1)}…` : text;
+/** Liberation Sans averages a little over half an em per character, bold a little more. */
+const textWidth = (text: string, fontSize: number, bold: boolean) =>
+  Math.ceil(text.length * fontSize * (bold ? 0.6 : 0.55));
 
-/** Liberation Sans Bold averages a little over half an em per character. */
-const textWidth = (text: string, fontSize: number) => Math.ceil(text.length * fontSize * 0.6);
-
+const scaleOf = (size: Size) => Math.min(size.width, size.height);
 const valueSize = (face: Face, size: Size) =>
-  Math.round(Math.min(size.width, size.height) * (face.art !== undefined ? 0.14 : 0.17));
+  Math.round(scaleOf(size) * (face.art !== undefined ? 0.14 : 0.17));
+const titleSize = (face: Face, size: Size) =>
+  Math.round(scaleOf(size) * (face.art !== undefined ? 0.11 : face.gauge ? 0.15 : 0.13));
 const lineWidth = (size: Size) => size.width - 10;
 
+/** Pixels of a line that don't fit, 0 when it fits. */
+const excess = (text: string | undefined, fontSize: number, bold: boolean, size: Size) =>
+  text === undefined ? 0 : Math.max(0, textWidth(text, fontSize, bold) - lineWidth(size));
+
 /**
- * How many pixels of the value line don't fit, so the view can scroll it
- * slowly back and forth; 0 when it fits.
+ * Whether a line of the face doesn't fit, so the view ticks to scroll it
+ * slowly back and forth.
  */
 export const overflow = (look: Pick<Look, 'face' | 'note'>, size: Size) => {
   const value = look.note ?? look.face.value;
-  return value === undefined
-    ? 0
-    : Math.max(0, textWidth(value, valueSize(look.face, size)) - lineWidth(size));
+  return Math.max(
+    look.face.gauge === undefined ? excess(value, valueSize(look.face, size), true, size) : 0,
+    excess(look.face.title, titleSize(look.face, size), false, size),
+  );
 };
 
 /** Where a scrolling line is at `tick`: it rests, slides to its end, rests and slides back. */
@@ -132,35 +143,36 @@ const ring = <M>(
     );
 };
 
-/** The value line: one line, scrolled when it doesn't fit. */
+/** One line of text, scrolled slowly back and forth when it doesn't fit. */
 const line = <M>(
   h: Html.H<M>,
   text: string,
-  fontSize: number,
-  color: string,
+  options: { readonly fontSize: number; readonly color: string; readonly bold: boolean },
   size: Size,
-  scroll: number,
-) =>
-  h.div
+  tick: number,
+) => {
+  const distance = excess(text, options.fontSize, options.bold, size);
+  return h.div
     .style({
       width: `${lineWidth(size)}px`,
       display: 'flex',
-      justifyContent: textWidth(text, fontSize) > lineWidth(size) ? 'flex-start' : 'center',
+      justifyContent: distance > 0 ? 'flex-start' : 'center',
       overflow: 'hidden',
     })
     .children(
       h.span
         .style({
-          fontSize: `${fontSize}px`,
-          fontWeight: '700',
-          color,
+          fontSize: `${options.fontSize}px`,
+          fontWeight: options.bold ? '700' : '400',
+          color: options.color,
           lineHeight: '1.15',
           whiteSpace: 'nowrap',
           flexShrink: '0',
-          marginLeft: `${-scroll}px`,
+          marginLeft: `${-(distance > 0 ? scrolled(tick, distance) : 0)}px`,
         })
         .children(text),
     );
+};
 
 /**
  * A key or a touch-strip segment, drawn from a Face. Inline styles only and
@@ -179,29 +191,33 @@ export const faceView = <M>(h: Html.H<M>, look: Look, size: Size) => {
   const title = face.title ?? '';
   const value = look.note ?? face.value;
   const art = face.art !== undefined;
-  const scroll = look.scroll ?? 0;
+  const tick = look.tick ?? 0;
   const valueText =
     value !== undefined &&
     line(
       h,
       value,
-      valueSize(face, size),
-      look.note ? palette.muted : art ? palette.text : accent,
+      {
+        fontSize: valueSize(face, size),
+        color: look.note ? palette.muted : art ? palette.text : accent,
+        bold: true,
+      },
       size,
-      scroll,
+      tick,
     );
   const titleText =
     title !== '' &&
-    h.span
-      .style({
-        fontSize: `${Math.round(scale * (art ? 0.11 : 0.13))}px`,
-        color: art ? '#d8dbe2' : palette.muted,
-        lineHeight: '1.15',
-        whiteSpace: 'nowrap',
-        maxWidth: `${size.width - 8}px`,
-        overflow: 'hidden',
-      })
-      .children(clip(title, art ? 15 : 12));
+    line(
+      h,
+      title,
+      {
+        fontSize: titleSize(face, size),
+        color: art ? '#d8dbe2' : face.gauge ? '#d8dbe2' : palette.muted,
+        bold: false,
+      },
+      size,
+      tick,
+    );
   const picture = (diameter: number) =>
     face.image !== undefined
       ? h.img
@@ -209,7 +225,7 @@ export const faceView = <M>(h: Html.H<M>, look: Look, size: Size) => {
           .style({ width: `${diameter}px`, height: `${diameter}px` })
       : face.icon !== undefined && icon(h, face.icon, diameter, accent);
   const gauge = face.gauge;
-  const ringSize = Math.round(scale * 0.52);
+  const ringSize = Math.round(scale * (size.width > size.height * 1.4 ? 0.7 : 0.6));
   return h.div
     .style({
       width: `${size.width}px`,
@@ -276,9 +292,21 @@ export const faceView = <M>(h: Html.H<M>, look: Look, size: Size) => {
                 })
                 .children(
                   ring(h, gauge, ringSize, face.tone === 'danger'),
-                  picture(Math.round(ringSize * 0.46)),
+                  look.reveal === true && value !== undefined
+                    ? h.span
+                        .style({
+                          fontSize: `${Math.round(Math.min(ringSize * 0.27, (ringSize * 0.62) / (value.length * 0.6)))}px`,
+                          fontWeight: '700',
+                          whiteSpace: 'nowrap',
+                          color: look.note
+                            ? palette.muted
+                            : face.tone === 'danger'
+                              ? palette.tones.danger
+                              : palette.text,
+                        })
+                        .children(value)
+                    : picture(Math.round(ringSize * 0.46)),
                 ),
-              valueText,
               titleText,
             ]
           : [picture(Math.round(scale * (value ? 0.36 : 0.44))), valueText, titleText],

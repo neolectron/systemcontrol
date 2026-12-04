@@ -5,7 +5,7 @@ import { AsyncResult } from 'effect/reactivity';
 import { Command, Mount, Subscription, UiSchema } from 'effect/ui';
 import { Html } from 'effect/ui/html';
 import { knobView } from '../ui/Knob.ts';
-import { faceView, type Activity, type Look } from '../ui/FaceView.ts';
+import { faceView, overflow, type Activity, type Look } from '../ui/FaceView.ts';
 import { DeckBackend } from './DeckBackend.ts';
 import * as Gesture from './Gesture.ts';
 import { Binding, Dial } from './Profile.ts';
@@ -39,6 +39,8 @@ export const DialMessage = UiSchema.TaggedEnum({
   SucceededAction: {},
   FailedAction: { reason: Schema.String },
   ExpiredFailure: {},
+  TickedScroll: {},
+  ElapsedReveal: {},
 });
 export type DialMessage = typeof DialMessage.Type;
 
@@ -109,9 +111,13 @@ export const opener = (
   };
 };
 
-/** The screen's gestures; a tap with nothing bound opens what the face offers. */
-const screenGestures = (dial: Dial | undefined, opens?: Binding): Gesture.Gestures => ({
-  tap: dial?.touch ?? dial?.press ?? opens,
+/**
+ * The screen's gestures. A tap runs `touch`; else it opens the panel the face
+ * offers (a mixer slot playing Spotify opens what plays); else it presses
+ * the knob.
+ */
+export const screenGestures = (dial: Dial | undefined, opens?: Binding): Gesture.Gestures => ({
+  tap: dial?.touch ?? opens ?? dial?.press,
   hold: dial?.touchHold,
   double: dial?.touchDouble,
 });
@@ -156,8 +162,43 @@ const DialModel = Schema.Struct({
   /** Where the knob's mark points, in steps, for feedback only. */
   rotation: Schema.Int,
   failure: Schema.NullOr(Schema.String),
+  /** Steps of the slow scroll of a name too long for the screen. */
+  tick: Schema.Int,
+  /** Counts knob actions; while one is recent the value shows in the ring. */
+  touches: Schema.Int,
+  revealed: Schema.Boolean,
 });
 type Model = typeof DialModel.Type;
+
+/** How long the value stays in the ring after the knob was used. */
+const revealFor = '2 seconds';
+const scrollEvery = '100 millis';
+
+/** How a dial's screen looks: its face with the dial's label and icon on top. */
+const lookOf = (
+  face: AsyncResult.AsyncResult<Live<Face>, unknown>,
+  dial: Dial | undefined,
+  failure: string | null,
+  activity: Activity,
+): Look => {
+  const look: Look = AsyncResult.match(face, {
+    onInitial: () => ({ face: {}, activity }),
+    onFailure: () => ({ face: {}, note: 'Offline', activity }),
+    onSuccess: ({ value }) =>
+      value._tag === 'Ready'
+        ? { face: value.value, activity }
+        : { face: {}, note: 'Unavailable', activity },
+  });
+  return {
+    ...look,
+    face: {
+      ...look.face,
+      ...(dial?.icon !== undefined ? { icon: dial.icon } : {}),
+      ...(dial?.label !== undefined ? { title: dial.label } : {}),
+    },
+    note: failure !== null ? 'Failed' : look.note,
+  };
+};
 
 const DeckDialDef = Html.component({
   name: 'DeckDial',
@@ -229,12 +270,17 @@ export const DeckDial = DeckDialDef.make({
     bursts: 0,
     rotation: 0,
     failure: null,
+    tick: 0,
+    touches: 0,
+    revealed: false,
   }),
   update: {
     PressedKnob: ($, { button, y }) => {
       if (button !== 0) return $.model;
       const step = Gesture.pressed($.model.knob, knobGestures($.props.dial), false);
       return $.evolve({
+        touches: (n) => n + 1,
+        revealed: true,
         knob: step.phase,
         knobPresses: (n) => n + 1,
         knobFrom: y,
@@ -277,8 +323,12 @@ export const DeckDial = DeckDialDef.make({
     },
     TurnedDial: ($, { delta }) => {
       const next = turned($.model, $.props.dial, delta);
-      return $.set(next.model).run(...run(next.run));
+      return $.set({ ...next.model, touches: next.model.touches + 1, revealed: true }).run(
+        ...run(next.run),
+      );
     },
+    TickedScroll: ($) => $.evolve({ tick: (tick) => tick + 1 }),
+    ElapsedReveal: ($) => $.evolve({ revealed: false }),
     ElapsedTurnWindow: ($) => $.evolve({ pending: 0 }).run(...run(flush($.model, $.props.dial))),
     PressedScreen: ($, { button, x }) => {
       if (button !== 0) return $.model;
@@ -333,7 +383,15 @@ export const DeckDial = DeckDialDef.make({
     FailedAction: ($, { reason }) => $.evolve({ failure: reason }),
     ExpiredFailure: ($) => $.evolve({ failure: null }),
   },
-  subscriptions: ({ model, props }) => [
+  subscriptions: ({ model, props, queries }) => [
+    model.revealed &&
+      Subscription.make('reveal', model.touches, () =>
+        Stream.fromEffect(Effect.as(Effect.sleep(revealFor), DialMessage.ElapsedReveal())),
+      ),
+    overflow(lookOf(queries.face, props.dial, null, 'idle'), props) > 0 &&
+      Subscription.make('scroll', null, () =>
+        Stream.tick(scrollEvery).pipe(Stream.map(() => DialMessage.TickedScroll())),
+      ),
     Gesture.awaitsHold(model.knob, knobGestures(props.dial)) &&
       !model.dragging &&
       Subscription.make('knob-hold', model.knobPresses, () =>
@@ -379,14 +437,7 @@ export const DeckDial = DeckDialDef.make({
           : Gesture.isDown(model.screen)
             ? 'pressed'
             : 'idle';
-    const look: Look = AsyncResult.match(h.queries.face, {
-      onInitial: () => ({ face: {}, activity }),
-      onFailure: () => ({ face: {}, note: 'Offline', activity }),
-      onSuccess: ({ value }) =>
-        value._tag === 'Ready'
-          ? { face: value.value, activity }
-          : { face: {}, note: 'Unavailable', activity },
-    });
+    const look = lookOf(h.queries.face, dial, model.failure, activity);
     const name = dial?.label ?? look.face.title ?? `Dial ${index + 1}`;
     const knobDown = Gesture.isDown(model.knob) || model.dragging;
     const column = String(index + 2);
@@ -414,19 +465,7 @@ export const DeckDial = DeckDialDef.make({
             .on('pointercancel', DialMessage.CancelledScreen())
             .on('contextmenu', DialMessage.LongPressedScreen(), { preventDefault: true })
             .children(
-              faceView(
-                h,
-                {
-                  ...look,
-                  face: {
-                    ...look.face,
-                    ...(dial?.icon !== undefined ? { icon: dial.icon } : {}),
-                    ...(dial?.label !== undefined ? { title: dial.label } : {}),
-                  },
-                  note: model.failure !== null ? 'Failed' : look.note,
-                },
-                { width, height },
-              ),
+              faceView(h, { ...look, tick: model.tick, reveal: model.revealed }, { width, height }),
             ),
         h.div
           .attrs({
