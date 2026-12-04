@@ -55,12 +55,22 @@ export class Raster extends Context.Service<
         const data = yield* fs.readFile(cjk.value);
         yield* Effect.tryPromise({ try: () => renderer.registerFont(data), catch: failure });
       }
-      // The native renderer is not reentrant.
+      // The native renderer is not reentrant. `prepare` fetches the remote
+      // images a view draws (album art, game headers) and keeps them in
+      // Takumi's shared download store; one that can't be fetched is left out
+      // rather than failing the whole key.
       const lock = yield* Semaphore.make(1);
       const render = (html: string, size: Size, format: 'raw' | 'png') =>
         Semaphore.withPermit(lock)(
           Effect.tryPromise({
-            try: () => renderer.render(html, { ...size, format, fontFamilies: families }),
+            try: async () => {
+              const prepared = await renderer.prepare(html, {
+                ...size,
+                fontFamilies: families,
+                images: { throwOnError: false },
+              });
+              return renderer.render(prepared, { format });
+            },
             catch: failure,
           }),
         );
