@@ -57,11 +57,6 @@ export const DeckPanel = Html.component({
         role: 'button',
         'aria-label': 'Panel: tap to close',
       })
-      .style({
-        gridRow: '2',
-        gridColumn: `${panel.from + 2} / span ${panel.span}`,
-        touchAction: 'none',
-      })
       .on('pointerup', PanelMessage.TappedPanel())
       .children(
         AsyncResult.match(h.queries.view, {

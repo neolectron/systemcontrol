@@ -5,11 +5,11 @@ import { DeckHost } from '../render/DeckHost.ts';
 import { Raster } from '../render/Raster.ts';
 import * as DeckPlugin from './DeckPlugin.ts';
 import * as LocalBackend from './LocalBackend.ts';
-import * as Painter from './Painter.ts';
+import { Painter } from './Painter.ts';
 
 /**
  * The running deck: device, persisted state, the deck plugin and the
- * painter, plus `DeckBackend` for the Studio's RPC. It needs a `Driver`
+ * painter, which the Studio mirrors over RPC. It needs a `Driver`
  * (HID or mock), the `Registry` with the other plugins, a `Store`, and the
  * platform's FileSystem and Path for fonts.
  */

@@ -3,7 +3,7 @@ import { AsyncResult } from 'effect/reactivity';
 import { Component } from 'effect/ui';
 import { Html } from 'effect/ui/html';
 import { Show } from '../../../src/deck/Profile.ts';
-import { TileFace } from '../../../src/deck/Queries.ts';
+import { StudioFace } from '../../../src/studio/Queries.ts';
 import { faceView, palette, type Look } from '../../../src/ui/FaceView.ts';
 
 /**
@@ -22,7 +22,7 @@ export const SurfacePreviewNoDeps = Html.component({
   }),
   model: Schema.Null,
   message: Schema.Never,
-  queries: { face: { query: TileFace, args: ({ props }) => props.show ?? undefined } },
+  queries: { face: { query: StudioFace, args: ({ props }) => props.show ?? undefined } },
 }).make({
   init: () => null,
   update: ($) => $.model,
@@ -56,7 +56,7 @@ export const SurfacePreviewNoDeps = Html.component({
   },
 });
 
-export const SurfacePreview = SurfacePreviewNoDeps.pipe(Component.provide(TileFace.layer));
+export const SurfacePreview = SurfacePreviewNoDeps.pipe(Component.provide(StudioFace.layer));
 
 /** The deck's own background, for frames around previews. */
 export const deckBackground = palette.background;

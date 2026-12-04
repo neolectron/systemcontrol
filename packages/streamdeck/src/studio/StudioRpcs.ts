@@ -1,9 +1,9 @@
 import { Activity, InvocationError, Live, PluginInfo } from '@systemcontrol/core/Registry.ts';
 import { Schema } from 'effect';
 import { Rpc, RpcGroup } from 'effect/rpc';
-import { LiveFace, LivePanel, Snapshot } from '../deck/DeckBackend.ts';
-import { TextLine } from '../ui/Text.ts';
-import { Knob } from '../deck/DeckState.ts';
+import { LiveFace, Snapshot } from '../deck/DeckBackend.ts';
+import { SurfaceChange } from '../deck/Surface.ts';
+import { Input } from '../device/Device.ts';
 import { Profile } from '../deck/Profile.ts';
 
 export class SaveFailed extends Schema.TaggedError<SaveFailed>()('SaveFailed', {
@@ -11,25 +11,17 @@ export class SaveFailed extends Schema.TaggedError<SaveFailed>()('SaveFailed', {
 }) {}
 
 /**
- * The Studio's link to the engine, over one websocket. The deck preview
- * uses Snapshot, Face and Invoke, exactly what the device's view uses on the
- * server; the editor adds the catalogue, saving and the activity log.
+ * The Studio's link to the engine, over one websocket. The live deck mirrors
+ * the engine's surfaces and sends input shaped like the device's; the editor
+ * adds faces for its previews, the catalogue, saving and the activity log.
  */
 export class StudioRpcs extends RpcGroup.make(
   Rpc.make('Snapshot', { success: Snapshot, stream: true }),
-  Rpc.make('Knobs', { success: Schema.Array(Knob), stream: true }),
+  Rpc.make('Surfaces', { success: SurfaceChange, stream: true }),
+  Rpc.make('Input', { payload: { input: Input } }),
   Rpc.make('Face', {
     payload: { operation: Schema.String, input: Schema.Json },
     success: LiveFace,
-    stream: true,
-  }),
-  Rpc.make('TextWidths', {
-    payload: { lines: Schema.Array(TextLine) },
-    success: Schema.Array(Schema.Number),
-  }),
-  Rpc.make('Panel', {
-    payload: { operation: Schema.String, input: Schema.Json },
-    success: LivePanel,
     stream: true,
   }),
   Rpc.make('Watch', {

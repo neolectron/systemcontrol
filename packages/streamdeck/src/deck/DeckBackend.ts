@@ -3,7 +3,7 @@ import { InvocationError, Live } from '@systemcontrol/core/Registry.ts';
 import { Context, Effect, Schema, Stream } from 'effect';
 import { Status } from '../device/Deck.ts';
 import { Layout } from '../device/Device.ts';
-import { type Knob, OpenPanel } from './DeckState.ts';
+import { OpenPanel } from './DeckState.ts';
 import type { TextLine } from '../ui/Text.ts';
 import { Navigation, Profile } from './Profile.ts';
 
@@ -43,8 +43,6 @@ export class DeckBackend extends Context.Service<
       operation: string,
       input: Schema.Json,
     ) => Stream.Stream<Live<Panel>, BackendError>;
-    /** The physical knobs, so a view turns its knobs with the hardware. */
-    readonly knobs: Stream.Stream<ReadonlyArray<Knob>, BackendError>;
     /** How wide lines are when drawn with the deck's fonts: the device's renderer measures. */
     readonly textWidths: (
       lines: ReadonlyArray<TextLine>,

@@ -1,8 +1,7 @@
-import { Layer, Schema } from 'effect';
+import { Schema } from 'effect';
 import { Command, Component, Head, Router, UiSchema } from 'effect/ui';
 import { Html, HtmlHead } from 'effect/ui/html';
 import { ToastProvider } from 'effect/ui/kit';
-import { backend } from '../../src/studio/StudioClient.ts';
 import { ActivityScreen } from './activity/ActivityScreen.ts';
 import { ToastStack } from './components/Toasts.ts';
 import { Button } from './components/ui.ts';
@@ -85,6 +84,4 @@ export const StudioNoDeps = Html.component({
 });
 
 /** The Studio with its engine link; the entry provides `StudioClient` and the Router. */
-export const Studio = StudioNoDeps.pipe(
-  Component.provide(DeckDraftLayer.pipe(Layer.provideMerge(backend))),
-);
+export const Studio = StudioNoDeps.pipe(Component.provide(DeckDraftLayer));

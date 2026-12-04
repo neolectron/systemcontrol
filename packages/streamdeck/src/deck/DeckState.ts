@@ -40,14 +40,9 @@ export const OpenPanel = Schema.Struct({
 });
 export type OpenPanel = typeof OpenPanel.Type;
 
-/** Where a physical knob is: its steps turned since start, and whether it is held down. */
-export const Knob = Schema.Struct({ rotation: Schema.Int, pressed: Schema.Boolean });
-export type Knob = typeof Knob.Type;
-export const resting: Knob = { rotation: 0, pressed: false };
-
 /**
- * The deck's profile and where it is, persisted in the Store; the open panel
- * and the physical knobs, in memory.
+ * The deck's profile and where it is, persisted in the Store; the open panel,
+ * in memory.
  */
 export class DeckState extends Context.Service<
   DeckState,
@@ -58,8 +53,6 @@ export class DeckState extends Context.Service<
     /** Saves a profile and drops navigation entries for pages it removed. */
     readonly save: (profile: Profile) => Effect.Effect<void, StoreError>;
     readonly panel: SubscriptionRef.SubscriptionRef<OpenPanel | null>;
-    /** The physical knobs by dial, so every view turns its knob with the hardware. */
-    readonly knobs: SubscriptionRef.SubscriptionRef<ReadonlyArray<Knob>>;
   }
 >()('@systemcontrol/streamdeck/DeckState') {
   static readonly layer = Layer.effect(
@@ -69,12 +62,10 @@ export class DeckState extends Context.Service<
       const profile = store.document('deck/profile', Profile, { default: empty });
       const navigation = store.document('deck/navigation', Navigation, { default: { stack: [] } });
       const panel = yield* SubscriptionRef.make<OpenPanel | null>(null);
-      const knobs = yield* SubscriptionRef.make<ReadonlyArray<Knob>>([]);
       return {
         profile,
         navigation,
         panel,
-        knobs,
         // Changing page closes the panel: it belonged to what was on screen.
         navigate: (to) =>
           Effect.flatMap(profile.get, (current) =>

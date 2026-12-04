@@ -2,10 +2,67 @@ import { Activity, InvocationError, Live, PluginInfo } from '@systemcontrol/core
 import { Effect, Schema, Stream } from 'effect';
 import type { RpcClientError } from 'effect/rpc/RpcClientError';
 import { Query } from 'effect/ui';
-import { BackendError } from '../deck/DeckBackend.ts';
+import { BackendError, LiveFace, Snapshot } from '../deck/DeckBackend.ts';
+import { SurfaceChange } from '../deck/Surface.ts';
 import { StudioClient } from './StudioClient.ts';
 
 const lost = (error: RpcClientError) => new BackendError({ message: error.message });
+
+/** The profile, the page the deck is on, its layout and connection, and the open panel. */
+export class StudioSnapshot extends Query.StreamService<StudioSnapshot>()('studio/Snapshot', {
+  success: Snapshot,
+  error: BackendError,
+}) {
+  static readonly layer = this.toLayer(
+    Effect.gen(function* () {
+      const client = yield* StudioClient;
+      return () => client.Snapshot().pipe(Stream.mapError(lost));
+    }),
+  );
+}
+
+/** How an operation looks right now, for the editor's previews and the plugin cards. */
+export class StudioFace extends Query.StreamService<StudioFace>()('studio/Face', {
+  args: { operation: Schema.String, input: Schema.Json },
+  success: LiveFace,
+  error: BackendError,
+  idleTimeToLive: '10 seconds',
+}) {
+  static readonly layer = this.toLayer(
+    Effect.gen(function* () {
+      const client = yield* StudioClient;
+      return ({ operation, input }) =>
+        client.Face({ operation, input }).pipe(Stream.mapError(lost));
+    }),
+  );
+}
+
+type Surfaces = Readonly<Record<string, SurfaceChange>>;
+const none: Surfaces = {};
+
+/** The surfaces the engine draws, as it draws them: the live deck mirrors these. */
+export class StudioSurfaces extends Query.StreamService<StudioSurfaces>()('studio/Surfaces', {
+  success: Schema.Record(Schema.String, SurfaceChange),
+  error: BackendError,
+}) {
+  static readonly layer = this.toLayer(
+    Effect.gen(function* () {
+      const client = yield* StudioClient;
+      return () =>
+        client.Surfaces().pipe(
+          Stream.mapError(lost),
+          Stream.scan(
+            () => none,
+            (all: Surfaces, change): Surfaces => {
+              if (change._tag === 'Drawn') return { ...all, [change.surface]: change };
+              const { [change.surface]: _, ...rest } = all;
+              return rest;
+            },
+          ),
+        );
+    }),
+  );
+}
 
 /** Every plugin with its actions and sources, as the engine has them now. */
 export class StudioCatalogue extends Query.StreamService<StudioCatalogue>()('studio/Catalogue', {

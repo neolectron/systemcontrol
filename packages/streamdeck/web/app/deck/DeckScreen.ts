@@ -2,12 +2,13 @@ import { Schema } from 'effect';
 import { AsyncResult } from 'effect/reactivity';
 import { Component, Head, Mount, UiSchema } from 'effect/ui';
 import { Html } from 'effect/ui/html';
-import { DeckView } from '../../../src/deck/DeckView.ts';
-import { DeckSnapshot } from '../../../src/deck/Queries.ts';
+import { StudioSnapshot } from '../../../src/studio/Queries.ts';
 import { geometry } from '../../../src/deck/Geometry.ts';
 import { fit, MeasureRoom, Room } from '../components/Fit.ts';
 import { Icon, Notice } from '../components/ui.ts';
 import { StudioRoute, type DeckMode } from '../routes.ts';
+import { page } from '../../../src/deck/Profile.ts';
+import { DeckMirror } from './DeckMirror.ts';
 import { EditorGrid } from './EditorGrid.ts';
 import { Inspector } from './Inspector.ts';
 import { PagesSidebar } from './PagesSidebar.ts';
@@ -35,7 +36,7 @@ export const DeckScreenNoDeps = Html.component({
   /** The width the deck may take, measured, so it shrinks to fit its column. */
   model: Schema.Struct({ room: Schema.NullOr(Room) }),
   message: DeckScreenMessage,
-  queries: { snapshot: { query: DeckSnapshot, args: () => ({}) } },
+  queries: { snapshot: { query: StudioSnapshot, args: () => ({}) } },
 }).make({
   init: () => ({ room: null }),
   update: { MeasuredRoom: ($, { room }) => $.evolve({ room }) },
@@ -77,7 +78,7 @@ export const DeckScreenNoDeps = Html.component({
           Notice(h, 'danger', 'The deck engine is unreachable. Is systemcontrol running?'),
         // One page for both modes: only the deck in the middle changes, live
         // or editable, at the same place and size.
-        onSuccess: ({ value: { layout } }) =>
+        onSuccess: ({ value: { layout, profile, navigation } }) =>
           h.div.class('editor').children(
             PagesSidebar(h, {}),
             h.div
@@ -89,7 +90,15 @@ export const DeckScreenNoDeps = Html.component({
                   .class(mode === 'use' ? 'deck-live' : 'deck-editing')
                   .style({ zoom: String(fit(model.room, geometry(layout))) })
                   .children(
-                    mode === 'use' ? DeckView(h, {}) : EditorGrid(h, { props: { layout } }),
+                    mode === 'use'
+                      ? DeckMirror(h, {
+                          props: {
+                            layout,
+                            page: page(profile, navigation).id,
+                            zoom: fit(model.room, geometry(layout)),
+                          },
+                        })
+                      : EditorGrid(h, { props: { layout } }),
                   ),
               ),
             Inspector(h, { props: { layout } }),
@@ -99,4 +108,4 @@ export const DeckScreenNoDeps = Html.component({
   },
 });
 
-export const DeckScreen = DeckScreenNoDeps.pipe(Component.provide(DeckSnapshot.layer));
+export const DeckScreen = DeckScreenNoDeps.pipe(Component.provide(StudioSnapshot.layer));

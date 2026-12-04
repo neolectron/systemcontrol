@@ -185,15 +185,12 @@ export const DeckKey = DeckKeyDef.make({
     return h.div
       .attrs({
         'data-surface': `key:${index}`,
-        role: 'button',
-        tabindex: '0',
         'aria-label': merged.face.title ?? `Key ${index + 1}`,
         ...(model.failure !== null ? { title: model.failure } : {}),
       })
       .on('pointerdown', KeyMessage.PressedKey())
       .on('pointerup', KeyMessage.ReleasedKey())
       .on('pointercancel', KeyMessage.CancelledPress())
-      .on('pointerleave', () => (pressed ? KeyMessage.CancelledPress() : undefined))
       .children(
         tile === undefined ? emptyKey(h, width, height) : faceView(h, merged, { width, height }),
       );

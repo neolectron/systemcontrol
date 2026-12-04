@@ -255,6 +255,7 @@ export const faceView = <M>(h: Html.H<M>, look: Look, size: Size) => {
   const gauge = face.gauge;
   const ringSize = Math.round(scale * (size.width > size.height * 1.4 ? 0.7 : 0.6));
   return h.div
+    .attr('data-activity', activity)
     .style({
       width: `${size.width}px`,
       height: `${size.height}px`,

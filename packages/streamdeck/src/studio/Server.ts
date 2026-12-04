@@ -6,6 +6,7 @@ import { HttpRouter, HttpStaticServer } from 'effect/http';
 import { RpcSerialization, RpcServer } from 'effect/rpc';
 import { DeckBackend } from '../deck/DeckBackend.ts';
 import { DeckState } from '../deck/DeckState.ts';
+import { Painter } from '../engine/Painter.ts';
 import { SaveFailed, StudioRpcs } from './StudioRpcs.ts';
 
 export const handlers = StudioRpcs.toLayer(
@@ -13,12 +14,12 @@ export const handlers = StudioRpcs.toLayer(
     const backend = yield* DeckBackend;
     const registry = yield* Registry;
     const state = yield* DeckState;
+    const painter = yield* Painter;
     return {
       Snapshot: () => backend.snapshot.pipe(Stream.orDie),
-      Knobs: () => backend.knobs.pipe(Stream.orDie),
+      Surfaces: () => painter.surfaces,
+      Input: ({ input }) => painter.input(input),
       Face: ({ operation, input }) => backend.face(operation, input).pipe(Stream.orDie),
-      TextWidths: ({ lines }) => backend.textWidths(lines).pipe(Effect.orDie),
-      Panel: ({ operation, input }) => backend.panel(operation, input).pipe(Stream.orDie),
       Watch: ({ id, input }) => registry.watch(id, input),
       Invoke: ({ action, input }) => registry.invoke(action, input),
       Catalogue: () => registry.catalogue,

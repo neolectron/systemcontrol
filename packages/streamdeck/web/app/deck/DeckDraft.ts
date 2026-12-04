@@ -5,7 +5,7 @@ import { Html } from 'effect/ui/html';
 import { ToastProvider } from 'effect/ui/kit';
 import type { Snapshot } from '../../../src/deck/DeckBackend.ts';
 import { Binding, Dial, Profile, Tile } from '../../../src/deck/Profile.ts';
-import { DeckSnapshot } from '../../../src/deck/Queries.ts';
+import { StudioSnapshot } from '../../../src/studio/Queries.ts';
 import { keyCount } from '../../../src/device/Device.ts';
 import { Selection } from '../../../src/studio/Grid.ts';
 import * as Ops from '../../../src/studio/ProfileOps.ts';
@@ -99,7 +99,7 @@ const DeckDraftDef = Html.component({
   message: DeckDraftMessage,
   queries: {
     snapshot: {
-      query: DeckSnapshot,
+      query: StudioSnapshot,
       args: () => ({}),
       onChange: (result) =>
         Option.match(AsyncResult.value(result), {
@@ -273,4 +273,4 @@ export const DeckDraft = DeckDraftDef.make({
  * What the draft runs on. An owner is headless and cannot provide Layers
  * itself, so the component that places it provides these.
  */
-export const DeckDraftLayer = Layer.mergeAll(SaveProfile.layer, DeckSnapshot.layer);
+export const DeckDraftLayer = Layer.mergeAll(SaveProfile.layer, StudioSnapshot.layer);

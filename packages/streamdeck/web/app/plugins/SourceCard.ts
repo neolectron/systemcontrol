@@ -4,9 +4,8 @@ import { Layer, Schema } from 'effect';
 import { AsyncResult } from 'effect/reactivity';
 import { Component, UiSchema } from 'effect/ui';
 import { Html } from 'effect/ui/html';
-import { TileFace } from '../../../src/deck/Queries.ts';
+import { SourceValue, StudioFace } from '../../../src/studio/Queries.ts';
 import { formFields, initial, problems } from '../../../src/studio/Forms.ts';
-import { SourceValue } from '../../../src/studio/Queries.ts';
 import { faceView } from '../../../src/ui/FaceView.ts';
 import { InputForm } from '../components/InputForm.ts';
 import { Button, Icon, operationIcon } from '../components/ui.ts';
@@ -30,7 +29,7 @@ export const SourceCardNoDeps = Html.component({
   message: SourceCardMessage,
   queries: {
     face: {
-      query: TileFace,
+      query: StudioFace,
       args: ({ props, model }) =>
         problems(formFields(props.operation.input), model.input).length > 0
           ? undefined
@@ -132,5 +131,5 @@ export const SourceCardNoDeps = Html.component({
 });
 
 export const SourceCard = SourceCardNoDeps.pipe(
-  Component.provide(Layer.mergeAll(TileFace.layer, SourceValue.layer)),
+  Component.provide(Layer.mergeAll(StudioFace.layer, SourceValue.layer)),
 );

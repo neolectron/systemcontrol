@@ -3,7 +3,7 @@ import { AsyncResult } from 'effect/reactivity';
 import { Component, UiSchema } from 'effect/ui';
 import { Html, HtmlSubscription } from 'effect/ui/html';
 import type { Snapshot } from '../../src/deck/DeckBackend.ts';
-import { DeckSnapshot } from '../../src/deck/Queries.ts';
+import { StudioSnapshot } from '../../src/studio/Queries.ts';
 import { pageName } from '../../src/studio/ProfileOps.ts';
 import { Button, Icon } from './components/ui.ts';
 import { DeckDraft, DeckDraftMessage } from './deck/DeckDraft.ts';
@@ -70,7 +70,7 @@ export const HeaderNoDeps = Html.component({
   model: Schema.Null,
   message: HeaderMessage,
   reads: { draft: DeckDraft },
-  queries: { snapshot: { query: DeckSnapshot, args: () => ({}) } },
+  queries: { snapshot: { query: StudioSnapshot, args: () => ({}) } },
 }).make({
   init: () => null,
   update: {
@@ -167,4 +167,4 @@ export const HeaderNoDeps = Html.component({
   },
 });
 
-export const Header = HeaderNoDeps.pipe(Component.provide(DeckSnapshot.layer));
+export const Header = HeaderNoDeps.pipe(Component.provide(StudioSnapshot.layer));

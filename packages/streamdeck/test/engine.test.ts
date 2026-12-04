@@ -21,9 +21,8 @@ import type { Profile } from '../src/deck/Profile.ts';
 import type { Input } from '../src/device/Device.ts';
 import * as Mock from '../src/device/Mock.ts';
 import { DeckBackend } from '../src/deck/DeckBackend.ts';
-import { DeckHost } from '../src/render/DeckHost.ts';
-import { DeckView } from '../src/deck/DeckView.ts';
-import { Renderer } from 'effect/ui';
+import type { SurfaceNode } from '../src/deck/Surface.ts';
+import { Painter } from '../src/engine/Painter.ts';
 import * as Engine from '../src/engine/Engine.ts';
 
 const Lamp = Source.make('demo.lamp', {
@@ -348,31 +347,6 @@ it.live(
       );
       assert.deepStrictEqual([opened.operation, opened.from, opened.span], ['demo.lamp', 2, 4]);
       yield* registry.invoke('deck.hide-panel', {});
-      // The same tap from the browser's deck view opens it too.
-      const browser = yield* (
-        // fresh: its own host, not the engine's (Layer.build reuses built layers).
-        Layer.build(Layer.fresh(DeckHost.layer))
-      );
-      const host = Context.get(browser, DeckHost);
-      yield* Renderer.mount(DeckView, {}, host.root).pipe(
-        Effect.provideService(DeckBackend, Context.get(context, DeckBackend)),
-        Effect.provide(browser),
-      );
-      yield* eventually(
-        'the browser shows the lamp face on dial 3',
-        Effect.map(host.current, (frames) =>
-          frames.some((frame) => frame.surface === 'dial:3' && frame.html.includes('Lamp'))
-            ? true
-            : undefined,
-        ),
-      );
-      host.fire('dial:3', 'pointerdown', click);
-      host.fire('dial:3', 'pointerup', click);
-      yield* eventually(
-        'the browser tap opens the panel',
-        Effect.map(SubscriptionRef.get(state.panel), (open) => open ?? undefined),
-      );
-      yield* registry.invoke('deck.hide-panel', {});
       // The knob keeps its own press.
       yield* mock.input({ _tag: 'DialDown', dial: 3 });
       yield* mock.input({ _tag: 'DialUp', dial: 3 });
@@ -393,7 +367,38 @@ it.live(
     }).pipe(Effect.scoped),
 );
 
-it.live('works with the deck unplugged: the views, presses from the browser and every action', () =>
+/**
+ * What the Studio sees: the painter's surfaces, kept up to date as they
+ * change, exactly as the Studio's mirror receives them over RPC.
+ */
+const mirrorOf = (painter: Painter['Service']) =>
+  Effect.gen(function* () {
+    const surfaces = yield* Ref.make<Readonly<Record<string, SurfaceNode>>>({});
+    yield* painter.surfaces.pipe(
+      Stream.runForEach((change) =>
+        Ref.update(surfaces, (all) => {
+          if (change._tag === 'Drawn') return { ...all, [change.surface]: change.node };
+          const { [change.surface]: _, ...rest } = all;
+          return rest;
+        }),
+      ),
+      Effect.forkScoped,
+    );
+    /** Every element of a surface, depth first. */
+    const elements = (node: SurfaceNode | undefined): ReadonlyArray<Exclude<SurfaceNode, string>> =>
+      node === undefined || typeof node === 'string'
+        ? []
+        : [node, ...node.children.flatMap(elements)];
+    const text = (node: SurfaceNode | undefined): string =>
+      node === undefined ? '' : typeof node === 'string' ? node : node.children.map(text).join('');
+    return {
+      surface: (name: string) => Effect.map(Ref.get(surfaces), (all) => all[name]),
+      elements,
+      text,
+    };
+  });
+
+it.live('works with the deck unplugged: the Studio mirrors it, presses from it run', () =>
   Effect.gen(function* () {
     const mock = Mock.make();
     yield* mock.unplug;
@@ -408,18 +413,9 @@ it.live('works with the deck unplugged: the views, presses from the browser and 
     const state = Context.get(context, DeckState);
     const registry = Context.get(context, Registry);
     const backend = Context.get(context, DeckBackend);
+    const painter = Context.get(context, Painter);
     yield* state.save(profile);
-    // A second deck view over the same backend, as the browser mounts it.
-    const browser = yield* (
-      // fresh: its own host, not the engine's (Layer.build reuses built layers).
-      Layer.build(Layer.fresh(DeckHost.layer))
-    );
-    const host = Context.get(browser, DeckHost);
-    yield* Renderer.mount(DeckView, {}, host.root).pipe(
-      Effect.provideService(DeckBackend, backend),
-      Effect.provide(browser),
-    );
-    // The web view gets the page with the deck's layout, marked unplugged.
+    const mirror = yield* mirrorOf(painter);
     const snapshot = yield* eventually(
       'a snapshot of the saved page',
       backend.snapshot.pipe(
@@ -430,27 +426,25 @@ it.live('works with the deck unplugged: the views, presses from the browser and 
     );
     assert.strictEqual(snapshot.status._tag, 'Disconnected');
     assert.strictEqual(snapshot.layout.columns, 9);
-    // A click in the browser presses the key; actions run without the device.
     yield* eventually(
-      'key 0 is on screen',
-      Effect.sync(() => (host.names().includes('key:0') ? true : undefined)),
+      'the Studio sees the lamp off on key 0',
+      Effect.map(mirror.surface('key:0'), (node) =>
+        mirror.text(node).includes('Off') ? true : undefined,
+      ),
     );
-    host.fire('key:0', 'pointerdown', {
-      button: 0,
-      x: 0,
-      y: 0,
-      shift: false,
-      ctrl: false,
-      alt: false,
-      meta: false,
-      pointerId: 1,
-      pointerType: 'mouse',
-    });
+    // A click in the Studio is a press as the device reports it.
+    yield* painter.input({ _tag: 'KeyDown', key: 0 });
+    yield* painter.input({ _tag: 'KeyUp', key: 0 });
     yield* eventually(
       'the lamp toggles',
       Effect.map(Ref.get(toggles), (count) => (count === 1 ? true : undefined)),
     );
-    yield* registry.invoke('deck.set-brightness', { percent: 40 });
+    yield* eventually(
+      'the Studio sees the lamp on',
+      Effect.map(mirror.surface('key:0'), (node) =>
+        mirror.text(node).includes('On') ? true : undefined,
+      ),
+    );
     yield* registry.invoke('deck.open-page', { page: 'music' });
     assert.lengthOf(mock.writes, 0);
     // Plugged in, the deck shows the page it is on.
@@ -466,7 +460,7 @@ it.live('works with the deck unplugged: the views, presses from the browser and 
   }).pipe(Effect.scoped),
 );
 
-it.live('the browser’s knobs turn and press with the physical ones', () =>
+it.live('the Studio sees every press, turn and hold the device makes, as it happens', () =>
   Effect.gen(function* () {
     const mock = Mock.make();
     const { layer: plugins } = yield* demo;
@@ -478,50 +472,50 @@ it.live('the browser’s knobs turn and press with the physical ones', () =>
       ),
     );
     yield* Context.get(context, DeckState).save(profile);
-    yield* eventually(
-      'the deck is drawn',
-      Effect.sync(() => (keyWrites(mock, 35) > 0 ? true : undefined)),
-    );
-    // The deck view as the browser mounts it, over the engine's backend.
-    const browser = yield* (
-      // fresh: its own host, not the engine's (Layer.build reuses built layers).
-      Layer.build(Layer.fresh(DeckHost.layer))
-    );
-    const host = Context.get(browser, DeckHost);
-    yield* Renderer.mount(DeckView, {}, host.root).pipe(
-      Effect.provideService(DeckBackend, Context.get(context, DeckBackend)),
-      Effect.provide(browser),
-    );
-    /** The knob's angle and whether it is drawn held down, read from the browser view. */
+    const mirror = yield* mirrorOf(Context.get(context, Painter));
+    const activity = (name: string) =>
+      Effect.map(
+        mirror.surface(name),
+        (node) =>
+          mirror.elements(node).find((element) => element.attrs['data-activity'] !== undefined)
+            ?.attrs['data-activity'],
+      );
+    /** The knob's angle and whether it is drawn held down. */
     const knob = (index: number) =>
-      Effect.map(host.current, (frames) => {
-        const html = frames.find((frame) => frame.surface === `knob:${index}`)?.html ?? '';
-        const angle = /<g[^>]*transform="rotate\((-?\d+) 32 32\)"/.exec(html)?.[1];
+      Effect.map(mirror.surface(`knob:${index}`), (node) => {
+        const all = mirror.elements(node);
+        const rotor = all.find((element) => element.tag === 'g')?.attrs['transform'] ?? '';
+        const angle = /^rotate\((-?\d+) 32 32\)$/.exec(rotor)?.[1];
         return {
           angle: angle === undefined ? undefined : Number(angle),
-          down: html.includes('scale(0.95)'),
+          down: (all.find((element) => element.tag === 'svg')?.attrs['style'] ?? '').includes(
+            'scale(0.95)',
+          ),
         };
       });
-    const until = (
-      what: string,
-      index: number,
-      check: (state: { angle: number | undefined; down: boolean }) => boolean,
-    ) =>
+    const until = <A>(what: string, read: Effect.Effect<A>, check: (value: A) => boolean) =>
       eventually(
         what,
-        Effect.map(knob(index), (state) => (check(state) ? true : undefined)),
+        Effect.map(read, (value) => (check(value) ? true : undefined)),
       );
-    yield* until('knob 1 is drawn at rest', 1, ({ angle, down }) => angle === 0 && !down);
-    // 15° a step, as on the hardware.
+
+    // A key held on the device is drawn held in the Studio until released.
+    yield* until('key 0 is drawn', activity('key:0'), (value) => value === 'idle');
+    yield* mock.input({ _tag: 'KeyDown', key: 0 });
+    yield* until('key 0 is drawn pressed', activity('key:0'), (value) => value === 'pressed');
+    yield* mock.input({ _tag: 'KeyUp', key: 0 });
+    yield* until('key 0 is drawn released', activity('key:0'), (value) => value === 'idle');
+
+    // Knobs: 15° a step, as on the hardware, and held while held.
+    yield* until('knob 1 rests', knob(1), ({ angle, down }) => angle === 0 && !down);
     yield* mock.input({ _tag: 'DialRotate', dial: 1, delta: 3 });
-    yield* until('knob 1 turned 45°', 1, ({ angle }) => angle === 45);
+    yield* until('knob 1 turned 45°', knob(1), ({ angle }) => angle === 45);
     yield* mock.input({ _tag: 'DialRotate', dial: 1, delta: -1 });
-    yield* until('knob 1 turned back to 30°', 1, ({ angle }) => angle === 30);
+    yield* until('knob 1 turned back to 30°', knob(1), ({ angle }) => angle === 30);
     yield* mock.input({ _tag: 'DialDown', dial: 1 });
-    yield* until('knob 1 is held down', 1, ({ down }) => down);
+    yield* until('knob 1 is held down', knob(1), ({ down }) => down);
     yield* mock.input({ _tag: 'DialUp', dial: 1 });
-    yield* until('knob 1 is released', 1, ({ down, angle }) => !down && angle === 30);
-    // Other knobs stay where they were.
+    yield* until('knob 1 is released', knob(1), ({ down, angle }) => !down && angle === 30);
     assert.deepStrictEqual(yield* knob(0), { angle: 0, down: false });
   }).pipe(Effect.scoped),
 );

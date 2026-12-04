@@ -1,8 +1,8 @@
 import type { Face } from '@systemcontrol/core/Face.ts';
 import type { Live } from '@systemcontrol/core/Registry.ts';
-import { Effect, Option, Queue, Schema, Stream } from 'effect';
+import { Effect, Option, Schema, Stream } from 'effect';
 import { AsyncResult } from 'effect/reactivity';
-import { Command, Mount, Subscription, UiSchema } from 'effect/ui';
+import { Command, Subscription, UiSchema } from 'effect/ui';
 import { Html } from 'effect/ui/html';
 import { knobView } from '../ui/Knob.ts';
 import { faceView, overflow, type Activity, type Look } from '../ui/FaceView.ts';
@@ -10,29 +10,22 @@ import { DeckBackend } from './DeckBackend.ts';
 import * as Gesture from './Gesture.ts';
 import { Binding, Dial } from './Profile.ts';
 import { measured, widthArgs } from './Measure.ts';
-import { HardwareKnobs, TextWidths, TileFace } from './Queries.ts';
-import { resting } from './DeckState.ts';
+import { TextWidths, TileFace } from './Queries.ts';
 
 /** Turns closer together than this become one call with their summed delta. */
 export const coalesce = '40 millis';
-/** How far a press must travel before it is a swipe (screen) or a drag-turn (knob). */
+/** How far a touch must travel on the screen to be a swipe, in screen pixels. */
 export const travel = 24;
-/** Pixels of vertical drag per knob step. */
-const dragStep = 12;
-/** Pixels of wheel scroll per knob step: one mouse-wheel notch, like one detent of the knob. */
-const wheelStep = 100;
 
 export const DialMessage = UiSchema.TaggedEnum({
-  PressedKnob: { button: Schema.Int, y: Schema.Number },
-  MovedKnob: { y: Schema.Number },
+  PressedKnob: {},
   ReleasedKnob: {},
   CancelledKnob: {},
   ElapsedKnobHold: {},
   ElapsedKnobDouble: {},
   TurnedDial: { delta: Schema.Int },
   ElapsedTurnWindow: {},
-  PressedScreen: { button: Schema.Int, x: Schema.Number },
-  MovedScreen: { x: Schema.Number },
+  PressedScreen: { x: Schema.Number },
   ReleasedScreen: { x: Schema.Number },
   CancelledScreen: {},
   LongPressedScreen: {},
@@ -124,38 +117,13 @@ export const screenGestures = (dial: Dial | undefined, opens?: Binding): Gesture
   double: dial?.touchDouble,
 });
 
-/** Mouse wheel and trackpad scrolling over the knob, in knob steps (up is positive). */
-const KnobWheel = Mount.makeStream('deck/KnobWheel', {}, (node: HTMLElement) =>
-  Stream.callback<number>((queue) =>
-    Effect.acquireRelease(
-      Effect.sync(() => {
-        let rest = 0;
-        const listener = (event: WheelEvent) => {
-          event.preventDefault();
-          rest -= event.deltaMode === 0 ? event.deltaY : event.deltaY * wheelStep;
-          const steps = Math.trunc(rest / wheelStep);
-          if (steps === 0) return;
-          rest -= steps * wheelStep;
-          Queue.offerUnsafe(queue, steps);
-        };
-        node.addEventListener('wheel', listener, { passive: false });
-        return listener;
-      }),
-      (listener) => Effect.sync(() => node.removeEventListener('wheel', listener)),
-    ),
-  ),
-);
-
 const DialModel = Schema.Struct({
   knob: Gesture.Phase,
   knobPresses: Schema.Int,
-  /** Where a pointer press on the knob started; a drag past `travel` turns it. */
-  knobFrom: Schema.NullOr(Schema.Number),
-  dragging: Schema.Boolean,
   screen: Gesture.Phase,
   screenPresses: Schema.Int,
+  /** Where the touch on the screen started, to tell a swipe from a tap. */
   screenFrom: Schema.NullOr(Schema.Number),
-  swiping: Schema.Boolean,
   /** Rotation not sent yet, and whether it was turned with the knob held down. */
   pending: Schema.Int,
   pushed: Schema.Boolean,
@@ -220,7 +188,6 @@ const DeckDialDef = Html.component({
   message: DialMessage,
   queries: {
     face: { query: TileFace, args: ({ props }) => shown(props.dial) },
-    hardware: { query: HardwareKnobs, args: () => ({}) },
     widths: {
       query: TextWidths,
       args: ({ props, model, queries }) =>
@@ -246,7 +213,12 @@ const flush = (model: Model, dial: Dial | undefined): ReadonlyArray<Binding> => 
 const turned = (model: Model, dial: Dial | undefined, delta: number) => {
   const pushed = Gesture.isDown(model.knob) && dial?.pushTurn !== undefined;
   const binding = pushed ? dial?.pushTurn : dial?.turn;
-  if (binding === undefined) return { model, run: [] as ReadonlyArray<Binding> };
+  // The knob turns on screen even when nothing is bound to the turn.
+  if (binding === undefined)
+    return {
+      model: { ...model, rotation: model.rotation + delta },
+      run: [] as ReadonlyArray<Binding>,
+    };
   const switched = model.pending !== 0 && model.pushed !== pushed;
   const sent = switched ? flush(model, dial) : [];
   const fresh = model.pending === 0 || switched;
@@ -267,12 +239,9 @@ export const DeckDial = DeckDialDef.make({
   init: () => ({
     knob: Gesture.idle,
     knobPresses: 0,
-    knobFrom: null,
-    dragging: false,
     screen: Gesture.idle,
     screenPresses: 0,
     screenFrom: null,
-    swiping: false,
     pending: 0,
     pushed: false,
     bursts: 0,
@@ -283,43 +252,23 @@ export const DeckDial = DeckDialDef.make({
     revealed: false,
   }),
   update: {
-    PressedKnob: ($, { button, y }) => {
-      if (button !== 0) return $.model;
+    PressedKnob: ($) => {
       const step = Gesture.pressed($.model.knob, knobGestures($.props.dial), false);
       return $.evolve({
         touches: (n) => n + 1,
         revealed: true,
         knob: step.phase,
         knobPresses: (n) => n + 1,
-        knobFrom: y,
-        dragging: false,
         failure: null,
       }).run(...run(step.run));
     },
-    MovedKnob: ($, { y }) => {
-      const { knobFrom, dragging } = $.model;
-      if (knobFrom === null) return $.model;
-      const distance = knobFrom - y;
-      if (!dragging && Math.abs(distance) < travel) return $.model;
-      // A drag turns the knob: the press that started it is no longer a press.
-      const cancel = dragging
-        ? { phase: $.model.knob, run: [] }
-        : Gesture.cancelled($.model.knob, knobGestures($.props.dial));
-      const steps = Math.trunc(distance / dragStep);
-      const base: Model = { ...$.model, knob: cancel.phase, dragging: true };
-      const next =
-        steps === 0
-          ? { model: base, run: [] }
-          : turned({ ...base, knobFrom: knobFrom - steps * dragStep }, $.props.dial, steps);
-      return $.set(next.model).run(...run([...cancel.run, ...next.run]));
-    },
     ReleasedKnob: ($) => {
       const step = Gesture.released($.model.knob, knobGestures($.props.dial));
-      return $.evolve({ knob: step.phase, knobFrom: null, dragging: false }).run(...run(step.run));
+      return $.evolve({ knob: step.phase }).run(...run(step.run));
     },
     CancelledKnob: ($) => {
       const step = Gesture.cancelled($.model.knob, knobGestures($.props.dial));
-      return $.evolve({ knob: step.phase, knobFrom: null, dragging: false }).run(...run(step.run));
+      return $.evolve({ knob: step.phase }).run(...run(step.run));
     },
     ElapsedKnobHold: ($) => {
       const step = Gesture.heldLong($.model.knob, knobGestures($.props.dial));
@@ -338,42 +287,34 @@ export const DeckDial = DeckDialDef.make({
     TickedScroll: ($) => $.evolve({ tick: (tick) => tick + 1 }),
     ElapsedReveal: ($) => $.evolve({ revealed: false }),
     ElapsedTurnWindow: ($) => $.evolve({ pending: 0 }).run(...run(flush($.model, $.props.dial))),
-    PressedScreen: ($, { button, x }) => {
-      if (button !== 0) return $.model;
+    PressedScreen: ($, { x }) => {
       // A press on the screen may become a swipe, so even a lone tap waits for the release.
       const step = Gesture.pressed($.model.screen, screenGestures($.props.dial), false);
       return $.evolve({
         screen: step.phase,
         screenPresses: (n) => n + 1,
         screenFrom: x,
-        swiping: false,
         failure: null,
       }).run(...run(step.run));
     },
-    MovedScreen: ($, { x }) =>
-      $.model.screenFrom !== null && !$.model.swiping && Math.abs(x - $.model.screenFrom) >= travel
-        ? $.evolve({ swiping: true })
-        : $.model,
     ReleasedScreen: ($, { x }) => {
       const { screenFrom } = $.model;
       const { dial } = $.props;
       const distance = screenFrom === null ? 0 : x - screenFrom;
       if (Math.abs(distance) >= travel && Gesture.isDown($.model.screen))
-        return $.evolve({ screen: Gesture.idle, screenFrom: null, swiping: false }).run(
+        return $.evolve({ screen: Gesture.idle, screenFrom: null }).run(
           ...run([distance < 0 ? dial?.swipeLeft : dial?.swipeRight]),
         );
       const step = Gesture.released(
         $.model.screen,
         screenGestures(dial, opener($.queries.face, $.props.index, $.props.dials ?? 1)),
       );
-      return $.evolve({ screen: step.phase, screenFrom: null, swiping: false }).run(
-        ...run(step.run),
-      );
+      return $.evolve({ screen: step.phase, screenFrom: null }).run(...run(step.run));
     },
-    CancelledScreen: ($) => $.evolve({ screen: Gesture.idle, screenFrom: null, swiping: false }),
-    // A right-click in the browser; the device reports its own long press.
+    CancelledScreen: ($) => $.evolve({ screen: Gesture.idle, screenFrom: null }),
+    // The device reports a long press itself.
     LongPressedScreen: ($) =>
-      $.evolve({ screen: Gesture.idle, screenFrom: null, swiping: false, failure: null }).run(
+      $.evolve({ screen: Gesture.idle, screenFrom: null, failure: null }).run(
         ...run([$.props.dial?.touchHold]),
       ),
     ElapsedScreenHold: ($) => {
@@ -404,7 +345,6 @@ export const DeckDial = DeckDialDef.make({
         Stream.tick(scrollEvery).pipe(Stream.map(() => DialMessage.TickedScroll())),
       ),
     Gesture.awaitsHold(model.knob, knobGestures(props.dial)) &&
-      !model.dragging &&
       Subscription.make('knob-hold', model.knobPresses, () =>
         Stream.fromEffect(
           Effect.as(Effect.sleep(Gesture.holdAfter), DialMessage.ElapsedKnobHold()),
@@ -417,7 +357,6 @@ export const DeckDial = DeckDialDef.make({
         ),
       ),
     Gesture.awaitsHold(model.screen, screenGestures(props.dial)) &&
-      !model.swiping &&
       Subscription.make('screen-hold', model.screenPresses, () =>
         Stream.fromEffect(
           Effect.as(Effect.sleep(Gesture.holdAfter), DialMessage.ElapsedScreenHold()),
@@ -454,89 +393,47 @@ export const DeckDial = DeckDialDef.make({
       h.queries.widths,
     );
     const name = dial?.label ?? look.face.title ?? `Dial ${index + 1}`;
-    // The physical knob turns and presses this one too, wherever the view runs.
-    const physical =
-      Option.getOrUndefined(AsyncResult.value(h.queries.hardware))?.[index] ?? resting;
-    const knobDown = Gesture.isDown(model.knob) || model.dragging || physical.pressed;
-    const column = String(index + 2);
-    // Its screen segment and its knob go in the deck's dial grid, in its own column.
-    return h.div
-      .class('deck-dial')
-      .style({ display: 'contents' })
-      .children(
-        !covered &&
-          h.div
-            .attrs({
-              'data-surface': `dial:${index}`,
-              role: 'button',
-              'aria-label': `${name} screen: tap, double tap, long press or right-click, swipe left or right`,
-              ...(model.failure !== null ? { title: model.failure } : {}),
-            })
-            .style({ touchAction: 'none', gridRow: '2', gridColumn: column })
-            .on('pointerdown', ({ button, x }) => DialMessage.PressedScreen({ button, x }), {
-              capturePointer: true,
-            })
-            .on('pointermove', ({ x }) =>
-              model.screenFrom === null ? undefined : DialMessage.MovedScreen({ x }),
-            )
-            .on('pointerup', ({ x }) => DialMessage.ReleasedScreen({ x }))
-            .on('pointercancel', DialMessage.CancelledScreen())
-            .on('contextmenu', DialMessage.LongPressedScreen(), { preventDefault: true })
-            .children(
-              faceView(h, { ...look, tick: model.tick, reveal: model.revealed }, { width, height }),
-            ),
+    // The device's input arrives as these events (see Painter.route); the
+    // Studio mirrors the surfaces and sends input the same way.
+    return h.div.children(
+      !covered &&
         h.div
           .attrs({
-            'data-surface': `knob:${index}`,
-            role: 'slider',
-            tabindex: '0',
-            'aria-label': `${name} knob: turn, press, hold, double press, turn while pressed`,
-            'aria-valuetext': look.face.value ?? '',
+            'data-surface': `dial:${index}`,
+            'aria-label': name,
+            ...(model.failure !== null ? { title: model.failure } : {}),
           })
-          .style({
-            gridRow: '5',
-            gridColumn: column,
-            alignSelf: 'center',
-            justifySelf: 'center',
-            width: `${knob}px`,
-            height: `${knob}px`,
-            borderRadius: '50%',
-            touchAction: 'none',
-            cursor: 'grab',
-          })
-          .onMount(KnobWheel({}).pipe(Mount.map((delta) => DialMessage.TurnedDial({ delta }))))
-          .on('pointerdown', ({ button, y }) => DialMessage.PressedKnob({ button, y }), {
-            capturePointer: true,
-          })
-          .on('pointermove', ({ y }) =>
-            model.knobFrom === null ? undefined : DialMessage.MovedKnob({ y }),
-          )
-          .on('pointerup', DialMessage.ReleasedKnob())
-          .on('pointercancel', DialMessage.CancelledKnob())
-          .on(
-            'keydown',
-            ({ key, repeat }) =>
-              key === 'ArrowUp' || key === 'ArrowRight'
-                ? DialMessage.TurnedDial({ delta: 1 })
-                : key === 'ArrowDown' || key === 'ArrowLeft'
-                  ? DialMessage.TurnedDial({ delta: -1 })
-                  : (key === 'Enter' || key === ' ') && !repeat
-                    ? DialMessage.PressedKnob({ button: 0, y: 0 })
-                    : undefined,
-            { preventDefault: true },
-          )
-          .on('keyup', ({ key }) =>
-            key === 'Enter' || key === ' ' ? DialMessage.ReleasedKnob() : undefined,
-          )
+          .on('pointerdown', ({ x }) => DialMessage.PressedScreen({ x }))
+          .on('pointerup', ({ x }) => DialMessage.ReleasedScreen({ x }))
+          .on('pointercancel', DialMessage.CancelledScreen())
+          .on('contextmenu', DialMessage.LongPressedScreen())
           .children(
-            knobView(h, {
-              size: knob,
-              // Its own turns (mouse, keyboard) plus the physical knob's.
-              rotation: model.rotation + physical.rotation,
-              down: knobDown,
-              id: h.id(`knob-${index}`),
-            }),
+            faceView(h, { ...look, tick: model.tick, reveal: model.revealed }, { width, height }),
           ),
-      );
+      h.div
+        .attrs({
+          'data-surface': `knob:${index}`,
+          'aria-label': name,
+          'aria-valuetext': look.face.value ?? '',
+        })
+        .on('pointerdown', DialMessage.PressedKnob())
+        .on('pointerup', DialMessage.ReleasedKnob())
+        .on('pointercancel', DialMessage.CancelledKnob())
+        .on('keydown', ({ key }) =>
+          key === 'ArrowUp'
+            ? DialMessage.TurnedDial({ delta: 1 })
+            : key === 'ArrowDown'
+              ? DialMessage.TurnedDial({ delta: -1 })
+              : undefined,
+        )
+        .children(
+          knobView(h, {
+            size: knob,
+            rotation: model.rotation,
+            down: Gesture.isDown(model.knob),
+            id: `knob-${index}`,
+          }),
+        ),
+    );
   },
 });

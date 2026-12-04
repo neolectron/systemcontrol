@@ -1,6 +1,7 @@
 import { Context, Effect, Layer, PubSub, Stream } from 'effect';
 import { Renderer } from 'effect/ui';
 import { Html } from 'effect/ui/html';
+import type { SurfaceChange, SurfaceNode } from '../deck/Surface.ts';
 
 interface Element {
   readonly tag: string;
@@ -22,9 +23,11 @@ const isElement = (node: Node): node is Element => 'tag' in node;
 /** The attribute that marks an element as a drawable surface: `key:<index>` or `lcd:<x>:<width>`. */
 export const surface = 'data-surface';
 
+/** A surface as the painter rasterises it (`html`) and as the Studio rebuilds it (`node`). */
 export interface Frame {
   readonly surface: string;
   readonly html: string;
+  readonly node: SurfaceNode;
 }
 
 const escape = (text: string) =>
@@ -39,6 +42,11 @@ const serialize = (node: Node): string =>
         .map(([name, value]) => ` ${name}="${escape(value)}"`)
         .join('')}>${node.children.map(serialize).join('')}</${node.tag}>`
     : escape(node.text);
+
+const toSurface = (node: Node): SurfaceNode =>
+  isElement(node)
+    ? { tag: node.tag, attrs: { ...node.attrs }, children: node.children.map(toSurface) }
+    : node.text;
 
 const detach = (node: Node) => {
   const parent = node.parent;
@@ -61,6 +69,8 @@ export class DeckHost extends Context.Service<
     readonly frames: Stream.Stream<Frame>;
     /** Every surface's current HTML, for a full redraw after a replug. */
     readonly current: Effect.Effect<ReadonlyArray<Frame>>;
+    /** Every surface now, then each one drawn or removed: what a mirror of the deck needs. */
+    readonly watch: Stream.Stream<SurfaceChange>;
     /** The surfaces drawn now, such as `key:3`, `dial:1` or `panel:0:4`. */
     readonly names: () => ReadonlyArray<string>;
     /** Fires `event` at a surface; false when nothing handles it. */
@@ -70,6 +80,7 @@ export class DeckHost extends Context.Service<
   static readonly layer = Layer.unwrap(
     Effect.gen(function* () {
       const changes = yield* PubSub.unbounded<Frame>();
+      const mirrored = yield* PubSub.unbounded<SurfaceChange>();
       const root: Element = {
         tag: 'deck',
         attrs: {},
@@ -77,7 +88,7 @@ export class DeckHost extends Context.Service<
         parent: undefined,
         events: undefined,
       };
-      const drawn = new Map<string, string>();
+      const drawn = new Map<string, Frame>();
       const surfaces = (node: Node, found: Array<Element> = []): Array<Element> => {
         if (isElement(node)) {
           if (node.attrs[surface] !== undefined) found.push(node);
@@ -91,11 +102,17 @@ export class DeckHost extends Context.Service<
           const name = element.attrs[surface] as string;
           const html = serialize(element);
           present.add(name);
-          if (drawn.get(name) === html) continue;
-          drawn.set(name, html);
-          PubSub.publishUnsafe(changes, { surface: name, html });
+          if (drawn.get(name)?.html === html) continue;
+          const frame = { surface: name, html, node: toSurface(element) };
+          drawn.set(name, frame);
+          PubSub.publishUnsafe(changes, frame);
+          PubSub.publishUnsafe(mirrored, { _tag: 'Drawn', surface: name, node: frame.node });
         }
-        for (const name of drawn.keys()) if (!present.has(name)) drawn.delete(name);
+        for (const name of drawn.keys())
+          if (!present.has(name)) {
+            drawn.delete(name);
+            PubSub.publishUnsafe(mirrored, { _tag: 'Removed', surface: name });
+          }
       };
       const host: Renderer.Host<Node> = {
         createElement: (tag) => ({
@@ -138,7 +155,22 @@ export class DeckHost extends Context.Service<
       const service: DeckHost['Service'] = {
         root,
         frames: Stream.fromPubSub(changes),
-        current: Effect.sync(() => [...drawn].map(([name, html]) => ({ surface: name, html }))),
+        current: Effect.sync(() => [...drawn.values()]),
+        // Subscribed before the snapshot is read, so no change falls between them.
+        watch: Stream.unwrap(
+          Effect.map(PubSub.subscribe(mirrored), (subscription) =>
+            Stream.concat(
+              Stream.fromIterable(
+                [...drawn.values()].map((frame): SurfaceChange => ({
+                  _tag: 'Drawn',
+                  surface: frame.surface,
+                  node: frame.node,
+                })),
+              ),
+              Stream.fromSubscription(subscription),
+            ),
+          ),
+        ),
         names: () => [...drawn.keys()],
         fire: (name, event, payload = {}) => {
           for (let at: Element | undefined = find(name); at; at = at.parent) {

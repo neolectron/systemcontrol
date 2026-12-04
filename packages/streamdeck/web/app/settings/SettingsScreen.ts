@@ -3,9 +3,8 @@ import { AsyncResult } from 'effect/reactivity';
 import { Command, Component, Head, UiSchema } from 'effect/ui';
 import { Html } from 'effect/ui/html';
 import { ToastProvider } from 'effect/ui/kit';
-import { DeckSnapshot } from '../../../src/deck/Queries.ts';
+import { SourceValue, StudioSnapshot } from '../../../src/studio/Queries.ts';
 import { keyCount } from '../../../src/device/Device.ts';
-import { SourceValue } from '../../../src/studio/Queries.ts';
 import { StudioClient } from '../../../src/studio/StudioClient.ts';
 import { toast } from '../components/Toasts.ts';
 import { Icon, Notice } from '../components/ui.ts';
@@ -58,7 +57,7 @@ export const SettingsScreenNoDeps = Html.component({
   }),
   message: SettingsScreenMessage,
   queries: {
-    snapshot: { query: DeckSnapshot, args: () => ({}) },
+    snapshot: { query: StudioSnapshot, args: () => ({}) },
     brightness: { query: SourceValue, args: () => ({ id: 'deck.brightness', input: {} }) },
   },
 }).make({
@@ -155,5 +154,5 @@ export const SettingsScreenNoDeps = Html.component({
 });
 
 export const SettingsScreen = SettingsScreenNoDeps.pipe(
-  Component.provide(Layer.mergeAll(SetBrightness.layer, DeckSnapshot.layer, SourceValue.layer)),
+  Component.provide(Layer.mergeAll(SetBrightness.layer, StudioSnapshot.layer, SourceValue.layer)),
 );

@@ -10,13 +10,12 @@ const start = (dial: Dial) =>
   Effect.gen(function* () {
     const s = yield* Story.make(DeckDial, props(dial));
     if (shown(dial) !== undefined) s.keepPending('face');
-    s.keepPending('hardware');
     return s;
   });
 const ran = (s: {
   readonly pending: ReadonlyArray<{ readonly command: { readonly args: unknown } }>;
 }) => (s.pending[0]?.command.args as { binding: { action: string; input: unknown } }).binding;
-const pressKnob = DialMessage.PressedKnob({ button: 0, y: 100 });
+const pressKnob = DialMessage.PressedKnob();
 
 describe('DeckDial knob', () => {
   it.effect('coalesces turns into one call, and turns while pressed into a push-turn', () =>
@@ -74,23 +73,6 @@ describe('DeckDial knob', () => {
       s.resolve(RunDialAction, DialMessage.SucceededAction());
     }),
   );
-
-  it.effect('a drag on the knob turns it instead of pressing it', () =>
-    Effect.gen(function* () {
-      const s = yield* start({
-        turn: bind('audio.adjust-volume'),
-        press: bind('audio.toggle-mute'),
-      });
-      s.send(pressKnob)
-        .send(DialMessage.MovedKnob({ y: 90 }))
-        .expectNone();
-      s.send(DialMessage.MovedKnob({ y: 64 }));
-      s.send(DialMessage.ElapsedTurnWindow()).expectExact(RunDialAction);
-      assert.deepStrictEqual(ran(s).input, { target: 'master', delta: 3 });
-      s.resolve(RunDialAction, DialMessage.SucceededAction());
-      s.send(DialMessage.ReleasedKnob()).expectNone();
-    }),
-  );
 });
 
 describe('DeckDial screen', () => {
@@ -104,7 +86,7 @@ describe('DeckDial screen', () => {
         swipeRight: bind('s.right'),
       });
       const tap = (x: number) =>
-        s.send(DialMessage.PressedScreen({ button: 0, x })).send(DialMessage.ReleasedScreen({ x }));
+        s.send(DialMessage.PressedScreen({ x })).send(DialMessage.ReleasedScreen({ x }));
       tap(50).expectNone();
       s.send(DialMessage.ElapsedScreenDouble()).expectExact(RunDialAction);
       assert.strictEqual(ran(s).action, 's.tap');
@@ -115,19 +97,15 @@ describe('DeckDial screen', () => {
       assert.strictEqual(ran(s).action, 's.double');
       s.resolve(RunDialAction, DialMessage.SucceededAction());
 
-      s.send(DialMessage.PressedScreen({ button: 0, x: 150 })).send(
-        DialMessage.MovedScreen({ x: 90 }),
-      );
+      s.send(DialMessage.PressedScreen({ x: 150 }));
       s.send(DialMessage.ReleasedScreen({ x: 20 })).expectExact(RunDialAction);
       assert.strictEqual(ran(s).action, 's.left');
       s.resolve(RunDialAction, DialMessage.SucceededAction());
-      s.send(DialMessage.PressedScreen({ button: 0, x: 20 })).send(
-        DialMessage.ReleasedScreen({ x: 160 }),
-      );
+      s.send(DialMessage.PressedScreen({ x: 20 })).send(DialMessage.ReleasedScreen({ x: 160 }));
       assert.strictEqual(ran(s).action, 's.right');
       s.resolve(RunDialAction, DialMessage.SucceededAction());
 
-      s.send(DialMessage.PressedScreen({ button: 0, x: 50 })).send(DialMessage.ElapsedScreenHold());
+      s.send(DialMessage.PressedScreen({ x: 50 })).send(DialMessage.ElapsedScreenHold());
       assert.strictEqual(ran(s).action, 's.hold');
       s.resolve(RunDialAction, DialMessage.SucceededAction());
       s.send(DialMessage.ReleasedScreen({ x: 50 })).expectNone();
@@ -138,11 +116,10 @@ describe('DeckDial screen', () => {
     }),
   );
 
-  it.effect('a screen tap falls back to the knob press, and ignores other buttons', () =>
+  it.effect('a screen tap falls back to the knob press', () =>
     Effect.gen(function* () {
       const s = yield* start({ press: bind('audio.toggle-mute') });
-      s.send(DialMessage.PressedScreen({ button: 2, x: 10 })).expectNone();
-      s.send(DialMessage.PressedScreen({ button: 0, x: 10 }))
+      s.send(DialMessage.PressedScreen({ x: 10 }))
         .send(DialMessage.ReleasedScreen({ x: 10 }))
         .expectExact(RunDialAction);
       assert.strictEqual(ran(s).action, 'audio.toggle-mute');
@@ -172,9 +149,8 @@ describe('DeckDial mixer slot', () => {
     Effect.gen(function* () {
       const s = yield* Story.make(DeckDial, { ...props(slot), index: 1, dials: 6 });
       s.loaded('face', spotify);
-      s.keepPending('hardware');
       s.keepPending('widths');
-      s.send(DialMessage.PressedScreen({ button: 0, x: 10 }))
+      s.send(DialMessage.PressedScreen({ x: 10 }))
         .send(DialMessage.ReleasedScreen({ x: 10 }))
         .expectExact(RunDialAction);
       assert.deepStrictEqual(ran(s), {
@@ -197,7 +173,6 @@ describe('DeckDial mixer slot', () => {
     Effect.gen(function* () {
       const s = yield* Story.make(DeckDial, { ...props(slot), index: 1, dials: 6 });
       s.loaded('face', spotify);
-      s.keepPending('hardware');
       s.keepPending('widths');
       assert.isFalse(s.model.revealed);
       s.send(DialMessage.TurnedDial({ delta: 1 }));
@@ -213,7 +188,6 @@ describe('DeckDial mixer slot', () => {
     Effect.gen(function* () {
       const s = yield* Story.make(DeckDial, { ...props(slot), index: 1, dials: 6 });
       s.loaded('face', spotify);
-      s.keepPending('hardware');
       // The lines a gauge face draws: the name, then the value inside the ring.
       assert.deepStrictEqual(s.queryInfo.find((query) => query.name === 'widths')?.args, {
         lines: [
