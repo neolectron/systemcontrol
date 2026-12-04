@@ -84,8 +84,8 @@ const knobGestures = (dial: Dial | undefined): Gesture.Gestures => ({
 export const openedSpan = 4;
 
 /**
- * The panel a face opens on a tap, as a `deck.show-panel` binding: it covers
- * `openedSpan` segments from the tapped one, shifted left to fit the strip.
+ * The panel a face opens on a tap, as a `deck.show-panel` binding: it opens
+ * around the tapped segment, over up to `openedSpan` free segments next to it.
  */
 export const opener = (
   face: AsyncResult.AsyncResult<Live<Face>, unknown>,
@@ -101,7 +101,7 @@ export const opener = (
     input: {
       operation: opens.operation,
       input: opens.input,
-      from: Math.max(0, Math.min(index, dials - span)),
+      around: index,
       span,
     },
   };

@@ -3,7 +3,9 @@ import * as Plugin from '@systemcontrol/core/contract/Plugin.ts';
 import * as Source from '@systemcontrol/core/contract/Source.ts';
 import * as Json from '@systemcontrol/core/contract/Json.ts';
 import { Store } from '@systemcontrol/core/store/Store.ts';
-import { Effect, Schema, Stream, SubscriptionRef } from 'effect';
+import { Registry } from '@systemcontrol/core/registry/Registry.ts';
+import { Effect, Option, Schema, Stream, SubscriptionRef } from 'effect';
+import { shown } from '../surfaces/DeckDial.ts';
 import { Deck, Status } from '../device/Deck.ts';
 import { DeckState } from '../profile/DeckState.ts';
 import { page } from '../profile/Profile.ts';
@@ -88,6 +90,10 @@ export const plugin = Plugin.make('deck', {
         span: Schema.optional(Schema.Int.check(Schema.isGreaterThanOrEqualTo(1))).annotate({
           description: 'How many segments it covers; up to the end by default.',
         }),
+        around: Schema.optional(Schema.Int.check(Schema.isGreaterThanOrEqualTo(0))).annotate({
+          description:
+            'Opens from this segment over free ones next to it (right first), never covering a segment that shows something; replaces `from`.',
+        }),
         seconds: Schema.optional(Schema.Int.check(Schema.isGreaterThanOrEqualTo(0))).annotate({
           description:
             'Close it on its own after this many seconds. Without it, it stays open until it is tapped, the page changes or another panel opens.',
@@ -110,11 +116,54 @@ export const plugin = Plugin.make('deck', {
   sources: [CurrentPage, Connection, Brightness],
 });
 
+/**
+ * Where a panel opening from segment `anchor` goes: over the free segments
+ * next to it, to the right first, then to the left, up to `span` wide. It
+ * never covers a segment that shows something but its own.
+ */
+export const place = (anchor: number, span: number, vacant: ReadonlyArray<boolean>) => {
+  let from = anchor;
+  let to = anchor;
+  while (to - from + 1 < span && vacant[to + 1] === true) to++;
+  while (to - from + 1 < span && vacant[from - 1] === true) from--;
+  return { from, span: to - from + 1 };
+};
+
 export const layer = plugin.toLayer(
   Effect.gen(function* () {
     const deck = yield* Deck;
     const state = yield* DeckState;
     const store = yield* Store;
+    const registry = yield* Registry;
+    /** Whether each screen segment of the page shows nothing a panel would hide. */
+    const vacancies = (dials: number) =>
+      Effect.gen(function* () {
+        const current = page(
+          yield* state.profile.get.pipe(Effect.orDie),
+          yield* state.navigation.get.pipe(Effect.orDie),
+        );
+        return yield* Effect.forEach(
+          Array.from({ length: dials }, (_, index) => shown(current.dials[String(index)])),
+          (show) =>
+            show === undefined
+              ? Effect.succeed(true)
+              : registry.face(show.operation, show.input).pipe(
+                  Stream.runHead,
+                  Effect.map(
+                    (live) =>
+                      Option.isSome(live) &&
+                      live.value._tag === 'Ready' &&
+                      live.value.value.vacant === true,
+                  ),
+                  Effect.timeoutOrElse({
+                    duration: '1 second',
+                    orElse: () => Effect.succeed(false),
+                  }),
+                  Effect.orElseSucceed(() => false),
+                ),
+          { concurrency: 'unbounded' },
+        );
+      });
     const settings = store.document('deck/settings', Settings, { default: { brightness: 70 } });
     const setBrightness = (percent: number) =>
       settings.set({ brightness: Math.max(0, Math.min(100, percent)) }).pipe(Effect.orDie);
@@ -147,11 +196,14 @@ export const layer = plugin.toLayer(
       'deck.show-panel': (options) =>
         Effect.gen(function* () {
           const layout = yield* SubscriptionRef.get(deck.layout);
-          const from = Math.min(options.from ?? 0, Math.max(0, layout.dials - 1));
-          const span = Math.max(
-            1,
-            Math.min(options.span ?? layout.dials - from, layout.dials - from),
-          );
+          const placed =
+            options.around !== undefined && options.around < layout.dials
+              ? place(options.around, options.span ?? layout.dials, yield* vacancies(layout.dials))
+              : undefined;
+          const from = placed?.from ?? Math.min(options.from ?? 0, Math.max(0, layout.dials - 1));
+          const span =
+            placed?.span ??
+            Math.max(1, Math.min(options.span ?? layout.dials - from, layout.dials - from));
           const input = options.input ?? {};
           const open = yield* SubscriptionRef.get(state.panel);
           if (

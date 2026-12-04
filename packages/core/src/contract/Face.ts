@@ -39,6 +39,8 @@ export const Face = Schema.Struct({
    * `media.now-playing`. The plugin decides when, the deck where.
    */
   opens: Schema.optional(Schema.Struct({ operation: Schema.String, input: Schema.Json })),
+  /** Nothing to show here, such as an empty mixer slot: a panel may cover it. */
+  vacant: Schema.optional(Schema.Boolean),
   /**
    * A look of the plugin's own, styled by the plugin's `styles`: drawn as
    * `data-look`, inside an element marked with the plugin's id.

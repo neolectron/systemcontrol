@@ -1,4 +1,5 @@
 import { assert, it } from '@effect/vitest';
+import { Store } from '@systemcontrol/core/store/Store.ts';
 import { Effect, Layer } from 'effect';
 import { TestClock } from 'effect/testing';
 import * as AudioPlugin from './plugin.ts';
@@ -21,7 +22,7 @@ it.effect('audio plugin lists streams and drives app and master volume through t
     Effect.gen(function* () {
       const fake = audio();
       const registry = yield* registryOf(
-        AudioPlugin.layer.pipe(Layer.provide([fake.layer, icons])),
+        AudioPlugin.layer.pipe(Layer.provide([fake.layer, icons, Store.layerMemory])),
       );
       const [streams] = yield* first(registry.watch('audio.streams', {}));
       assert.deepStrictEqual(
@@ -68,7 +69,7 @@ it.effect('audio slots keep the mixer order: stable slots, new apps appended, pl
         input(3, 'Discord', [65536]),
       ]);
       const registry = yield* registryOf(
-        AudioPlugin.layer.pipe(Layer.provide([fake.layer, icons])),
+        AudioPlugin.layer.pipe(Layer.provide([fake.layer, icons, Store.layerMemory])),
       );
       const keys = Effect.map(first(registry.watch('audio.streams', {})), ([state]) =>
         state?._tag === 'Ready'
@@ -106,13 +107,52 @@ it.effect('audio slots keep the mixer order: stable slots, new apps appended, pl
       assert.strictEqual(discord.value.image, 'data:image/svg+xml;base64,PHN2Zy8+');
       assert.deepStrictEqual(
         yield* first(registry.face('audio.toggle-mute', { target: 'slot:4' })),
-        [ready({ title: 'No app', tone: 'neutral' as const })],
+        [ready({ title: 'No app', tone: 'neutral' as const, vacant: true })],
       );
       yield* registry.invoke('audio.adjust-volume', { target: 'slot:4', delta: 5 });
       const empty = yield* Effect.flip(
         registry.invoke('audio.set-volume', { target: 'slot:4', volume: 5 }),
       );
       assert.strictEqual((empty.error as { _tag: string })._tag, 'AudioError');
+    }),
+  ),
+);
+
+it.effect('a swipe moves an app in the mixer, the order is saved and an empty slot is vacant', () =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      const fake = audio([
+        input(1, 'Spotify', [13107]),
+        input(2, 'Firefox', [32768]),
+        input(3, 'Discord', [65536]),
+      ]);
+      // One Store for both runs, as the file on disk across a restart.
+      const store = yield* Layer.build(Store.layerMemory);
+      const start = registryOf(
+        AudioPlugin.layer.pipe(Layer.provide([fake.layer, icons, Layer.succeedContext(store)])),
+      );
+      const order = (registry: Effect.Success<typeof start>) =>
+        Effect.map(first(registry.watch('audio.streams', {})), ([state]) =>
+          state?._tag === 'Ready'
+            ? (state.value as ReadonlyArray<{ key: string }>).map(({ key }) => key)
+            : [],
+        );
+      const registry = yield* start;
+      assert.deepStrictEqual(yield* order(registry), ['discord', 'firefox', 'spotify']);
+      // Spotify swiped left, past Firefox; it can't go further than the first slot.
+      yield* registry.invoke('audio.move-slot', { target: 'slot:2', by: -1 });
+      assert.deepStrictEqual(yield* order(registry), ['discord', 'spotify', 'firefox']);
+      yield* registry.invoke('audio.move-slot', { target: 'spotify', by: -5 });
+      assert.deepStrictEqual(yield* order(registry), ['spotify', 'discord', 'firefox']);
+      // The slots follow at once.
+      const [slot0] = yield* first(registry.face('audio.volume', { target: 'slot:0' }));
+      assert.strictEqual(slot0?._tag === 'Ready' && slot0.value.title, 'Spotify');
+      // A restart keeps the order.
+      assert.deepStrictEqual(yield* order(yield* start), ['spotify', 'discord', 'firefox']);
+      // An empty slot says a panel may cover it; an app's slot doesn't.
+      const [empty] = yield* first(registry.face('audio.volume', { target: 'slot:4' }));
+      assert.deepStrictEqual(empty?._tag === 'Ready' && empty.value.vacant, true);
+      assert.isUndefined(slot0?._tag === 'Ready' ? slot0.value.vacant : 'none');
     }),
   ),
 );

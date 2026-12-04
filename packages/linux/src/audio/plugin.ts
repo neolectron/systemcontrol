@@ -2,7 +2,8 @@ import * as Action from '@systemcontrol/core/contract/Action.ts';
 import type { Face } from '@systemcontrol/core/contract/Face.ts';
 import * as Plugin from '@systemcontrol/core/contract/Plugin.ts';
 import * as Source from '@systemcontrol/core/contract/Source.ts';
-import { Effect, Ref, Schema, Stream } from 'effect';
+import { Store } from '@systemcontrol/core/store/Store.ts';
+import { Effect, PubSub, Ref, Schema, Stream } from 'effect';
 import { Base64 } from 'effect/encoding';
 import { DesktopIcons } from '../desktop/icons.ts';
 import { keyForApplication } from '../media/spotify.ts';
@@ -21,8 +22,9 @@ const slotOf = (target: string) => {
 };
 
 /**
- * Mixer order, as the old deck mixer: apps keep the slot they were first given,
- * gaps close up, new apps join at the end and music players stay last.
+ * Mixer order: apps keep their slot, gaps close up, a new app joins before
+ * the music players and a new player at the very end, so Spotify sits next
+ * to the free slots its panel opens over. `audio.move-slot` reorders it.
  */
 const last = (key: string) => keyForApplication(key) !== undefined;
 const resolve = (target: string, keys: ReadonlyArray<string>) => {
@@ -35,9 +37,29 @@ export const assign = (
 ): ReadonlyArray<string> => {
   const present = new Set(applications.map(({ key }) => key));
   const keys = previous.filter((key) => present.has(key));
-  for (const { key } of applications) if (!keys.includes(key)) keys.push(key);
-  return [...keys.filter((key) => !last(key)), ...keys.filter(last)];
+  for (const { key } of applications) {
+    if (keys.includes(key)) continue;
+    if (last(key)) keys.push(key);
+    else {
+      // Before the players at the end.
+      let at = keys.length;
+      while (at > 0 && last(keys[at - 1] ?? '')) at--;
+      keys.splice(at, 0, key);
+    }
+  }
+  return keys;
 };
+
+/** The order with `key` moved `by` places, kept inside the apps present. */
+export const move = (keys: ReadonlyArray<string>, key: string, by: number) => {
+  const from = keys.indexOf(key);
+  if (from < 0) return keys;
+  const to = Math.max(0, Math.min(keys.length - 1, from + by));
+  const rest = keys.filter((each) => each !== key);
+  return [...rest.slice(0, to), key, ...rest.slice(to)];
+};
+/** Where the mixer order is saved, so a restart keeps it. */
+const orderKey = 'plugins/audio/order';
 const TargetInput = Schema.Struct({ target: Target });
 /** Icon theme names for apps whose audio key differs from their icon. */
 const aliases: Readonly<Record<string, ReadonlyArray<string>>> = {
@@ -151,7 +173,7 @@ const Volume = Source.make('audio.volume', {
       ? levelFace(level)
       : slotOf(target) === undefined
         ? { icon: 'volume-x', title: target, value: 'Silent', tone: 'neutral' }
-        : { title: 'No app', tone: 'neutral' },
+        : { title: 'No app', tone: 'neutral', vacant: true },
 });
 
 const feedback = ({ target }: { readonly target: string }) => Source.ref(Volume, { target });
@@ -183,6 +205,14 @@ const SetMute = Action.make('audio.set-mute', {
   icon: 'volume-x',
   feedback,
 });
+const MoveSlot = Action.make('audio.move-slot', {
+  title: 'Move in the mixer',
+  description:
+    'Moves an application left (negative) or right (positive) in the mixer order, which "slot:<n>" targets follow. The order is saved.',
+  input: Schema.Struct({ target: Target, by: Schema.Int }),
+  error: AudioError,
+  icon: 'arrow-left-right',
+});
 const ToggleMute = Action.make('audio.toggle-mute', {
   title: 'Toggle mute',
   description: 'Mutes or unmutes the master output or an application.',
@@ -196,7 +226,7 @@ export const plugin = Plugin.make('audio', {
   title: 'Audio',
   description: 'Master and per-application volume through PipeWire.',
   icon: 'volume-2',
-  actions: [SetVolume, AdjustVolume, SetMute, ToggleMute],
+  actions: [SetVolume, AdjustVolume, SetMute, ToggleMute, MoveSlot],
   sources: [Streams, OutputSource, Volume],
 });
 
@@ -204,10 +234,18 @@ export const layer = plugin.toLayer(
   Effect.gen(function* () {
     const audio = yield* Audio;
     const icons = yield* DesktopIcons;
-    const order = yield* Ref.make<ReadonlyArray<string>>([]);
+    const saved = (yield* Store).document(orderKey, Schema.Array(Schema.String), { default: [] });
+    const order = yield* Ref.make<ReadonlyArray<string>>(
+      yield* saved.get.pipe(Effect.orElseSucceed(() => [])),
+    );
+    /** Order changes reach the faces at once, not at the next poll. */
+    const reordered = yield* PubSub.unbounded<void>();
     const ordered = (state: AudioState) =>
       Ref.updateAndGet(order, (previous) => assign(previous, state.applications));
     const states = State.values(audio.observe).pipe(
+      Stream.switchMap((state) =>
+        Stream.concat(Stream.succeed(state), Stream.fromPubSub(reordered).pipe(Stream.as(state))),
+      ),
       Stream.mapEffect((state) => Effect.map(ordered(state), (keys) => ({ state, keys }))),
     );
     const appKey = (target: string) =>
@@ -247,6 +285,19 @@ export const layer = plugin.toLayer(
           ? audio.setMasterMuted(muted)
           : Effect.flatMap(appKey(target), (app) => audio.setMuted(app, muted)),
       'audio.toggle-mute': ({ target }) => change(target, 0, 1),
+      'audio.move-slot': ({ target, by }) =>
+        Effect.gen(function* () {
+          const key = yield* appKey(target);
+          const keys = yield* Ref.updateAndGet(order, (current) => move(current, key, by));
+          yield* saved
+            .set(keys)
+            .pipe(
+              Effect.mapError(
+                (error) => new AudioError({ operation: 'move-slot', message: error.message }),
+              ),
+            );
+          yield* PubSub.publish(reordered, undefined);
+        }),
       'audio.streams': () =>
         states.pipe(
           Stream.map(({ state, keys }) =>

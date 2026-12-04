@@ -158,7 +158,7 @@ describe('DeckDial mixer slot', () => {
         input: {
           operation: 'media.now-playing',
           input: { player: 'spotify' },
-          from: 1,
+          around: 1,
           span: 4,
         },
       });
