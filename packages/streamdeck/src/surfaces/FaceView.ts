@@ -192,6 +192,20 @@ const line = <M>(
  */
 export const faceView = <M>(h: Html.H<M>, look: Look, size: Size) => {
   const { face, activity } = look;
+  // Nothing to show (an empty mixer slot): the screen stays dark there.
+  if (face.vacant === true && look.note === undefined)
+    return h.div
+      .class('deck-face')
+      .attrs({
+        'data-vacant': '',
+        'data-activity': activity,
+        style: vars({
+          w: size.width,
+          h: size.height,
+          s: String(Math.min(size.width, size.height)),
+        }),
+      })
+      .children();
   const scale = Math.min(size.width, size.height);
   const title = face.title ?? '';
   const value = look.note ?? face.value;
