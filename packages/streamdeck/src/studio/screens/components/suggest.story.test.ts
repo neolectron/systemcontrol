@@ -53,14 +53,21 @@ describe('suggested fields', () => {
       });
       s.loaded('suggestions', { _tag: 'Ready', value: suggestions });
       // Opened, it lists everything; typing makes the text filter it.
-      s.send(SuggestFieldMessage.RequestedOpen());
+      s.send(SuggestFieldMessage.RequestedOpen({ typed: false }));
       assert.isFalse(s.model.filtering);
       s.send(SuggestFieldMessage.Updated({ text: 'syncthing.service' })).emitted(
         SuggestFieldEvents.Changed({ text: 'syncthing.service', fill: { scope: 'user' } }),
       );
       assert.isTrue(s.model.filtering);
-      s.send(SuggestFieldMessage.RequestedClose()).send(SuggestFieldMessage.RequestedOpen());
+      s.send(SuggestFieldMessage.RequestedClose()).send(
+        SuggestFieldMessage.RequestedOpen({ typed: false }),
+      );
       assert.isFalse(s.model.filtering);
+      // Typing into the closed field opens it already filtering.
+      s.send(SuggestFieldMessage.RequestedClose()).send(
+        SuggestFieldMessage.RequestedOpen({ typed: true }),
+      );
+      assert.isTrue(s.model.filtering);
       s.send(SuggestFieldMessage.Updated({ text: 'my-own.service' })).emitted(
         SuggestFieldEvents.Changed({ text: 'my-own.service', fill: null }),
       );

@@ -8,7 +8,8 @@ import { SourceValue } from '../../rpc/Queries.ts';
 import { Icon } from './ui.ts';
 
 export const SuggestFieldMessage = UiSchema.TaggedEnum({
-  RequestedOpen: {},
+  /** Opened by typing (`typed`) filters at once; by a click or the chevron, it lists everything. */
+  RequestedOpen: { typed: Schema.Boolean },
   RequestedClose: {},
   Updated: { text: Schema.String },
 });
@@ -59,7 +60,7 @@ export const SuggestFieldNoDeps = Html.component({
 }).make({
   init: () => ({ open: false, filtering: false }),
   update: {
-    RequestedOpen: ($) => $.evolve({ open: true, filtering: false }),
+    RequestedOpen: ($, { typed }) => $.evolve({ open: true, filtering: typed }),
     RequestedClose: ($) => $.evolve({ open: false, filtering: false }),
     Updated: ($, { text }) => {
       const picked = suggestionsOf($.queries.suggestions).find((each) => each.value === text);
@@ -83,7 +84,8 @@ export const SuggestFieldNoDeps = Html.component({
         openOnInputClick: true,
       },
       onEmit: {
-        RequestedOpen: () => SuggestFieldMessage.RequestedOpen(),
+        RequestedOpen: ({ reason }) =>
+          SuggestFieldMessage.RequestedOpen({ typed: reason === 'input-change' }),
         RequestedClose: () => SuggestFieldMessage.RequestedClose(),
         Updated: ({ value: text }) => SuggestFieldMessage.Updated({ text }),
         Highlighted: () => undefined,
