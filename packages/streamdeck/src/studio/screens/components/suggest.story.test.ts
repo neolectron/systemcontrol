@@ -10,7 +10,10 @@ const Services = { id: 'units.services' };
 const document = Schema.toJsonSchemaDocument(
   Schema.Struct({
     scope: Schema.Literals(['system', 'user']),
-    unit: Schema.String.annotate({ [Suggest.keyword]: { source: Services.id, input: {} } }),
+    // Checked, like a unit name: the keyword then sits in an `allOf` part.
+    unit: Schema.String.check(Schema.isMinLength(1)).annotate({
+      [Suggest.keyword]: { source: Services.id, input: {} },
+    }),
   }),
   { includeAnnotationKey: (key) => key === Suggest.keyword },
 ) as unknown as Schema.Json;

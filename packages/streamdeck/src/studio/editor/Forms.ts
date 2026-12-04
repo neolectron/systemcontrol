@@ -92,9 +92,13 @@ const pick = (schema: JsonObject) =>
   );
 
 /** The editable fields of an input document, leaving out `omit` (such as a dial's `delta`). */
-/** A field's suggestion source, from the `x-suggest` keyword a plugin set. */
-const suggestOf = (value: unknown) => {
-  const declared = record(value);
+/**
+ * A field's suggestion source, from the `x-suggest` keyword a plugin set. On
+ * a string with checks (a pattern, say) it sits in one of its `allOf` parts.
+ */
+const suggestOf = (schema: JsonObject) => {
+  const parts = [schema, ...(Array.isArray(schema['allOf']) ? schema['allOf'].map(record) : [])];
+  const declared = record(parts.find((part) => part[keyword] !== undefined)?.[keyword]);
   return Predicate.isString(declared['source'])
     ? { source: declared['source'], input: (declared['input'] ?? {}) as Schema.Json }
     : undefined;
@@ -143,7 +147,7 @@ export const formFields = (
           kind: 'text',
           minLength: number(schema['minLength']),
           maxLength: number(schema['maxLength']),
-          suggest: suggestOf(schema[keyword]),
+          suggest: suggestOf(schema),
         };
       case 'number':
       case 'integer':
