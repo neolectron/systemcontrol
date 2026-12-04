@@ -1,7 +1,7 @@
 import { assert, describe, it } from '@effect/vitest';
 import { Effect } from 'effect';
 import { Story } from 'effect/ui/testing';
-import { DeckDial, DialMessage, RunDialAction, shown } from './DeckDial.ts';
+import { DeckDial, DialEvents, DialMessage, RunDialAction, shown } from './DeckDial.ts';
 import type { Dial } from '../profile/Profile.ts';
 
 const bind = (action: string) => ({ action, input: { target: 'master' } });
@@ -25,7 +25,9 @@ describe('DeckDial knob', () => {
         pushTurn: bind('media.seek'),
         press: bind('audio.toggle-mute'),
       });
-      s.send(DialMessage.TurnedDial({ delta: 2 })).send(DialMessage.TurnedDial({ delta: 1 }));
+      s.send(DialMessage.TurnedDial({ delta: 2 }))
+        .emitted(DialEvents.Revealed({ on: true }))
+        .send(DialMessage.TurnedDial({ delta: 1 }));
       s.send(DialMessage.ElapsedTurnWindow()).expectExact(RunDialAction);
       assert.deepStrictEqual(ran(s), {
         action: 'audio.adjust-volume',
@@ -175,11 +177,12 @@ describe('DeckDial mixer slot', () => {
       s.loaded('face', spotify);
       s.keepPending('widths');
       assert.isFalse(s.model.revealed);
-      s.send(DialMessage.TurnedDial({ delta: 1 }));
+      // The deck hears when the value shows and when it goes, once each, so a panel over the dial can show it too.
+      s.send(DialMessage.TurnedDial({ delta: 1 })).emitted(DialEvents.Revealed({ on: true }));
       assert.isTrue(s.model.revealed);
       s.send(DialMessage.ElapsedTurnWindow()).expectExact(RunDialAction);
       s.resolve(RunDialAction, DialMessage.SucceededAction());
-      s.send(DialMessage.ElapsedReveal());
+      s.send(DialMessage.ElapsedReveal()).emitted(DialEvents.Revealed({ on: false }));
       assert.isFalse(s.model.revealed);
     }),
   );

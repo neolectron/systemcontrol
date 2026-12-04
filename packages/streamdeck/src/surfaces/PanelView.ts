@@ -1,6 +1,6 @@
-import type { Panel } from '@systemcontrol/core/contract/Face.ts';
+import type { Face, Panel } from '@systemcontrol/core/contract/Face.ts';
 import type { Html } from 'effect/ui/html';
-import { vars } from './FaceView.ts';
+import { ring, vars } from './FaceView.ts';
 import { icon } from './Icon.ts';
 
 const clip = (text: string, length: number) =>
@@ -19,12 +19,27 @@ export const panelView = <M>(
   panel: Panel,
   size: { readonly width: number; readonly height: number },
   note?: string,
+  /** A knob under the panel is turning: its gauge, over the picture, with its value. */
+  turning?: Face,
 ) => {
   const pad = Math.round(size.height * 0.1);
   const picture = size.height - 2 * pad;
   const text = size.width - picture - 3 * pad;
   const title = Math.round(size.height * 0.24);
   const line = Math.round(size.height * 0.16);
+  const gauge =
+    turning?.gauge !== undefined &&
+    h.div
+      .class('deck-panel-gauge')
+      .attr('style', vars({ d: Math.round(picture * 0.86) }))
+      .children(
+        ring(h, turning.gauge, Math.round(picture * 0.86), turning.tone === 'danger'),
+        turning.value !== undefined &&
+          h.span
+            .class('deck-panel-gauge-value')
+            .attr('style', vars({ size: Math.round(picture * 0.2) }))
+            .children(turning.value),
+      );
   return h.div
     .class('deck-panel')
     .attrs({
@@ -45,10 +60,10 @@ export const panelView = <M>(
         ? h.div
             .class('deck-panel-art')
             .attr('style', `background-image:url(${panel.art})`)
-            .children()
+            .children(gauge)
         : h.div
             .class('deck-panel-icon')
-            .children(icon(h, panel.icon ?? 'circle-dot', Math.round(picture * 0.55))),
+            .children(gauge || icon(h, panel.icon ?? 'circle-dot', Math.round(picture * 0.55))),
       h.div
         .class('deck-panel-text')
         .children(

@@ -38,6 +38,9 @@ export const DialMessage = UiSchema.TaggedEnum({
   TickedScroll: {},
   ElapsedReveal: {},
 });
+
+/** What a dial tells the deck: its value is shown while its knob turns, then not. */
+export const DialEvents = UiSchema.TaggedEnum({ Revealed: { on: Schema.Boolean } });
 export type DialMessage = typeof DialMessage.Type;
 
 export class RunDialAction extends Command.Service<RunDialAction>()('deck/RunDialAction', {
@@ -187,6 +190,7 @@ const DeckDialDef = Html.component({
   }),
   model: DialModel,
   message: DialMessage,
+  events: DialEvents,
   queries: {
     face: { query: TileFace, args: ({ props }) => shown(props.dial) },
     widths: {
@@ -281,12 +285,15 @@ export const DeckDial = DeckDialDef.make({
     },
     TurnedDial: ($, { delta }) => {
       const next = turned($.model, $.props.dial, delta);
-      return $.set({ ...next.model, touches: next.model.touches + 1, revealed: true }).run(
-        ...run(next.run),
-      );
+      const turnedNow = $.set({
+        ...next.model,
+        touches: next.model.touches + 1,
+        revealed: true,
+      }).run(...run(next.run));
+      return $.model.revealed ? turnedNow : turnedNow.emit(DialEvents.Revealed({ on: true }));
     },
     TickedScroll: ($) => $.evolve({ tick: (tick) => tick + 1 }),
-    ElapsedReveal: ($) => $.evolve({ revealed: false }),
+    ElapsedReveal: ($) => $.evolve({ revealed: false }).emit(DialEvents.Revealed({ on: false })),
     ElapsedTurnWindow: ($) => $.evolve({ pending: 0 }).run(...run(flush($.model, $.props.dial))),
     PressedScreen: ($, { x }) => {
       // A press on the screen may become a swipe, so even a lone tap waits for the release.

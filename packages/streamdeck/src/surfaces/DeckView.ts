@@ -1,13 +1,13 @@
 import { Layer, Schema } from 'effect';
 import { AsyncResult } from 'effect/reactivity';
-import { Component } from 'effect/ui';
+import { Component, UiSchema } from 'effect/ui';
 import { Html } from 'effect/ui/html';
 import { keyCount } from '../device/Device.ts';
-import { DeckDial, RunDialAction } from './DeckDial.ts';
+import { DeckDial, RunDialAction, shown } from './DeckDial.ts';
 import { DeckKey, RunKeyAction } from './DeckKey.ts';
 import { ClosePanel, DeckPanel } from './DeckPanel.ts';
 import { geometry } from './Geometry.ts';
-import { page } from '../profile/Profile.ts';
+import { page, type Dial } from '../profile/Profile.ts';
 import { DeckSnapshot, PanelView, TextWidths, TileFace } from './Queries.ts';
 
 /**
@@ -15,15 +15,34 @@ import { DeckSnapshot, PanelView, TextWidths, TileFace } from './Queries.ts';
  * and open panel. The engine mounts it once, on DeckHost; the device shows its
  * surfaces and the Studio mirrors them, so both show the same state.
  */
+const DeckViewMessage = UiSchema.TaggedEnum({
+  RevealedDial: { index: Schema.Int, on: Schema.Boolean },
+});
+
+/** What the turning dial shows, when the panel covers it: the panel draws its gauge. */
+export const turningUnder = (
+  panel: { readonly from: number; readonly span: number },
+  revealed: number | null,
+  dials: Readonly<Record<string, Dial>>,
+) => {
+  if (revealed === null || revealed < panel.from || revealed >= panel.from + panel.span) return {};
+  const turning = shown(dials[String(revealed)]);
+  return turning === undefined ? {} : { turning };
+};
+
 export const DeckViewNoDeps = Html.component({
   name: 'DeckView',
-  model: Schema.Struct({}),
-  message: Schema.Never,
+  /** The dial whose knob is turning, so a panel over it can show its value. */
+  model: Schema.Struct({ revealed: Schema.NullOr(Schema.Int) }),
+  message: DeckViewMessage,
   queries: { snapshot: { query: DeckSnapshot, args: () => ({}) } },
 }).make({
-  init: () => ({}),
-  update: ($) => $.model,
-  view: (h) =>
+  init: () => ({ revealed: null }),
+  update: {
+    RevealedDial: ($, { index, on }) =>
+      $.evolve({ revealed: (revealed) => (on ? index : revealed === index ? null : revealed) }),
+  },
+  view: (h, model) =>
     AsyncResult.match(h.queries.snapshot, {
       onInitial: () => h.div.children(),
       onFailure: () => h.div.children(),
@@ -49,12 +68,18 @@ export const DeckViewNoDeps = Html.component({
             panel !== null &&
             DeckPanel(h, {
               key: `panel:${panel.id}`,
-              props: { panel, width: panel.span * g.segment, height: lcd.height },
+              props: {
+                panel,
+                width: panel.span * g.segment,
+                height: lcd.height,
+                ...turningUnder(panel, model.revealed, current.dials),
+              },
             }),
           lcd !== null &&
             Array.from({ length: layout.dials }, (_, index) =>
               DeckDial(h, {
                 key: `${current.id}:${index}`,
+                onEmit: { Revealed: ({ on }) => DeckViewMessage.RevealedDial({ index, on }) },
                 props: {
                   index,
                   ...(current.dials[index] ? { dial: current.dials[index] } : {}),

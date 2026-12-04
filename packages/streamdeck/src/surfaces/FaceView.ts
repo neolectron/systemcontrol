@@ -107,7 +107,7 @@ const arc = (c: number, r: number, from: number, to: number) =>
   `M ${point(c, r, from)} A ${r} ${r} 0 ${sweep * (to - from) > 180 ? 1 : 0} 1 ${point(c, r, to)}`;
 
 /** A level as a ring: green to its mark, then warming up to red; a tick at the mark. */
-const ring = <M>(
+export const ring = <M>(
   h: Html.H<M>,
   gauge: NonNullable<Face['gauge']>,
   diameter: number,

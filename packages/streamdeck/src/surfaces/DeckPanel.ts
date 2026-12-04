@@ -1,4 +1,4 @@
-import { Effect, Schema } from 'effect';
+import { Effect, Option, Schema } from 'effect';
 import { AsyncResult } from 'effect/reactivity';
 import { Command, UiSchema } from 'effect/ui';
 import { Html } from 'effect/ui/html';
@@ -6,7 +6,8 @@ import { pluginOf } from './Surface.ts';
 import { panelView } from './PanelView.ts';
 import { DeckBackend } from './DeckBackend.ts';
 import { OpenPanel } from '../profile/DeckState.ts';
-import { PanelView } from './Queries.ts';
+import { PanelView, TileFace } from './Queries.ts';
+import { Show } from '../profile/Profile.ts';
 
 export const PanelMessage = UiSchema.TaggedEnum({
   TappedPanel: {},
@@ -34,7 +35,13 @@ export class ClosePanel extends Command.Service<ClosePanel>()('deck/ClosePanel',
  */
 export const DeckPanel = Html.component({
   name: 'DeckPanel',
-  props: Schema.Struct({ panel: OpenPanel, width: Schema.Int, height: Schema.Int }),
+  props: Schema.Struct({
+    panel: OpenPanel,
+    width: Schema.Int,
+    height: Schema.Int,
+    /** What a knob turning under the panel shows, such as the volume it changes. */
+    turning: Schema.optional(Show),
+  }),
   model: Schema.Null,
   message: PanelMessage,
   queries: {
@@ -42,6 +49,7 @@ export const DeckPanel = Html.component({
       query: PanelView,
       args: ({ props }) => ({ operation: props.panel.operation, input: props.panel.input }),
     },
+    turning: { query: TileFace, args: ({ props }) => props.turning },
   },
 }).make({
   init: () => null,
@@ -52,6 +60,9 @@ export const DeckPanel = Html.component({
   view: (h) => {
     const { panel, width, height } = h.props;
     const size = { width, height };
+    const live = Option.getOrUndefined(AsyncResult.value(h.queries.turning));
+    const turning =
+      h.props.turning !== undefined && live?._tag === 'Ready' ? live.value : undefined;
     return h.div
       .attrs({
         'data-surface': `panel:${panel.from}:${panel.span}`,
@@ -66,7 +77,7 @@ export const DeckPanel = Html.component({
           onFailure: () => panelView(h, { title: 'Offline', icon: 'unplug' }, size),
           onSuccess: ({ value }) =>
             value._tag === 'Ready'
-              ? panelView(h, value.value, size)
+              ? panelView(h, value.value, size, undefined, turning)
               : panelView(h, { title: 'Unavailable', icon: 'circle-alert' }, size, value.message),
         }),
       );

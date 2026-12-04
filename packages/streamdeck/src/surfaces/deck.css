@@ -278,6 +278,31 @@
   background-size: cover;
   background-position: center;
 }
+/* While a knob under the panel turns: its gauge over the picture, as on its own segment. */
+.deck-panel-art,
+.deck-panel-icon {
+  position: relative;
+}
+.deck-panel-gauge {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background-color: rgb(10 12 17 / 78%);
+  border-radius: 6px;
+}
+.deck-panel-gauge .deck-face-ring-track {
+  position: absolute;
+  left: calc((var(--picture) - var(--d)) / 2);
+  top: calc((var(--picture) - var(--d)) / 2);
+}
+.deck-panel-gauge-value {
+  font-size: var(--size);
+  font-weight: 700;
+  white-space: nowrap;
+  color: var(--text);
+}
 .deck-panel-icon {
   display: flex;
   align-items: center;

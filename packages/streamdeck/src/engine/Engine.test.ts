@@ -39,6 +39,18 @@ const Lamp = Source.make('demo.lamp', {
     ...(on ? { look: 'lit' } : {}),
   }),
 });
+/** A level with a gauge, like a volume. */
+const Level = Source.make('demo.level', {
+  title: 'Level',
+  description: 'A level.',
+  value: Schema.Int,
+  present: (level) => ({
+    icon: 'volume-2',
+    title: 'Level',
+    value: `${level} %`,
+    gauge: { value: level / 200, mark: 0.5 },
+  }),
+});
 const Demo = Plugin.make('demo', {
   title: 'Demo',
   description: 'A lamp to toggle.',
@@ -57,7 +69,7 @@ const Demo = Plugin.make('demo', {
       input: Schema.Struct({ gesture: Schema.String, delta: Schema.optional(Schema.Int) }),
     }),
   ],
-  sources: [Lamp],
+  sources: [Lamp, Level],
   presets: [
     Preset.make('demo.lamp-key', {
       title: 'Lamp switch',
@@ -103,6 +115,7 @@ const demo = Effect.gen(function* () {
         ),
       'demo.note': ({ gesture }) => Ref.update(notes, (all) => [...all, gesture]),
       'demo.lamp': () => SubscriptionRef.changes(lamp),
+      'demo.level': () => Stream.succeed(40),
     }),
   );
   return { layer, toggles, notes };
@@ -707,4 +720,62 @@ it.live('a strip preset fills every dial of its page; a dial set on the page ove
     );
     assert.notInclude(yield* Ref.get(notes), 'hi 1');
   }).pipe(Effect.scoped),
+);
+
+it.live(
+  'a knob turned under a panel shows its value on the panel, as on its own segment',
+  () =>
+    Effect.gen(function* () {
+      const mock = Mock.make();
+      const { layer: plugins } = yield* demo;
+      const context = yield* Layer.build(
+        Engine.layer({ scan: '10 millis' }).pipe(
+          Layer.provideMerge(plugins),
+          Layer.provideMerge(Registry.layer),
+          Layer.provide([mock.layer, Store.layerMemory, NodeServices.layer]),
+        ),
+      );
+      const state = Context.get(context, DeckState);
+      const registry = Context.get(context, Registry);
+      const mirror = yield* mirrorOf(Context.get(context, Painter));
+      yield* state.save({
+        home: 'home',
+        pages: [
+          {
+            id: 'home',
+            name: 'Home',
+            keys: {},
+            dials: {
+              '2': { turn: note('turned'), show: { operation: 'demo.level', input: {} } },
+              '5': { turn: note('outside'), show: { operation: 'demo.level', input: {} } },
+            },
+          },
+        ],
+      });
+      yield* registry.invoke('deck.show-panel', {
+        operation: 'demo.lamp',
+        from: 1,
+        span: 4,
+        seconds: 0,
+      });
+      const panelText = Effect.map(mirror.surface('panel:1:4'), mirror.text);
+      yield* eventually(
+        'the panel is open',
+        Effect.map(panelText, (t) => (t.includes('Lamp') ? true : undefined)),
+      );
+      // A knob outside the panel shows on its own segment, not on the panel.
+      yield* mock.input({ _tag: 'DialRotate', dial: 5, delta: 1 });
+      yield* Effect.sleep('150 millis');
+      assert.notInclude(yield* panelText, '40 %');
+      yield* mock.input({ _tag: 'DialRotate', dial: 2, delta: 1 });
+      yield* eventually(
+        'the panel shows the turning knob’s value',
+        Effect.map(panelText, (t) => (t.includes('40 %') ? true : undefined)),
+      );
+      yield* eventually(
+        'and lets it go once the knob rests',
+        Effect.map(panelText, (t) => (t.includes('40 %') ? undefined : true)),
+      );
+    }).pipe(Effect.scoped),
+  20_000,
 );
