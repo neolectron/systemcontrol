@@ -1,6 +1,6 @@
 import { assert, describe, it } from '@effect/vitest';
 import { Schema } from 'effect';
-import { searchOperations, searchPlugins } from './Catalogue.ts';
+import { hueOf, searchOperations, searchPlugins } from './Catalogue.ts';
 import { formFields, initial, parseJson, problems, put, withChoices } from './Forms.ts';
 import { Selection, step } from './Grid.ts';
 import { geometry } from '../../surfaces/Geometry.ts';
@@ -248,4 +248,11 @@ describe('Icons', () => {
     assert.strictEqual(searchIcons('folder', 5)[0], 'folder');
     assert.lengthOf(searchIcons('', 10), 10);
   });
+});
+
+it('a plugin’s hue is stable and spreads plugins apart', () => {
+  assert.strictEqual(hueOf('audio'), hueOf('audio'));
+  const hues = ['audio', 'media', 'discord', 'desktop', 'steam', 'power'].map(hueOf);
+  for (const hue of hues) assert.isTrue(hue >= 0 && hue < 360);
+  assert.isAbove(new Set(hues).size, 4);
 });

@@ -6,6 +6,7 @@ import { Html } from 'effect/ui/html';
 import {
   findOperation,
   findPreset,
+  hueOf,
   searchPlugins,
   type PluginMatch,
 } from '../../editor/Catalogue.ts';
@@ -140,6 +141,7 @@ export const LibraryNoDeps = Html.component({
       return h.section
         .key(info.id)
         .class('library-plugin', open && 'is-open')
+        .attr('style', `--hue: ${hueOf(info.id)}`)
         .children(
           h.h3.class('library-plugin-heading').children(
             h.button
@@ -148,7 +150,7 @@ export const LibraryNoDeps = Html.component({
               .on('click', LibraryMessage.ToggledPlugin({ id: info.id }))
               .children(
                 Icon(h, open ? 'chevron-down' : 'chevron-right', 14),
-                Icon(h, info.icon ?? 'blocks', 16),
+                h.span.class('library-plugin-icon').children(Icon(h, info.icon ?? 'blocks', 14)),
                 h.span.class('library-plugin-title').children(info.title),
               ),
           ),

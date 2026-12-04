@@ -89,3 +89,13 @@ export const searchOperations = (
       findPlugin(catalogue, operation.plugin)?.title,
     ),
   );
+
+/**
+ * A plugin's hue, from its id: stable across searches and reloads, so each
+ * plugin keeps its colour in the library.
+ */
+export const hueOf = (id: string): number => {
+  let hash = 2166136261;
+  for (const char of id) hash = Math.imul(hash ^ char.charCodeAt(0), 16777619);
+  return (hash >>> 0) % 360;
+};

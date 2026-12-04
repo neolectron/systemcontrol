@@ -1219,7 +1219,21 @@ textarea.input {
 }
 .library-item-icon {
   display: inline-flex;
-  color: var(--muted);
+  color: hsl(var(--hue, 220) 45% 66% / 85%);
+}
+/* A plugin's colour, from its id: a tinted badge for the plugin, its hue on its items' icons. */
+.library-plugin-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  background: hsl(var(--hue, 220) 60% 55% / 16%);
+  color: hsl(var(--hue, 220) 70% 72%);
+}
+.library-preset .library-item-icon {
+  color: hsl(var(--hue, 220) 70% 72%);
 }
 .library-item-title {
   flex: 1;
