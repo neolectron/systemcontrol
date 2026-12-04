@@ -1581,3 +1581,30 @@ label.button {
   font-size: 12px;
   white-space: nowrap;
 }
+
+/* The suggested field's input with its chevron inside, on the right. */
+.suggest-group {
+  position: relative;
+  display: flex;
+}
+.suggest-group .input {
+  flex: 1;
+  min-width: 0;
+  padding-right: 28px;
+}
+.suggest-trigger {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 28px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+}
+.suggest-trigger:hover {
+  color: var(--text);
+}

@@ -5,6 +5,7 @@ import { Component, UiSchema } from 'effect/ui';
 import { Html } from 'effect/ui/html';
 import { Autocomplete } from 'effect/ui/kit';
 import { SourceValue } from '../../rpc/Queries.ts';
+import { Icon } from './ui.ts';
 
 export const SuggestFieldMessage = UiSchema.TaggedEnum({
   RequestedOpen: {},
@@ -42,7 +43,11 @@ export const SuggestFieldNoDeps = Html.component({
     describedBy: Schema.optional(Schema.String),
     invalid: Schema.Boolean,
   }),
-  model: Schema.Struct({ open: Schema.Boolean }),
+  model: Schema.Struct({
+    open: Schema.Boolean,
+    /** Typed since it opened: the text filters the list. Until then it shows every suggestion. */
+    filtering: Schema.Boolean,
+  }),
   message: SuggestFieldMessage,
   events: SuggestFieldEvents,
   queries: {
@@ -52,24 +57,30 @@ export const SuggestFieldNoDeps = Html.component({
     },
   },
 }).make({
-  init: () => ({ open: false }),
+  init: () => ({ open: false, filtering: false }),
   update: {
-    RequestedOpen: ($) => $.evolve({ open: true }),
-    RequestedClose: ($) => $.evolve({ open: false }),
+    RequestedOpen: ($) => $.evolve({ open: true, filtering: false }),
+    RequestedClose: ($) => $.evolve({ open: false, filtering: false }),
     Updated: ($, { text }) => {
       const picked = suggestionsOf($.queries.suggestions).find((each) => each.value === text);
-      return $.emit(SuggestFieldEvents.Changed({ text, fill: picked?.fill ?? null }));
+      return $.evolve({ filtering: true }).emit(
+        SuggestFieldEvents.Changed({ text, fill: picked?.fill ?? null }),
+      );
     },
   },
   view: (h, model) => {
     const { id, value, describedBy, invalid } = h.props;
     const suggestions = suggestionsOf(h.queries.suggestions);
     const byValue = new Map(suggestions.map((each) => [each.value, each]));
+    const items = suggestions.map((each) => ({ value: each.value, label: each.value }));
     return Autocomplete(h, {
       props: {
         open: model.open,
         value,
-        items: suggestions.map((each) => ({ value: each.value, label: each.value })),
+        items,
+        // Opened by a click or the chevron, it lists everything, even under a value already set.
+        ...(model.filtering ? {} : { filteredItems: items }),
+        openOnInputClick: true,
       },
       onEmit: {
         RequestedOpen: () => SuggestFieldMessage.RequestedOpen(),
@@ -80,13 +91,22 @@ export const SuggestFieldNoDeps = Html.component({
       },
       view: (autocomplete) =>
         h.div.class('suggest').children(
-          autocomplete.input(
-            h.input.class('input').attrs({
-              id,
-              type: 'text',
-              'aria-describedby': describedBy,
-              'aria-invalid': invalid ? 'true' : undefined,
-            }),
+          autocomplete.inputGroup(h.div.class('suggest-group')).children(
+            autocomplete.input(
+              h.input.class('input').attrs({
+                id,
+                type: 'text',
+                'aria-describedby': describedBy,
+                'aria-invalid': invalid ? 'true' : undefined,
+              }),
+            ),
+            autocomplete
+              .trigger(
+                h.button
+                  .class('suggest-trigger')
+                  .attrs({ type: 'button', 'aria-label': 'Show suggestions' }),
+              )
+              .children(Icon(h, 'chevron-down', 14)),
           ),
           autocomplete.positioner(h.div.class('popover-positioner')).children(
             autocomplete.popup(h.div.class('popover', 'suggest-popup')).children(
