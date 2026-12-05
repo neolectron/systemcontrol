@@ -76,24 +76,30 @@ export const thumb = <M>(
         : Math.floor(layout.lcd.width / Math.max(1, layout.dials)),
     height: layout.lcd?.height ?? layout.key.height,
   };
-  return h.div
-    .class('library-thumb', preview.kind !== 'key' && 'is-dial')
-    .attr('style', `zoom:${keyWidth[view] / layout.key.width}`)
-    .children(
-      SurfacePreview(h, {
-        key: `${key}:face`,
-        props:
-          preview.kind === 'key'
-            ? { kind: 'key', surface: preview.surface, ...layout.key }
-            : preview.kind === 'strip'
-              ? {
-                  kind: 'dial',
-                  strip: { preset: preview.preset, index: 0, dials: layout.dials },
-                  ...segment,
-                }
-              : { kind: 'dial', surface: preview.surface, ...segment },
-      }),
-    );
+  return (
+    h.div
+      .class('library-thumb', preview.kind !== 'key' && 'is-dial')
+      // A surface like the deck's own: its palette and rules (key colour, radius, text) apply.
+      .attrs({
+        'data-surface': preview.kind === 'key' ? 'key:0' : 'dial:0',
+        style: `zoom:${keyWidth[view] / layout.key.width}`,
+      })
+      .children(
+        SurfacePreview(h, {
+          key: `${key}:face`,
+          props:
+            preview.kind === 'key'
+              ? { kind: 'key', surface: preview.surface, ...layout.key }
+              : preview.kind === 'strip'
+                ? {
+                    kind: 'dial',
+                    strip: { preset: preview.preset, index: 0, dials: layout.dials },
+                    ...segment,
+                  }
+                : { kind: 'dial', surface: preview.surface, ...segment },
+        }),
+      )
+  );
 };
 
 /**
