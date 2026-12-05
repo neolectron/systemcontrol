@@ -9,6 +9,8 @@ const examples: Readonly<Record<string, unknown>> = {
   'audio.mixer-slot': { slot: 1 },
   'systemd.service-key': { scope: 'system', unit: 'jellyfin.service' },
   'monitor.disk-key': { mount: '/' },
+  'tokitoki.window-key': { account: 'claude-code/default', window: 'claude:five_hour' },
+  'tokitoki.account-dial': { account: 'claude-code/default' },
   'desktop.app-key': { applications: ['spotifast.desktop', 'spotify.desktop'] },
 };
 

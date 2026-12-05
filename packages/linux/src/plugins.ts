@@ -40,6 +40,8 @@ import { Steam } from './steam/steam.ts';
 import * as SystemdPlugin from './systemd/plugin.ts';
 import { Systemd } from './systemd/systemd.ts';
 import * as TailscalePlugin from './tailscale/plugin.ts';
+import * as TokitokiPlugin from './tokitoki/plugin.ts';
+import { Tokitoki } from './tokitoki/tokitoki.ts';
 import { Tailscale } from './tailscale/tailscale.ts';
 
 /** Every plugin definition, for listing without running anything. */
@@ -68,6 +70,7 @@ export const plugins = [
   Notes.plugin,
   Counters.plugin,
   OpenAi.plugin,
+  TokitokiPlugin.plugin,
 ] as const;
 
 const system = Layer.mergeAll(
@@ -86,6 +89,7 @@ const system = Layer.mergeAll(
   Clipboard.layer,
   Http.layer.pipe(Layer.provide(FetchHttpClient.layer)),
   Script.layer,
+  TokitokiPlugin.layer.pipe(Layer.provide([Tokitoki.layerWithoutCommand, DesktopIcons.layer])),
 ).pipe(Layer.provide(Niri.layerWithoutDependencies), Layer.provide(Dbus.layerWithoutCommand));
 
 const applications = (options: Options) =>
