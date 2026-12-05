@@ -23,9 +23,9 @@ export const Gesture = Schema.Struct({ slot: Slot, label: Schema.String });
 export type Gesture = typeof Gesture.Type;
 
 export const keyGestures: ReadonlyArray<Gesture> = [
-  { slot: 'tap', label: 'Tap' },
+  { slot: 'tap', label: 'Press' },
+  { slot: 'double', label: 'Double press' },
   { slot: 'hold', label: 'Hold' },
-  { slot: 'double', label: 'Double' },
   { slot: 'release', label: 'Release' },
 ];
 
@@ -33,8 +33,8 @@ export const dialGestures: ReadonlyArray<Gesture> = [
   { slot: 'turn', label: 'Turn' },
   { slot: 'pushTurn', label: 'Push-turn' },
   { slot: 'press', label: 'Press' },
+  { slot: 'double', label: 'Double press' },
   { slot: 'hold', label: 'Hold' },
-  { slot: 'double', label: 'Double' },
   { slot: 'release', label: 'Release' },
   { slot: 'touch', label: 'Touch' },
   { slot: 'touchHold', label: 'Long touch' },

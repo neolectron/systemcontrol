@@ -26,6 +26,10 @@ export const Look = Schema.Struct({
   reveal: Schema.optional(Schema.Boolean),
   /** The measured width of each line, from `textLines`; a line not measured yet doesn't scroll. */
   widths: Schema.optional(Schema.Record(LineName, Schema.optional(Schema.Number))),
+  /** A colour set on the surface for its icon and value, over the face's tone. */
+  color: Schema.optional(Schema.String),
+  /** A background set on the surface. */
+  background: Schema.optional(Schema.String),
 });
 export type Look = typeof Look.Type;
 
@@ -299,10 +303,13 @@ export const faceView = <M>(h: Html.H<M>, look: Look, size: Size) => {
       ...(face.gauge ? { 'data-gauge': '' } : {}),
       ...(face.fill !== undefined ? { 'data-fill': '' } : {}),
       ...(look.note !== undefined ? { 'data-note': '' } : {}),
+      ...(look.background !== undefined ? { 'data-background': '' } : {}),
       ...(face.look !== undefined ? { 'data-look': face.look } : {}),
       style: [
         vars({ w: size.width, h: size.height, s: String(scale), line: lineWidth(size) }),
         ...(art ? [`background-image:url(${face.art})`] : []),
+        ...(look.color === undefined ? [] : [`--accent:${look.color}`]),
+        ...(look.background === undefined ? [] : [`--key:${look.background}`]),
       ].join(';'),
     })
     .children(

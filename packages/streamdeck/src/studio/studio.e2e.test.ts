@@ -253,21 +253,24 @@ it.live(
           Locator.inside(HtmlLocator.role('gridcell', { name: /^Dial 1/ }), Locator.text('70 %')),
         );
         yield* play.click(HtmlLocator.role('gridcell', { name: 'Key 3, empty' }));
-        yield* see('the side column edits it', HtmlLocator.role('heading', { name: 'Key 3' }));
-        // Put an action on it from its plugin in the library; its settings open there.
+        yield* see('the side column edits it', HtmlLocator.role('region', { name: /Key 3$/ }));
+        // Put an action on it from its plugin in the library; its editor shows its settings.
         yield* play.click(HtmlLocator.role('button', { name: 'Stream Deck' }));
         // In the grid, its key opens it below, with + to put it on the deck.
         yield* play.click(Locator.attr('data-operation', 'deck.set-brightness'));
         yield* play.click(HtmlLocator.role('button', { name: 'Put Set brightness on the deck' }));
         yield* see(
-          'it sits on Tap',
-          Locator.and(
-            HtmlLocator.role('button', { name: 'Tap' }),
-            Locator.attr('aria-pressed', 'true'),
-          ),
+          'its editor shows it on Press, with its settings',
+          Locator.inside(Locator.className('slot-row'), Locator.text('Set brightness')),
         );
-        yield* play.type(HtmlLocator.role('textbox', { name: /Percent/ }), '40');
-        yield* play.type(HtmlLocator.role('textbox', { name: /^Label/ }), 'Dim');
+        yield* play.type(
+          Locator.inside(
+            Locator.className('surface-editor'),
+            HtmlLocator.role('textbox', { name: /Percent/ }),
+          ),
+          '40',
+        );
+        yield* play.type(HtmlLocator.role('textbox', { name: 'Title' }), 'Dim');
 
         const writes = keyWrites(mock, 2);
         yield* save;
@@ -287,7 +290,7 @@ it.live(
         });
         yield* see(
           'the side column edits the dropped key',
-          HtmlLocator.role('heading', { name: 'Key 6' }),
+          HtmlLocator.role('region', { name: /Key 6$/ }),
         );
         yield* save;
         yield* until(
@@ -329,7 +332,13 @@ it.live(
         assert.strictEqual(brightness(), dimmedBefore);
         // Saving left the selection: select it again to set it up.
         yield* play.click(HtmlLocator.role('gridcell', { name: /^Key 8, Dim/ }));
-        yield* play.type(HtmlLocator.role('textbox', { name: /Percent/ }), '25');
+        yield* play.type(
+          Locator.inside(
+            HtmlLocator.role('region', { name: 'Tile setup' }),
+            HtmlLocator.role('textbox', { name: /Percent/ }),
+          ),
+          '25',
+        );
         yield* see('it is ready', Locator.text('Ready'));
         yield* save;
         yield* until('its config is saved', () => {
@@ -395,7 +404,7 @@ it.live(
         yield* play.fire(Locator.attr('data-mirror', 'key:0'), 'contextmenu', {});
         yield* see(
           'a right-click opens the key in the side column',
-          HtmlLocator.role('heading', { name: 'Key 1' }),
+          HtmlLocator.role('region', { name: /Key 1$/ }),
         );
         assert.strictEqual(Effect.runSync(Ref.get(toggles)), toggledBefore);
         yield* see('in Edit', HtmlLocator.role('grid', { name: 'Keys and dials of Home' }));
@@ -406,11 +415,11 @@ it.live(
         yield* play.drop(Locator.attr('data-mirror', 'key:6'), {
           data: { 'application/x-deck-operation': 'demo.toggle' },
         });
-        yield* see('Edit opens on the dropped key', HtmlLocator.role('heading', { name: 'Key 7' }));
+        yield* see('Edit opens on the dropped key', HtmlLocator.role('region', { name: /Key 7$/ }));
         yield* see('in Edit', HtmlLocator.role('grid', { name: 'Keys and dials of Home' }));
         // In Edit, a right-click selects, without the browser's menu.
         yield* play.fire(HtmlLocator.role('gridcell', { name: /^Dial 2/ }), 'contextmenu', {});
-        yield* see('the dial is selected', HtmlLocator.role('heading', { name: 'Dial 2' }));
+        yield* see('the dial is selected', HtmlLocator.role('region', { name: /Dial 2$/ }));
         yield* play.click(HtmlLocator.role('button', { name: 'Cancel' }));
         yield* see('back in Use again', HtmlLocator.role('link', { name: 'Edit the deck' }));
         yield* mock.input({ _tag: 'KeyDown', key: 3 });

@@ -21,6 +21,28 @@ export type Show = typeof Show.Type;
 export const PresetRef = Schema.Struct({ id: Schema.String, config: Schema.Json });
 export type PresetRef = typeof PresetRef.Type;
 
+/** A colour, `#rrggbb`. */
+export const Color = Schema.String.check(Schema.isPattern(/^#[0-9a-fA-F]{6}$/));
+
+/**
+ * How a key or a dial looks and responds beyond its bindings, all optional:
+ * the label and value texts may name `{variables}`, filled from what the
+ * surface shows (`{value}`, `{title}`) and from its own named sources
+ * (`{cpu}` is that source's value, `{cpu.title}` its title).
+ */
+const Look = {
+  /** The value line, instead of the face's own; may name variables. */
+  value: Schema.optional(Schema.String),
+  /** The icon's and value's colour, instead of the face's tone. */
+  color: Schema.optional(Color),
+  /** The key's background. */
+  background: Schema.optional(Color),
+  /** Sources the texts can name, by variable name. */
+  vars: Schema.optional(Schema.Record(Schema.String, Show)),
+  /** How long a press lasts before it is a hold, in milliseconds. */
+  holdMs: Schema.optional(Schema.Int.check(Schema.isBetween({ minimum: 150, maximum: 5000 }))),
+};
+
 /**
  * One key. Each gesture runs its own action; `release` runs whenever the key
  * comes back up (or the press is cancelled), so hold + release make a
@@ -28,7 +50,9 @@ export type PresetRef = typeof PresetRef.Type;
  * shows the state it toggles).
  */
 export const Tile = Schema.Struct({
+  /** The title line, instead of the face's own; may name variables. */
   label: Schema.optional(Schema.String),
+  ...Look,
   /** A plugin's preset; the bindings set here override its own. */
   preset: Schema.optional(PresetRef),
   icon: Schema.optional(Schema.String),
@@ -50,6 +74,7 @@ export type Tile = typeof Tile.Type;
  */
 export const Dial = Schema.Struct({
   label: Schema.optional(Schema.String),
+  ...Look,
   /** A plugin's preset; the bindings set here override its own. */
   preset: Schema.optional(PresetRef),
   icon: Schema.optional(Schema.String),

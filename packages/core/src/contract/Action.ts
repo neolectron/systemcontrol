@@ -1,4 +1,5 @@
 import { Schema } from 'effect';
+import type { Tone } from './Face.ts';
 import type * as Source from './Source.ts';
 
 /** Whether an adapter must ask before running the action (poweroff, stop a service…). */
@@ -32,6 +33,8 @@ export interface Action<
   readonly danger: Danger;
   /** Icon name from the shared icon set; adapters without icons ignore it. */
   readonly icon: string | undefined;
+  /** The colour its icon takes on a key, from the faces' palette: a power off is red. */
+  readonly tone: Tone | undefined;
   /** The source that shows this action's effect, so a tile reflects it (a toggle shows on/off). */
   readonly feedback: ((input: I['Type']) => Source.Ref) | undefined;
 }
@@ -54,6 +57,7 @@ export const make = <
     readonly error?: E;
     readonly danger?: Danger;
     readonly icon?: string;
+    readonly tone?: Tone;
     readonly feedback?: (input: I['Type']) => Source.Ref;
   },
 ): Action<Id, I, O, E> => ({
@@ -66,5 +70,6 @@ export const make = <
   error: (options.error ?? Schema.Never) as E,
   danger: options.danger ?? 'none',
   icon: options.icon,
+  tone: options.tone,
   feedback: options.feedback,
 });

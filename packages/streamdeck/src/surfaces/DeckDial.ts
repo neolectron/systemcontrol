@@ -11,7 +11,8 @@ import { DeckBackend } from './DeckBackend.ts';
 import * as Gesture from './Gesture.ts';
 import { Binding, Dial } from '../profile/Profile.ts';
 import { measured, widthArgs } from './Measure.ts';
-import { TextWidths, TileFace } from './Queries.ts';
+import { SurfaceVars, TextWidths, TileFace } from './Queries.ts';
+import { holdOf, styled, type VarFaces } from './Styled.ts';
 
 /** Turns closer together than this become one call with their summed delta. */
 export const coalesce = '40 millis';
@@ -148,9 +149,10 @@ type Model = typeof DialModel.Type;
 const revealFor = '2 seconds';
 const scrollEvery = '100 millis';
 
-/** How a dial's screen looks: its face with the dial's label and icon on top. */
+/** How a dial's screen looks: its face, styled with what was set on the dial. */
 const lookOf = (
   face: AsyncResult.AsyncResult<Live<Face>, unknown>,
+  vars: AsyncResult.AsyncResult<VarFaces, unknown>,
   dial: Dial | undefined,
   failure: string | null,
   activity: Activity,
@@ -164,12 +166,11 @@ const lookOf = (
         : { face: {}, note: 'Unavailable', activity },
   });
   return {
-    ...look,
-    face: {
-      ...look.face,
-      ...(dial?.icon !== undefined ? { icon: dial.icon } : {}),
-      ...(dial?.label !== undefined ? { title: dial.label } : {}),
-    },
+    ...styled(
+      look,
+      dial,
+      Option.getOrElse(AsyncResult.value(vars), () => ({})),
+    ),
     note: failure !== null ? 'Failed' : look.note,
   };
 };
@@ -193,10 +194,14 @@ const DeckDialDef = Html.component({
   events: DialEvents,
   queries: {
     face: { query: TileFace, args: ({ props }) => shown(props.dial) },
+    vars: {
+      query: SurfaceVars,
+      args: ({ props }) => (props.dial?.vars === undefined ? undefined : { vars: props.dial.vars }),
+    },
     widths: {
       query: TextWidths,
       args: ({ props, model, queries }) =>
-        widthArgs(lookOf(queries.face, props.dial, model.failure, 'idle'), props),
+        widthArgs(lookOf(queries.face, queries.vars, props.dial, model.failure, 'idle'), props),
     },
   },
 });
@@ -346,7 +351,11 @@ export const DeckDial = DeckDialDef.make({
         Stream.fromEffect(Effect.as(Effect.sleep(revealFor), DialMessage.ElapsedReveal())),
       ),
     overflow(
-      measured(lookOf(queries.face, props.dial, model.failure, 'idle'), props, queries.widths),
+      measured(
+        lookOf(queries.face, queries.vars, props.dial, model.failure, 'idle'),
+        props,
+        queries.widths,
+      ),
       props,
     ) > 0 &&
       Subscription.make('scroll', null, () =>
@@ -355,7 +364,7 @@ export const DeckDial = DeckDialDef.make({
     Gesture.awaitsHold(model.knob, knobGestures(props.dial)) &&
       Subscription.make('knob-hold', model.knobPresses, () =>
         Stream.fromEffect(
-          Effect.as(Effect.sleep(Gesture.holdAfter), DialMessage.ElapsedKnobHold()),
+          Effect.as(Effect.sleep(holdOf(props.dial)), DialMessage.ElapsedKnobHold()),
         ),
       ),
     model.knob._tag === 'AwaitingSecond' &&
@@ -367,7 +376,7 @@ export const DeckDial = DeckDialDef.make({
     Gesture.awaitsHold(model.screen, screenGestures(props.dial)) &&
       Subscription.make('screen-hold', model.screenPresses, () =>
         Stream.fromEffect(
-          Effect.as(Effect.sleep(Gesture.holdAfter), DialMessage.ElapsedScreenHold()),
+          Effect.as(Effect.sleep(holdOf(props.dial)), DialMessage.ElapsedScreenHold()),
         ),
       ),
     model.screen._tag === 'AwaitingSecond' &&
@@ -396,7 +405,7 @@ export const DeckDial = DeckDialDef.make({
             ? 'pressed'
             : 'idle';
     const look = measured(
-      lookOf(h.queries.face, dial, model.failure, activity),
+      lookOf(h.queries.face, h.queries.vars, dial, model.failure, activity),
       { width, height },
       h.queries.widths,
     );

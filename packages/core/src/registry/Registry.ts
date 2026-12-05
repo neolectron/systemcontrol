@@ -626,6 +626,7 @@ export class Registry extends Context.Service<
           shown(id, input, presentWith, (action): Face => ({
             ...icon(action.icon),
             title: action.title,
+            ...(action.tone === undefined ? {} : { tone: action.tone }),
           })).pipe(Stream.mapEffect(expanded)),
         expand,
         panel: (id, input) =>

@@ -17,6 +17,8 @@ export const withPreset = <A extends Tile | Dial>(surface: A, resolved: Resolved
   const waiting: Tile & Dial = {
     ...(own.label === undefined ? {} : { label: own.label }),
     ...(own.icon === undefined ? {} : { icon: own.icon }),
+    ...(own.color === undefined ? {} : { color: own.color }),
+    ...(own.background === undefined ? {} : { background: own.background }),
     show: {
       operation: setup,
       input: { title, ...(icon === undefined ? {} : { icon }), message: resolved.message },

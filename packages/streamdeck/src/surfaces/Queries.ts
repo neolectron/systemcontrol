@@ -1,5 +1,7 @@
 import { Effect, Schema, Stream } from 'effect';
 import { TextLine } from './Text.ts';
+import { Show } from '../profile/Profile.ts';
+import { VarFaces, varFaces } from './Styled.ts';
 import { Query } from 'effect/ui';
 import { BackendError, DeckBackend, LiveFace, LivePanel, Snapshot } from './DeckBackend.ts';
 
@@ -27,6 +29,21 @@ export class TileFace extends Query.StreamService<TileFace>()('deck/TileFace', {
     Effect.gen(function* () {
       const backend = yield* DeckBackend;
       return ({ operation, input }) => backend.face(operation, input);
+    }),
+  );
+}
+
+/** The faces of a key's or dial's named sources, for the `{variables}` of its texts. */
+export class SurfaceVars extends Query.StreamService<SurfaceVars>()('deck/SurfaceVars', {
+  args: { vars: Schema.Record(Schema.String, Show) },
+  success: VarFaces,
+  error: BackendError,
+  idleTimeToLive: '10 seconds',
+}) {
+  static readonly layer = this.toLayer(
+    Effect.gen(function* () {
+      const backend = yield* DeckBackend;
+      return ({ vars }) => varFaces(vars, backend.face);
     }),
   );
 }

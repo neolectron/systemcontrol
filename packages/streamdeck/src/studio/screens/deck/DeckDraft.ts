@@ -7,7 +7,7 @@ import { ToastProvider } from 'effect/ui/kit';
 import type { Snapshot } from '../../../surfaces/DeckBackend.ts';
 import { Operation, PresetInfo } from '@systemcontrol/core/registry/Registry.ts';
 import { formFields, initial } from '../../editor/Forms.ts';
-import { Binding, Dial, PresetRef, Profile, Tile } from '../../../profile/Profile.ts';
+import { Binding, Dial, PresetRef, Profile, Show, Tile } from '../../../profile/Profile.ts';
 import { Slot } from '../../editor/Gestures.ts';
 import { StudioSnapshot } from '../../rpc/Queries.ts';
 import { keyCount } from '../../../device/Device.ts';
@@ -23,6 +23,16 @@ export const SurfaceEdit = UiSchema.TaggedEnum({
   /** What sits in a gesture (or what it shows); `null` empties it. */
   Bound: { slot: Slot, binding: Schema.NullOr(Binding) },
   PresetConfig: { config: Schema.Json },
+  /** The value text or a colour; `null` goes back to the face's own. */
+  Styled: {
+    field: Schema.Literals(['value', 'color', 'background']),
+    value: Schema.NullOr(Schema.String),
+  },
+  /** How long a press lasts before it is a hold; `null` is the default. */
+  HeldFor: { ms: Schema.NullOr(Schema.Int) },
+  /** A named source its texts can use; `null` removes it. */
+  Variable: { name: Schema.String, show: Schema.NullOr(Show) },
+  RenamedVariable: { from: Schema.String, to: Schema.String },
   Cleared: {},
 });
 export type SurfaceEdit = typeof SurfaceEdit.Type;
@@ -344,6 +354,31 @@ export const DeckDraft = DeckDraftDef.make({
         SurfaceEdit.match(change, {
           Label: ({ label }) => Ops.assign(surface, 'label', label),
           Icon: ({ icon }) => Ops.assign(surface, 'icon', icon ?? undefined),
+          Styled: ({ field, value }) => Ops.assign(surface, field, value ?? undefined),
+          HeldFor: ({ ms }) => Ops.assign(surface, 'holdMs', ms ?? undefined),
+          Variable: ({ name, show }) => {
+            const { [name]: _, ...others } = surface?.vars ?? {};
+            const vars = show === null ? others : { ...surface?.vars, [name]: show };
+            return Ops.assign(surface, 'vars', Object.keys(vars).length === 0 ? undefined : vars);
+          },
+          RenamedVariable: ({ from, to }) => {
+            const vars = surface?.vars ?? {};
+            const name = to.trim();
+            if (
+              name === '' ||
+              name === from ||
+              vars[from] === undefined ||
+              vars[name] !== undefined
+            )
+              return surface;
+            return Ops.assign(
+              surface,
+              'vars',
+              Object.fromEntries(
+                Object.entries(vars).map(([each, show]) => [each === from ? name : each, show]),
+              ),
+            );
+          },
           Cleared: () => undefined,
           PresetConfig: ({ config }) =>
             surface?.preset === undefined

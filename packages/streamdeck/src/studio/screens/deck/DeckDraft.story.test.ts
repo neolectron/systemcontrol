@@ -324,4 +324,25 @@ describe('DeckDraft', () => {
       });
     }),
   );
+
+  it.effect('a surface’s variables are added, renamed (never onto another) and removed', () =>
+    Effect.gen(function* () {
+      const s = yield* loaded;
+      const key = () => Ops.findPage(s.model.draft as Profile, 'home')?.keys['3'];
+      s.send(DeckDraftMessage.SelectedSurface({ selection: Selection.Key({ index: 3 }) }));
+      const cpu = { operation: 'demo.lamp', input: {} };
+      const edit = (change: SurfaceEdit) =>
+        s.send(DeckDraftMessage.EditedSurface({ edit: change }));
+      edit(SurfaceEdit.Variable({ name: 'cpu', show: cpu }));
+      edit(SurfaceEdit.Variable({ name: 'ram', show: cpu }));
+      edit(SurfaceEdit.RenamedVariable({ from: 'cpu', to: 'ram' }));
+      assert.deepStrictEqual(Object.keys(key()?.vars ?? {}), ['cpu', 'ram']);
+      edit(SurfaceEdit.RenamedVariable({ from: 'cpu', to: 'load' }));
+      assert.deepStrictEqual(Object.keys(key()?.vars ?? {}), ['load', 'ram']);
+      edit(SurfaceEdit.HeldFor({ ms: 900 }));
+      edit(SurfaceEdit.Variable({ name: 'load', show: null }));
+      edit(SurfaceEdit.Variable({ name: 'ram', show: null }));
+      assert.deepStrictEqual(key(), { holdMs: 900 });
+    }),
+  );
 });

@@ -21,7 +21,7 @@ const tabs: ReadonlyArray<{ readonly pane: Pane; readonly label: string; readonl
 /**
  * The side column: the library, the activity log and the settings, as tabs
  * whose choice is in the URL. With a key or dial selected it is that
- * surface's editor instead: its header, then the library open on what it uses.
+ * surface's editor instead, then the library open on what it uses.
  */
 export const SidePane = Html.component({
   name: 'SidePane',
@@ -34,12 +34,13 @@ export const SidePane = Html.component({
   update: ($) => $.model,
   view: (h) => {
     const { route, layout } = h.props;
+    // A key or dial selected: its editor on top, and under it the library, open where its pieces come from.
     if (h.reads.draft.selection !== null)
       return h.aside
-        .class('side-pane')
+        .class('side-pane', 'is-editing')
         .attr('aria-label', 'Side panel')
         .children(
-          SurfaceEditor(h, { props: { layout } }),
+          h.div.class('pane-editor').children(SurfaceEditor(h, { props: { layout } })),
           h.div.class('pane-content').children(Library(h, { key: 'library' })),
         );
     const current = route.search.pane;

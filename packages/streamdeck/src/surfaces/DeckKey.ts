@@ -1,4 +1,4 @@
-import { Effect, Schema, Stream } from 'effect';
+import { Effect, Option, Schema, Stream } from 'effect';
 import { AsyncResult } from 'effect/reactivity';
 import { Command, Subscription, UiSchema } from 'effect/ui';
 import { Html } from 'effect/ui/html';
@@ -10,7 +10,8 @@ import { DeckBackend } from './DeckBackend.ts';
 import * as Gesture from './Gesture.ts';
 import { Binding, Tile } from '../profile/Profile.ts';
 import { measured, widthArgs } from './Measure.ts';
-import { TextWidths, TileFace } from './Queries.ts';
+import { SurfaceVars, TextWidths, TileFace } from './Queries.ts';
+import { holdOf, styled, type VarFaces } from './Styled.ts';
 
 export const KeyMessage = UiSchema.TaggedEnum({
   PressedKey: {},
@@ -53,12 +54,10 @@ export const shown = (tile: Tile | undefined) => {
 /** How often a value line too long for its key moves a step. */
 const scrollEvery = '100 millis';
 
-/**
- * How a key looks: its face with the tile's label and icon on top. Artwork
- * keeps the face's own title and icon, drawn small, so the art stays visible.
- */
+/** How a key looks: its face, styled with what was set on the tile. */
 const lookOf = (
   face: AsyncResult.AsyncResult<Live<Face>, unknown>,
+  named: AsyncResult.AsyncResult<VarFaces, unknown>,
   tile: Tile | undefined,
   failure: string | null,
   activity: Activity,
@@ -71,14 +70,12 @@ const lookOf = (
         ? { face: value.value, activity }
         : { face: {}, note: 'Unavailable', activity },
   });
-  const art = look.face.art !== undefined;
   return {
-    ...look,
-    face: {
-      ...look.face,
-      ...(tile?.icon !== undefined && !art ? { icon: tile.icon } : {}),
-      ...(tile?.label !== undefined && !art ? { title: tile.label } : {}),
-    },
+    ...styled(
+      look,
+      tile,
+      Option.getOrElse(AsyncResult.value(named), () => ({})),
+    ),
     note: failure !== null ? 'Failed' : look.note,
   };
 };
@@ -102,10 +99,14 @@ const DeckKeyDef = Html.component({
   message: KeyMessage,
   queries: {
     face: { query: TileFace, args: ({ props }) => shown(props.tile) },
+    vars: {
+      query: SurfaceVars,
+      args: ({ props }) => (props.tile?.vars === undefined ? undefined : { vars: props.tile.vars }),
+    },
     widths: {
       query: TextWidths,
       args: ({ props, model, queries }) =>
-        widthArgs(lookOf(queries.face, props.tile, model.failure, 'idle'), props),
+        widthArgs(lookOf(queries.face, queries.vars, props.tile, model.failure, 'idle'), props),
     },
   },
 });
@@ -145,7 +146,11 @@ export const DeckKey = DeckKeyDef.make({
   },
   subscriptions: ({ model, props, queries }) => [
     overflow(
-      measured(lookOf(queries.face, props.tile, model.failure, 'idle'), props, queries.widths),
+      measured(
+        lookOf(queries.face, queries.vars, props.tile, model.failure, 'idle'),
+        props,
+        queries.widths,
+      ),
       props,
     ) > 0 &&
       Subscription.make('scroll', null, () =>
@@ -153,7 +158,7 @@ export const DeckKey = DeckKeyDef.make({
       ),
     Gesture.awaitsHold(model.phase, props.tile ?? {}) &&
       Subscription.make('hold', model.presses, () =>
-        Stream.fromEffect(Effect.as(Effect.sleep(Gesture.holdAfter), KeyMessage.ElapsedHold())),
+        Stream.fromEffect(Effect.as(Effect.sleep(holdOf(props.tile)), KeyMessage.ElapsedHold())),
       ),
     model.phase._tag === 'AwaitingSecond' &&
       Subscription.make('double', model.presses, () =>
@@ -178,7 +183,7 @@ export const DeckKey = DeckKeyDef.make({
             ? 'pressed'
             : 'idle';
     const look = measured(
-      lookOf(h.queries.face, tile, model.failure, activity),
+      lookOf(h.queries.face, h.queries.vars, tile, model.failure, activity),
       { width, height },
       h.queries.widths,
     );

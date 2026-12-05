@@ -10,6 +10,8 @@ import type { RpcClientError } from 'effect/rpc/RpcClientError';
 import { Query } from 'effect/ui';
 import { BackendError, LiveFace, Snapshot } from '../../surfaces/DeckBackend.ts';
 import { SurfaceChange } from '../../surfaces/Surface.ts';
+import { VarFaces, varFaces } from '../../surfaces/Styled.ts';
+import { Show } from '../../profile/Profile.ts';
 import { StudioClient } from './StudioClient.ts';
 
 const lost = (error: RpcClientError) => new BackendError({ message: error.message });
@@ -67,6 +69,22 @@ export class StudioFace extends Query.StreamService<StudioFace>()('studio/Face',
     Effect.gen(function* () {
       const client = yield* StudioClient;
       return ({ operation, input }) => lasting(client.Face({ operation, input }));
+    }),
+  );
+}
+
+/** The faces of a key's named sources, for its texts' `{variables}` in the editor's previews. */
+export class StudioVars extends Query.StreamService<StudioVars>()('studio/Vars', {
+  args: { vars: Schema.Record(Schema.String, Show) },
+  success: VarFaces,
+  error: BackendError,
+  idleTimeToLive: '10 seconds',
+}) {
+  static readonly layer = this.toLayer(
+    Effect.gen(function* () {
+      const client = yield* StudioClient;
+      return ({ vars }) =>
+        varFaces(vars, (operation, input) => lasting(client.Face({ operation, input })));
     }),
   );
 }

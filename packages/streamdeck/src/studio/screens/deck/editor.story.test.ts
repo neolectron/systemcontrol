@@ -7,8 +7,7 @@ import type { Profile } from '../../../profile/Profile.ts';
 import { Selection } from '../../editor/Grid.ts';
 import { DeckDraft, DeckDraftMessage, SurfaceEdit, type DeckDraftShare } from './DeckDraft.ts';
 import { EditorGrid, EditorGridMessage } from './EditorGrid.ts';
-import { SurfaceEditor, SurfaceEditorMessage } from './SurfaceEditor.ts';
-import { ItemEditor, ItemEditorMessage } from '../library/ItemEditor.ts';
+import { SurfaceEditorNoDeps, SurfaceEditorMessage, variableName } from './SurfaceEditor.ts';
 import type { Slot } from '../../editor/Gestures.ts';
 import { PageTitle, PageTitleMessage } from './PageTitle.ts';
 import { OpenOnDeck, PageDotsMessage, PageDotsNoDeps, topPages } from './PageDots.ts';
@@ -48,7 +47,8 @@ describe('SurfaceEditor', () => {
     'edits the selected surface’s label and icon, clears it, opens its folder, closes',
     () =>
       Effect.gen(function* () {
-        const s = yield* Story.make(SurfaceEditor, { layout });
+        const s = yield* Story.make(SurfaceEditorNoDeps, { layout });
+        s.loaded('catalogue', catalogue);
         s.shared(DeckDraft, share({ selection: Selection.Key({ index: 1 }) }));
         const edited = (edit: SurfaceEdit) => DeckDraftMessage.EditedSurface({ edit });
         s.send(SurfaceEditorMessage.UpdatedLabel({ label: 'Tunes' })).sent(
@@ -72,42 +72,95 @@ describe('SurfaceEditor', () => {
   );
 });
 
-describe('ItemEditor', () => {
+describe('SurfaceEditor, what it does', () => {
+  const edited = (edit: SurfaceEdit) => DeckDraftMessage.EditedSurface({ edit });
   const bound = (slot: Slot, binding: { action: string; input: Schema.Json } | null) =>
-    DeckDraftMessage.EditedSurface({ edit: SurfaceEdit.Bound({ slot, binding }) });
-
-  it.effect('a chip puts the action in that gesture, with its settings; again takes it off', () =>
+    edited(SurfaceEdit.Bound({ slot, binding }));
+  const editing = (surface: object, selection: Selection = Selection.Key({ index: 1 })) =>
     Effect.gen(function* () {
-      const s = yield* Story.make(ItemEditor, {
-        operation: operation('deck.set-brightness'),
-        kind: 'Key',
-        surface: { tap: brightness },
-        choices: {},
-      });
-      // Held, it reuses the settings it has on tap.
-      s.send(ItemEditorMessage.ToggledSlot({ slot: 'hold' })).sent(
+      const s = yield* Story.make(SurfaceEditorNoDeps, { layout });
+      s.loaded('catalogue', catalogue);
+      const draft = profile as Profile;
+      const [home, ...rest] = draft.pages;
+      s.shared(
         DeckDraft,
-        bound('hold', brightness),
+        share({
+          draft: {
+            ...draft,
+            pages: [
+              selection._tag === 'Key'
+                ? { ...home!, keys: { ...home!.keys, [String(selection.index)]: surface } }
+                : { ...home!, dials: { ...home!.dials, [String(selection.index)]: surface } },
+              ...rest,
+            ],
+          } as Profile,
+          selection,
+        }),
       );
-      s.send(ItemEditorMessage.ToggledSlot({ slot: 'tap' })).sent(DeckDraft, bound('tap', null));
-      s.send(ItemEditorMessage.ChangedInput({ slot: 'tap', value: { percent: 10 } })).sent(
-        DeckDraft,
-        bound('tap', { action: 'deck.set-brightness', input: { percent: 10 } }),
-      );
-    }),
+      return s;
+    });
+
+  it.effect(
+    'a gesture takes the action chosen, from its defaults; its settings edit it; Nothing empties it',
+    () =>
+      Effect.gen(function* () {
+        const s = yield* editing({ tap: brightness });
+        s.send(SurfaceEditorMessage.ChoseOperation({ slot: 'hold', id: 'demo.toggle' })).sent(
+          DeckDraft,
+          bound('hold', { action: 'demo.toggle', input: {} }),
+        );
+        s.send(SurfaceEditorMessage.ChangedInput({ slot: 'tap', value: { percent: 10 } })).sent(
+          DeckDraft,
+          bound('tap', { action: 'deck.set-brightness', input: { percent: 10 } }),
+        );
+        s.send(SurfaceEditorMessage.ChoseOperation({ slot: 'tap', id: '' })).sent(
+          DeckDraft,
+          bound('tap', null),
+        );
+      }),
   );
 
   it.effect('on a dial, a turn starts from the form’s defaults, without its delta', () =>
     Effect.gen(function* () {
-      const s = yield* Story.make(ItemEditor, {
-        operation: operation('deck.adjust-brightness'),
-        kind: 'Dial',
-        choices: {},
-      });
-      s.send(ItemEditorMessage.ToggledSlot({ slot: 'turn' })).sent(
+      const s = yield* editing({}, Selection.Dial({ index: 1 }));
+      s.send(
+        SurfaceEditorMessage.ChoseOperation({ slot: 'turn', id: 'deck.adjust-brightness' }),
+      ).sent(DeckDraft, bound('turn', { action: 'deck.adjust-brightness', input: {} }));
+    }),
+  );
+
+  it.effect('sets colours, the value text, and a hold time within bounds', () =>
+    Effect.gen(function* () {
+      const s = yield* editing({ tap: brightness });
+      s.send(SurfaceEditorMessage.PickedColor({ field: 'color', color: '#ff6b6b' })).sent(
         DeckDraft,
-        bound('turn', { action: 'deck.adjust-brightness', input: {} }),
+        edited(SurfaceEdit.Styled({ field: 'color', value: '#ff6b6b' })),
       );
+      s.send(SurfaceEditorMessage.UpdatedValue({ value: '' })).sent(
+        DeckDraft,
+        edited(SurfaceEdit.Styled({ field: 'value', value: null })),
+      );
+      s.send(SurfaceEditorMessage.ChangedHold({ text: '800' })).sent(
+        DeckDraft,
+        edited(SurfaceEdit.HeldFor({ ms: 800 })),
+      );
+      // Out of bounds, nothing changes until it is valid.
+      s.send(SurfaceEditorMessage.ChangedHold({ text: '20' })).expectNone();
+    }),
+  );
+
+  it.effect('adds a source as a variable, named after it, and inserts it in the value', () =>
+    Effect.gen(function* () {
+      const s = yield* editing({ tap: brightness, value: 'Lamp ' });
+      s.send(SurfaceEditorMessage.AddedVariable({ id: 'demo.lamp' })).sent(
+        DeckDraft,
+        edited(SurfaceEdit.Variable({ name: 'lamp', show: { operation: 'demo.lamp', input: {} } })),
+      );
+      s.send(SurfaceEditorMessage.InsertedVariable({ name: 'lamp' })).sent(
+        DeckDraft,
+        edited(SurfaceEdit.Styled({ field: 'value', value: 'Lamp {lamp}' })),
+      );
+      assert.strictEqual(variableName('monitor.cpu', ['cpu']), 'cpu2');
     }),
   );
 });
@@ -378,7 +431,7 @@ describe('Presets in the editor', () => {
     }),
   );
 
-  it.effect('the library places a tile; the grid takes one dropped; the library sets it up', () =>
+  it.effect('the library places a tile; the grid takes one dropped; its editor sets it up', () =>
     Effect.gen(function* () {
       const preset = findPreset(catalogue, 'demo.slot');
       if (preset === undefined) throw new Error('no demo.slot');
@@ -400,10 +453,9 @@ describe('Presets in the editor', () => {
         .sent(DeckDraft, DeckDraftMessage.PlacedPreset({ preset, target }));
 
       const placed = { preset: { id: 'demo.slot', config: {} } };
-      const editor = yield* Story.make(LibraryNoDeps, {});
+      // Selected, the key's editor sets it up.
+      const editor = yield* Story.make(SurfaceEditorNoDeps, { layout });
       editor.loaded('catalogue', catalogue);
-      editor.loaded('snapshot', snapshot());
-      editor.loaded('prefs', {});
       editor.shared(
         DeckDraft,
         share({
@@ -414,7 +466,7 @@ describe('Presets in the editor', () => {
           selection: target,
         }),
       );
-      editor.send(LibraryMessage.ChangedPresetConfig({ config: { slot: 2 } })).sent(
+      editor.send(SurfaceEditorMessage.ChangedPresetConfig({ config: { slot: 2 } })).sent(
         DeckDraft,
         DeckDraftMessage.EditedSurface({
           edit: SurfaceEdit.PresetConfig({ config: { slot: 2 } }),

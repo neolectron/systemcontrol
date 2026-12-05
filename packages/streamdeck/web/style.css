@@ -1510,40 +1510,208 @@ label.button {
 /* The selected key or dial, atop the side column. */
 .surface-editor {
   display: flex;
+  flex-direction: column;
+}
+.surface-editor-head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
   gap: var(--space-3);
   padding: var(--space-3);
   border-bottom: 1px solid var(--border);
+  background: var(--surface);
 }
 .surface-editor-preview {
   flex-shrink: 0;
-  zoom: 0.5;
+  zoom: 0.62;
   border-radius: 10px;
   overflow: hidden;
+  box-shadow: 0 3px 0 rgb(0 0 0 / 45%);
 }
-.surface-editor-fields {
+.surface-editor-name {
   flex: 1;
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
+  gap: 2px;
 }
-.surface-editor-title {
-  display: flex;
-  align-items: center;
-  gap: var(--space-1);
-}
-.surface-editor-title h2 {
-  flex: 1;
+.surface-editor-name h2 {
   margin: 0;
-  font-size: 15px;
+  overflow: hidden;
+  font-size: 17px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
-.surface-editor-row {
+.surface-editor-name .muted {
+  font-size: 12px;
+}
+.surface-editor-tools {
+  display: flex;
+  gap: 2px;
+}
+.editor-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border-bottom: 1px solid var(--border);
+}
+.editor-section-title {
+  margin: 0;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 650;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.editor-hint {
+  margin: 0;
+  font-size: 12px;
+}
+.look-row {
   display: flex;
   gap: var(--space-2);
 }
-.surface-editor-row .input {
+.look-row .input {
   flex: 1;
   min-width: 0;
+}
+.look-label {
+  margin-top: var(--space-1);
+  color: var(--muted);
+  font-size: 12px;
+}
+.swatches {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.swatch {
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 1px solid rgb(255 255 255 / 18%);
+  border-radius: 6px;
+  cursor: pointer;
+}
+.swatch.is-auto {
+  display: inline-grid;
+  place-items: center;
+  background: none;
+  color: var(--muted);
+}
+.swatch[aria-pressed='true'] {
+  outline: 2px solid var(--accent, #7cb4ff);
+  outline-offset: 2px;
+}
+.swatch-custom {
+  width: 30px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+.variable-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.variable-row,
+.slot-row {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.slot-row.is-set {
+  padding: var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-s);
+  background: var(--surface-2, rgb(255 255 255 / 3%));
+}
+.slot-head,
+.variable-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.slot-label {
+  width: 92px;
+  flex-shrink: 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+.slot-select {
+  flex: 1;
+  min-width: 0;
+}
+.slot-hold {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.slot-hold .input {
+  width: 72px;
+}
+.slot-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.slot-origin {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.slot-origin-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  flex-shrink: 0;
+  border-radius: 6px;
+  background: rgb(255 255 255 / 6%);
+  color: var(--muted);
+}
+.slot-origin-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  font-size: 12px;
+  line-height: 1.25;
+}
+.variable-head .slot-origin {
+  flex: 1;
+}
+.variable-brace {
+  color: var(--muted);
+  font-family: var(--mono, monospace);
+}
+.variable-name {
+  width: 80px;
+  font-family: var(--mono, monospace);
+}
+/* Editing: the editor on top, the library under it, each scrolling on its own. */
+.side-pane.is-editing .pane-editor {
+  flex: 0 1 auto;
+  max-height: 64%;
+  overflow: auto;
+  border-bottom: 2px solid var(--border-strong, var(--border));
+}
+.side-pane.is-editing .pane-content {
+  flex: 1 1 36%;
+  min-height: 160px;
+}
+.library-tile.is-used,
+.library-item.is-used {
+  outline: 2px solid hsl(var(--hue, 220) 80% 65%);
+  outline-offset: 1px;
 }
 .library-item.is-used > .library-row {
   background: hsl(var(--hue, 220) 60% 55% / 12%);

@@ -46,6 +46,10 @@
 [data-surface^='dial'] > .deck-face[data-activity='pressed'] {
   background-color: var(--key);
 }
+/* A segment given a background of its own takes it, like a key. */
+[data-surface^='dial'] > .deck-face[data-background] {
+  background-color: var(--key);
+}
 /* An empty segment is only the glass, pressed or not, whatever the strip's app. */
 [data-surface^='dial'] > .deck-face[data-vacant] {
   background-color: var(--strip);

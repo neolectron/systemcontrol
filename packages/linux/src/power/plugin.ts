@@ -1,6 +1,7 @@
 import * as Action from '@systemcontrol/core/contract/Action.ts';
 import * as Plugin from '@systemcontrol/core/contract/Plugin.ts';
 import * as Source from '@systemcontrol/core/contract/Source.ts';
+import type { Tone } from '@systemcontrol/core/contract/Face.ts';
 import { Effect, Schema, Stream } from 'effect';
 import { DbusError } from '../dbus/dbus.ts';
 import { CommandError } from '../process/command.ts';
@@ -13,6 +14,7 @@ const transition = <const Id extends string>(
   title: string,
   description: string,
   icon: string,
+  tone: Tone,
 ) =>
   Action.make(`power.${id}`, {
     title,
@@ -20,6 +22,7 @@ const transition = <const Id extends string>(
     error: TransitionError,
     danger: 'confirm',
     icon,
+    tone,
   });
 
 const ProfilesSource = Source.make('power.profiles', {
@@ -66,15 +69,22 @@ const Lock = Action.make('power.lock', {
   icon: 'lock',
   feedback: () => Source.ref(SessionSource, {}),
 });
-const Suspend = transition('suspend', 'Suspend', 'Suspends the computer to RAM.', 'moon');
+const Suspend = transition(
+  'suspend',
+  'Suspend',
+  'Suspends the computer to RAM.',
+  'moon',
+  'warning',
+);
 const Hibernate = transition(
   'hibernate',
   'Hibernate',
   'Hibernates the computer to disk.',
   'snowflake',
+  'warning',
 );
-const Reboot = transition('reboot', 'Reboot', 'Restarts the computer.', 'rotate-ccw');
-const PowerOff = transition('poweroff', 'Power off', 'Shuts the computer down.', 'power');
+const Reboot = transition('reboot', 'Reboot', 'Restarts the computer.', 'rotate-ccw', 'warning');
+const PowerOff = transition('poweroff', 'Power off', 'Shuts the computer down.', 'power', 'danger');
 const SetProfile = Action.make('power.set-profile', {
   title: 'Set power profile',
   description: 'Activates a power profile such as power-saver, balanced or performance.',

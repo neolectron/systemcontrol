@@ -1,9 +1,9 @@
 import { Offers } from '@systemcontrol/core/contract/Preset.ts';
 import * as Json from '@systemcontrol/core/contract/Json.ts';
 import { PresetInfo, type Operation } from '@systemcontrol/core/registry/Registry.ts';
-import { Option, Schema } from 'effect';
+import { Effect, Option, Schema, Stream } from 'effect';
 import { AsyncResult } from 'effect/reactivity';
-import { Component, UiSchema } from 'effect/ui';
+import { Component, Mount, UiSchema } from 'effect/ui';
 import { Html } from 'effect/ui/html';
 import { Layout } from '../../../device/Device.ts';
 import { formFields, initial, problems } from '../../editor/Forms.ts';
@@ -24,6 +24,29 @@ export const readyConfig = (text: string | undefined): { readonly config?: Schem
   const config = text === undefined ? Option.none() : decodeConfig(text);
   return Option.isSome(config) ? { config: config.value } : {};
 };
+
+/**
+ * Brings an element into view when it mounts, and again whenever `at`
+ * changes: the library's item the selected key is made from.
+ */
+export const Reveal = Mount.makeStream(
+  'studio/Reveal',
+  { args: { at: Schema.String } },
+  (node: HTMLElement, _args, changes) =>
+    changes.pipe(
+      Stream.mapEffect(() =>
+        Effect.sync(() => node.scrollIntoView({ block: 'center', behavior: 'smooth' })),
+      ),
+      Stream.drain,
+    ),
+);
+
+/** `element`, revealed when the selection uses it. */
+export const revealed = <E extends { readonly onMount: (mount: never) => E }>(
+  element: E,
+  used: boolean,
+  at: string,
+): E => (used ? element.onMount(Reveal({ at }) as never) : element);
 
 /** How the library shows its items: rows with a small key, or a grid of keys. */
 export const LibraryView = Schema.Literals(['list', 'tiles']);
@@ -118,15 +141,19 @@ export const entryCell = <M>(
     readonly layout: Layout;
     readonly view: LibraryView;
     readonly onClick: M;
+    /** Whether the selected key is made of it: lit, and brought into view. */
+    readonly used?: boolean | undefined;
+    readonly reveal?: string | undefined;
   },
 ) => {
   const { title, view } = options;
   const face = thumb(h, options.key, options.preview, options.layout, view);
-  return h.li
+  return revealed(h.li, options.used === true, `${options.reveal ?? ''}:${options.key}`)
     .key(options.key)
     .class(
       view === 'tiles' ? 'library-tile' : 'library-item',
       view === 'tiles' && options.preview.kind !== 'key' && 'is-dial',
+      options.used === true && 'is-used',
     )
     .attrs({
       title: `${title}: ${options.description}`,
@@ -162,9 +189,13 @@ export const presetCell = <M>(
     readonly view: LibraryView;
     readonly ready: boolean;
     readonly onClick: M;
+    readonly used?: boolean | undefined;
+    readonly reveal?: string | undefined;
   },
 ) =>
   entryCell(h, {
+    used: options.used,
+    reveal: options.reveal,
     key: options.key,
     title: options.title,
     description: options.preset.description,
@@ -192,6 +223,9 @@ export const ReadyTilesNoDeps = Html.component({
     preset: PresetInfo,
     layout: Layout,
     view: LibraryView,
+    /** The config of the selected key's tile of this preset, to light its ready tile. */
+    used: Schema.optional(Schema.NullOr(Schema.Json)),
+    reveal: Schema.optional(Schema.String),
   }),
   model: Schema.Null,
   message: ReadyTilesMessage,
@@ -212,7 +246,8 @@ export const ReadyTilesNoDeps = Html.component({
       ),
   },
   view: (h) => {
-    const { preset, layout, view } = h.props;
+    const { preset, layout, view, used, reveal } = h.props;
+    const usedKey = used === undefined || used === null ? undefined : Json.stringify(used);
     const live = Option.getOrUndefined(AsyncResult.value(h.queries.offers));
     const offers =
       live?._tag === 'Ready'
@@ -231,6 +266,8 @@ export const ReadyTilesNoDeps = Html.component({
             layout,
             view,
             ready: true,
+            used: usedKey === Json.stringify(offer.config),
+            reveal,
             onClick: ReadyTilesMessage.ClickedTile({ config: offer.config }),
           }),
         ),

@@ -8,7 +8,7 @@ import { DeckKey, RunKeyAction } from './DeckKey.ts';
 import { ClosePanel, DeckPanel } from './DeckPanel.ts';
 import { geometry } from './Geometry.ts';
 import { page, type Dial } from '../profile/Profile.ts';
-import { DeckSnapshot, PanelView, TextWidths, TileFace } from './Queries.ts';
+import { DeckSnapshot, PanelView, TextWidths, SurfaceVars, TileFace } from './Queries.ts';
 
 /**
  * The deck's one live view: the current page's keys, screen segments, knobs
@@ -102,6 +102,7 @@ export const DeckView = DeckViewNoDeps.pipe(
     Layer.mergeAll(
       DeckSnapshot.layer,
       TileFace.layer,
+      SurfaceVars.layer,
       PanelView.layer,
       TextWidths.layer,
       RunKeyAction.layer,
