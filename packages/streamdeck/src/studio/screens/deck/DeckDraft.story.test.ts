@@ -345,4 +345,18 @@ describe('DeckDraft', () => {
       assert.deepStrictEqual(key(), { holdMs: 900 });
     }),
   );
+
+  it.effect('a new key lands on the first empty key, or where dropped, and is selected', () =>
+    Effect.gen(function* () {
+      const s = yield* loaded;
+      s.send(DeckDraftMessage.AddedBlank({ target: null, icon: 'zap' }));
+      const at = s.model.selection;
+      assert.strictEqual(at?._tag, 'Key');
+      const home = () => Ops.findPage(s.model.draft as Profile, 'home');
+      assert.deepStrictEqual(home()?.keys[String(at?.index)], { label: 'New', icon: 'zap' });
+      s.send(DeckDraftMessage.AddedBlank({ target: Selection.Dial({ index: 3 }) }));
+      assert.deepStrictEqual(home()?.dials['3'], { label: 'New' });
+      assert.deepStrictEqual(s.model.selection, Selection.Dial({ index: 3 }));
+    }),
+  );
 });

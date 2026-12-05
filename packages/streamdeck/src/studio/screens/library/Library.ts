@@ -1,7 +1,8 @@
 import type { Operation, PresetInfo } from '@systemcontrol/core/registry/Registry.ts';
 import { Layer, Option, Schema } from 'effect';
 import { AsyncResult } from 'effect/reactivity';
-import { Command, Component, UiSchema } from 'effect/ui';
+import { Command, Component, Router, UiSchema } from 'effect/ui';
+import { StudioRoute } from '../routes.ts';
 import { Html } from 'effect/ui/html';
 import {
   findOperation,
@@ -18,6 +19,7 @@ import {
   LibraryView,
   operationPreview,
   presetCell,
+  newCell,
   ReadyTiles,
   revealed,
   startingConfig,
@@ -42,6 +44,7 @@ export const LibraryMessage = UiSchema.TaggedEnum({
   ToggledPlugin: { id: Schema.String },
   ToggledOperation: { id: Schema.String },
   ClickedPlace: { id: Schema.String },
+  ClickedNew: { icon: Schema.optional(Schema.String) },
   ClickedPlacePreset: { id: Schema.String },
   ChoseView: { view: LibraryView },
 });
@@ -56,6 +59,8 @@ export const LibraryMessage = UiSchema.TaggedEnum({
  */
 export const LibraryNoDeps = Html.component({
   name: 'Library',
+  /** The page's route, so a New key opens Edit. */
+  props: Schema.Struct({ route: StudioRoute.subset(['Deck']) }),
   model: Schema.Struct({
     text: Schema.String,
     open: Schema.Array(Schema.String),
@@ -89,6 +94,12 @@ export const LibraryNoDeps = Html.component({
         ? $.model
         : $.send(DeckDraft, DeckDraftMessage.PlacedPreset({ preset, target: null }));
     },
+    // A key of one's own, on the first empty key, opened in the editor (in Edit).
+    ClickedNew: ($, { icon }) =>
+      $.send(
+        DeckDraft,
+        DeckDraftMessage.AddedBlank({ target: null, ...(icon === undefined ? {} : { icon }) }),
+      ).run(Router.patchSearch(StudioRoute, $.props.route, { mode: 'edit' }).pipe(Command.asNoop)),
     ClickedPlace: ($, { id }) => {
       const catalogue = Option.getOrElse(AsyncResult.value($.queries.catalogue), () => []);
       const operation = findOperation(catalogue, id);
@@ -235,6 +246,14 @@ export const LibraryNoDeps = Html.component({
     /** Whether the selection is one of a preset's ready tiles: that one is lit instead. */
     const readyUsed = (preset: PresetInfo) =>
       preset.offers !== undefined && usedConfig !== undefined && preset.id === usedPreset;
+    const newTile = (id: string, icon: string | undefined, shown: LibraryView) =>
+      newCell(h, {
+        key: `${id}:new`,
+        icon,
+        layout,
+        view: shown,
+        onClick: LibraryMessage.ClickedNew(icon === undefined ? {} : { icon }),
+      });
     const plugin = ({ plugin: info, presets, actions, sources }: PluginMatch) => {
       const open = searching || model.open.includes(info.id) || usedPlugins.has(info.id);
       const bodyId = h.id(`plugin-${info.id}`);
@@ -273,13 +292,21 @@ export const LibraryNoDeps = Html.component({
               view === 'tiles' && [
                 h.ul
                   .class('library-tiles')
-                  .children(presets.map(tile), [...actions, ...sources].map(operationTile)),
+                  .children(
+                    presets.map(tile),
+                    [...actions, ...sources].map(operationTile),
+                    newTile(info.id, info.icon, 'tiles'),
+                  ),
                 ...panels([...actions, ...sources]),
               ],
               view === 'list' &&
                 h.ul
                   .class('library-items')
-                  .children(presets.map(tile), [...actions, ...sources].map(item)),
+                  .children(
+                    presets.map(tile),
+                    [...actions, ...sources].map(item),
+                    newTile(info.id, info.icon, 'list'),
+                  ),
             ),
         );
     };

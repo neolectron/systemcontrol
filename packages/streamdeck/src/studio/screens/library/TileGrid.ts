@@ -15,6 +15,8 @@ import { SurfacePreview } from '../deck/SurfacePreview.ts';
 
 /** The drag type of a plugin's preset tile: its preset id. */
 export const presetDrag = 'application/x-deck-preset';
+/** The drag type of the New tile: a key of one's own, its value the icon it starts with. */
+export const newDrag = 'application/x-deck-new';
 /** Beside it for a ready tile: its config, as JSON. */
 export const presetConfigDrag = 'application/x-deck-preset-config';
 
@@ -177,6 +179,50 @@ export const entryCell = <M>(
     );
 };
 
+/**
+ * The last item of a plugin: a dotted key with + that makes a key of one's
+ * own, opened in the editor to choose its look and what each press does.
+ */
+export const newCell = <M>(
+  h: Html.H<M>,
+  options: {
+    readonly key: string;
+    readonly icon: string | undefined;
+    readonly layout: Layout;
+    readonly view: LibraryView;
+    readonly onClick: M;
+  },
+) => {
+  const { view, layout } = options;
+  const size = { tiles: 56, list: 28 }[view];
+  const face = h.div
+    .class('library-new-face')
+    .attr(
+      'style',
+      `width:${size}px;height:${Math.round((size * layout.key.height) / layout.key.width)}px`,
+    )
+    .children(Icon(h, 'plus', view === 'tiles' ? 20 : 14));
+  return h.li
+    .key(options.key)
+    .class(view === 'tiles' ? 'library-tile' : 'library-item', 'is-new')
+    .attrs({
+      title: 'A key of your own: its look, and what each press does',
+      role: 'button',
+      tabindex: '0',
+      'aria-label': 'New key',
+    })
+    .draggable({ [newDrag]: options.icon ?? '' }, { effectAllowed: 'copy' })
+    .on('click', options.onClick)
+    .on('keydown', ({ key }) => (key === 'Enter' || key === ' ' ? options.onClick : undefined))
+    .children(
+      view === 'tiles'
+        ? [face, h.span.class('library-tile-title').children('New')]
+        : h.div
+            .class('library-row')
+            .children(face, h.span.class('library-item-title').children('New')),
+    );
+};
+
 /** A preset as a library item: its drag data carries its config when it comes ready. */
 export const presetCell = <M>(
   h: Html.H<M>,
@@ -254,9 +300,9 @@ export const ReadyTilesNoDeps = Html.component({
         ? Option.getOrElse(Schema.decodeUnknownOption(Offers)(live.value), () => [])
         : [];
     if (offers.length === 0) return h.div.children();
+    // First in the plugin, apart from its other items by a faint line.
     return h.div.children(
-      h.h4.class('library-group').children('Ready for you'),
-      h.ul.class(view === 'tiles' ? 'library-tiles' : 'library-items').children(
+      h.ul.class(view === 'tiles' ? 'library-tiles' : 'library-items', 'is-ready').children(
         offers.map((offer) =>
           presetCell(h, {
             key: `${preset.id}:${Json.stringify(offer.config)}`,

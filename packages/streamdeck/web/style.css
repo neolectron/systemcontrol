@@ -1952,3 +1952,28 @@ label.button {
   background: var(--surface-3, rgb(255 255 255 / 10%));
   color: var(--text);
 }
+/* A plugin's ready tiles come first, apart from its other items by a faint line. */
+.library-tiles.is-ready,
+.library-items.is-ready {
+  margin-bottom: var(--space-2);
+  padding-bottom: var(--space-3);
+  border-bottom: 1px dashed var(--border);
+}
+/* The last item: a dotted key with + that makes a key of one's own. */
+.library-new-face {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  box-sizing: border-box;
+  border: 1.5px dashed var(--border-strong, rgb(255 255 255 / 25%));
+  border-radius: 10px;
+  color: var(--muted);
+}
+.library-row .library-new-face {
+  border-radius: 7px;
+}
+.is-new:hover .library-new-face,
+.is-new:focus-visible .library-new-face {
+  border-color: hsl(var(--hue, 220) 70% 65%);
+  color: hsl(var(--hue, 220) 70% 75%);
+}

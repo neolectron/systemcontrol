@@ -41,7 +41,7 @@ export const SidePane = Html.component({
         .attr('aria-label', 'Side panel')
         .children(
           h.div.class('pane-editor').children(SurfaceEditor(h, { props: { layout } })),
-          h.div.class('pane-content').children(Library(h, { key: 'library' })),
+          h.div.class('pane-content').children(Library(h, { key: 'library', props: { route } })),
         );
     const current = route.search.pane;
     return h.aside
@@ -67,7 +67,7 @@ export const SidePane = Html.component({
           .class('pane-content')
           .children(
             current === 'library'
-              ? Library(h, { key: 'library' })
+              ? Library(h, { key: 'library', props: { route } })
               : current === 'activity'
                 ? ActivityScreen(h, { key: 'activity', props: { route } })
                 : SettingsScreen(h, { key: 'settings', props: { route } }),

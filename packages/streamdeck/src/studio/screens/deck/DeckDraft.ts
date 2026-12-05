@@ -62,6 +62,8 @@ export const DeckDraftMessage = UiSchema.TaggedEnum({
   },
   /** The page's strip app set (or removed, with null). */
   ChangedStrip: { page: Schema.String, strip: Schema.NullOr(PresetRef) },
+  /** A new key of one's own (or dial): on `target`, else the first empty key, selected to set up. */
+  AddedBlank: { target: Schema.NullOr(Selection), icon: Schema.optional(Schema.String) },
   /** A profile read from a file: the draft becomes it, to check before ✓. */
   ImportedProfile: { profile: Profile },
   EditedSurface: { edit: SurfaceEdit },
@@ -171,6 +173,7 @@ const DeckDraftDef = Html.component({
       'Placed',
       'PlacedPreset',
       'ChangedStrip',
+      'AddedBlank',
       'ImportedProfile',
       'EditedSurface',
       'RequestedSave',
@@ -280,6 +283,24 @@ export const DeckDraft = DeckDraftDef.make({
               at.index,
               Ops.place(current.dials[key], operation, input, 'Dial'),
             );
+      return $.set({ ...settle($.model, next), selection: at });
+    },
+    AddedBlank: ($, { target, icon }) => {
+      const { draft, page } = $.model;
+      const current = draft === null ? undefined : Ops.findPage(draft, page);
+      if (draft === null || current === undefined) return $.model;
+      const empty = Ops.firstEmptyKey(current, keyTotal($));
+      const at = target ?? (empty === undefined ? undefined : Selection.Key({ index: empty }));
+      if (at === undefined)
+        return $.send(
+          ToastProvider,
+          toast('place', 'This page is full', 'error', 'Clear a key, or drop it on one.'),
+        );
+      const blank = { label: 'New', ...(icon === undefined ? {} : { icon }) };
+      const next =
+        at._tag === 'Key'
+          ? Ops.setKey(draft, page, at.index, blank)
+          : Ops.setDial(draft, page, at.index, blank);
       return $.set({ ...settle($.model, next), selection: at });
     },
     ChangedStrip: ($, { page, strip }) =>

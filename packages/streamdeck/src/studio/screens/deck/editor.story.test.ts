@@ -342,7 +342,7 @@ describe('PageDots', () => {
 describe('Library', () => {
   it.effect('folds plugins open, searches, opens an item and places it on the deck', () =>
     Effect.gen(function* () {
-      const s = yield* Story.make(LibraryNoDeps, {});
+      const s = yield* Story.make(LibraryNoDeps, { route: deckRoute });
       s.loaded('catalogue', catalogue);
       s.loaded('snapshot', snapshot());
       s.loaded('prefs', {});
@@ -372,9 +372,31 @@ describe('Library', () => {
 });
 
 describe('Presets in the editor', () => {
+  it.effect('New makes a key of one’s own and opens Edit; dropped, it lands where it fell', () =>
+    Effect.gen(function* () {
+      const s = yield* Story.make(LibraryNoDeps, { route: deckRoute });
+      s.loaded('catalogue', catalogue);
+      s.loaded('snapshot', snapshot());
+      s.loaded('prefs', {});
+      s.shared(DeckDraft, share());
+      s.send(LibraryMessage.ClickedNew({ icon: 'zap' }))
+        .sent(DeckDraft, DeckDraftMessage.AddedBlank({ target: null, icon: 'zap' }))
+        .expectExact(Router.PatchSearch);
+      assert.deepInclude(s.pending[0]?.command.args, { patch: { mode: 'edit' } });
+      s.resolve(Router.PatchSearch, 'navigated');
+      const grid = yield* Story.make(EditorGrid, { layout });
+      grid.loaded('catalogue', catalogue);
+      grid.shared(DeckDraft, share());
+      const dial = Selection.Dial({ index: 2 });
+      grid
+        .send(EditorGridMessage.DroppedNew({ target: dial, icon: '' }))
+        .sent(DeckDraft, DeckDraftMessage.AddedBlank({ target: dial }));
+    }),
+  );
+
   it.effect('the library shows tiles or a list, and keeps the choice', () =>
     Effect.gen(function* () {
-      const s = yield* Story.make(LibraryNoDeps, {});
+      const s = yield* Story.make(LibraryNoDeps, { route: deckRoute });
       s.loaded('catalogue', catalogue);
       s.loaded('snapshot', snapshot());
       s.loaded('prefs', { libraryView: 'tiles' });
@@ -435,7 +457,7 @@ describe('Presets in the editor', () => {
     Effect.gen(function* () {
       const preset = findPreset(catalogue, 'demo.slot');
       if (preset === undefined) throw new Error('no demo.slot');
-      const library = yield* Story.make(LibraryNoDeps, {});
+      const library = yield* Story.make(LibraryNoDeps, { route: deckRoute });
       library.loaded('catalogue', catalogue);
       library.loaded('snapshot', snapshot());
       library.loaded('prefs', {});

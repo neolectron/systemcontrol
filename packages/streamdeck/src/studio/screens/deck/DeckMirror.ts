@@ -14,7 +14,7 @@ import { StudioClient } from '../../rpc/StudioClient.ts';
 import { StudioCatalogue, StudioSurfaces } from '../../rpc/Queries.ts';
 import { findOperation, findPreset } from '../../editor/Catalogue.ts';
 import { operationDrag, startingInput } from '../library/Library.ts';
-import { presetConfigDrag, presetDrag, readyConfig } from '../library/TileGrid.ts';
+import { newDrag, presetConfigDrag, presetDrag, readyConfig } from '../library/TileGrid.ts';
 import { Selection } from '../../editor/Grid.ts';
 import { DeckDraft, DeckDraftMessage } from './DeckDraft.ts';
 
@@ -213,9 +213,7 @@ export const MirrorKnob = Html.component({
       )
       .on('pointermove', ({ y }) => MirrorMessage.MovedKnob({ y }))
       .on('contextmenu', MirrorMessage.RightClicked(), { preventDefault: true })
-      .dropTarget({ accepts: [operationDrag, presetDrag], dropEffect: 'copy' })
-      .on('drop', ({ data }) => MirrorMessage.DroppedHere({ data }))
-      .dropTarget({ accepts: [operationDrag, presetDrag], dropEffect: 'copy' })
+      .dropTarget({ accepts: [operationDrag, presetDrag, newDrag], dropEffect: 'copy' })
       .on('drop', ({ data }) => MirrorMessage.DroppedHere({ data }))
       .on('pointerup', MirrorMessage.ReleasedKnob())
       .on('pointercancel', MirrorMessage.ReleasedKnob())
@@ -386,15 +384,20 @@ export const DeckMirrorNoDeps = Html.component({
             ? undefined
             : findOperation(catalogue, data[operationDrag]);
         const placed =
-          preset !== undefined
-            ? DeckDraftMessage.PlacedPreset({
-                preset,
+          data[newDrag] !== undefined
+            ? DeckDraftMessage.AddedBlank({
                 target,
-                ...readyConfig(data[presetConfigDrag]),
+                ...(data[newDrag] === '' ? {} : { icon: data[newDrag] }),
               })
-            : operation !== undefined
-              ? DeckDraftMessage.Placed({ operation, input: startingInput(operation), target })
-              : undefined;
+            : preset !== undefined
+              ? DeckDraftMessage.PlacedPreset({
+                  preset,
+                  target,
+                  ...readyConfig(data[presetConfigDrag]),
+                })
+              : operation !== undefined
+                ? DeckDraftMessage.Placed({ operation, input: startingInput(operation), target })
+                : undefined;
         return placed === undefined
           ? $.model
           : $.send(DeckDraft, DeckDraftMessage.OpenedPage({ page: $.props.page }))
@@ -440,7 +443,7 @@ export const DeckMirrorNoDeps = Html.component({
           )
           .on('pointerup', MirrorMessage.ReleasedKey({ index }))
           .on('contextmenu', MirrorMessage.InspectedKey({ index }), { preventDefault: true })
-          .dropTarget({ accepts: [operationDrag, presetDrag], dropEffect: 'copy' })
+          .dropTarget({ accepts: [operationDrag, presetDrag, newDrag], dropEffect: 'copy' })
           .on('drop', ({ data }) =>
             MirrorMessage.Dropped({ target: Selection.Key({ index }), data }),
           )
