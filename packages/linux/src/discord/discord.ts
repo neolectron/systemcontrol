@@ -19,6 +19,21 @@ export const make = <R>(options: Effect.Effect<Options, IntegrationError, R>) =>
     const store = yield* StateStore.make<VoiceState, IntegrationError>(offline());
     let active: Effect.Success<ReturnType<typeof Rpc.make>> | undefined;
     let restart: Deferred.Deferred<void> | undefined;
+    // Between attempts: 1 s, doubling, at most 5 min, unless something asks for it (a tap).
+    let attempt = 0;
+    let wake = Deferred.makeUnsafe<void>();
+    const pause = Effect.suspend(() =>
+      Effect.raceFirst(
+        Effect.sleep(Math.min(1000 * 2 ** attempt++, 300_000)),
+        Deferred.await(wake),
+      ),
+    ).pipe(
+      Effect.andThen(
+        Effect.sync(() => {
+          wake = Deferred.makeUnsafe<void>();
+        }),
+      ),
+    );
     const session = Effect.scoped(
       Effect.gen(function* () {
         const requested = yield* Deferred.make<void>();
@@ -31,6 +46,7 @@ export const make = <R>(options: Effect.Effect<Options, IntegrationError, R>) =>
         );
         const api = yield* Rpc.make(yield* options);
         active = api;
+        attempt = 0;
         yield* store.publish(Result.succeed(yield* api.current));
         yield* Effect.raceFirst(
           Effect.raceFirst(
@@ -46,9 +62,7 @@ export const make = <R>(options: Effect.Effect<Options, IntegrationError, R>) =>
       Effect.provideContext(context),
       Effect.catch((error) => store.publish(Result.fail(error))),
     );
-    yield* Effect.forkScoped(
-      Effect.forever(session.pipe(Effect.andThen(Effect.sleep('1 second')))),
-    );
+    yield* Effect.forkScoped(Effect.forever(session.pipe(Effect.andThen(pause))));
     const connected = <A>(
       operation: (api: NonNullable<typeof active>) => Effect.Effect<A, IntegrationError>,
     ) =>
@@ -56,8 +70,25 @@ export const make = <R>(options: Effect.Effect<Options, IntegrationError, R>) =>
         Effect.suspend(() =>
           active
             ? operation(active)
-            : Effect.flatMap(store.snapshot, (state) =>
-                Effect.fail(Result.isFailure(state) ? state.failure : offline()),
+            : // Offline: try to connect now, and run it if that worked.
+              Deferred.succeed(wake, undefined).pipe(
+                Effect.andThen(
+                  store.observe.pipe(
+                    Stream.drop(1),
+                    Stream.runHead,
+                    Effect.timeout('8 seconds'),
+                    Effect.ignore,
+                  ),
+                ),
+                Effect.andThen(
+                  Effect.suspend(() =>
+                    active
+                      ? operation(active)
+                      : Effect.flatMap(store.snapshot, (state) =>
+                          Effect.fail(Result.isFailure(state) ? state.failure : offline()),
+                        ),
+                  ),
+                ),
               ),
         ),
       );

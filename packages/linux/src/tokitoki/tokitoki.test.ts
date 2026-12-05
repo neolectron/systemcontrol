@@ -34,6 +34,8 @@ const payload = JSON.stringify({
           pace: { status: 'under' },
         },
         { id: 'claude:seven_day', label: 'Weekly', usedPercent: 92, pace: { status: 'over' } },
+        // Not measured yet: left out, the account still shows.
+        { id: 'claude:opus', label: 'Opus' },
       ],
     },
   ],

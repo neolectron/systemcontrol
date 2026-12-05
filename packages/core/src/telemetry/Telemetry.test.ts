@@ -185,7 +185,8 @@ it.effect('a failing source is logged once per outage, however often it is retri
       ),
       Effect.forkScoped,
     );
-    for (let step = 0; step < 6; step++) yield* TestClock.adjust('2 seconds');
+    // Retries back off up to 2 minutes apart.
+    for (let step = 0; step < 6; step++) yield* TestClock.adjust('2 minutes');
     assert.isAtLeast(attempt, 6);
     assert.deepStrictEqual(logged, [
       'Source flaky.value failed: down',

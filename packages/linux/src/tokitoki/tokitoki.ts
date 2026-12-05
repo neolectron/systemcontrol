@@ -51,7 +51,10 @@ const Payload = Schema.fromJsonString(
         accountKey: Schema.String,
         vendor: Schema.optional(Schema.String),
         plan: Schema.optional(Schema.String),
-        windows: Schema.Array(Window),
+        // A window the provider hasn't measured yet has no use: it is left out.
+        windows: Schema.Array(
+          Schema.Struct({ ...Window.fields, usedPercent: Schema.optional(Schema.Number) }),
+        ),
       }),
     ),
     today: Schema.Struct({ total: Total }),
@@ -76,6 +79,14 @@ export const parsePayload = (text: string): Effect.Effect<Usage, TokitokiError> 
     Effect.mapError((error) => new TokitokiError({ message: error.message })),
     Effect.map(({ limits, today, spendHealth, providerRegistry }) => ({
       accounts: limits
+        .map((limit) => ({
+          ...limit,
+          windows: limit.windows.flatMap((window): ReadonlyArray<Window> =>
+            window.usedPercent === undefined
+              ? []
+              : [{ ...window, usedPercent: window.usedPercent }],
+          ),
+        }))
         .filter((limit) => limit.windows.length > 0)
         .map((limit) => {
           const vendor = limit.vendor ?? limit.provider;
@@ -131,7 +142,10 @@ export class Tokitoki extends Context.Service<
         Stream.fromPubSub(asked),
       ).pipe(
         Stream.prepend([undefined]),
-        Stream.mapEffect(() => read),
+        // A failed refresh is tried again (1, 2, 4 s) before the tiles say so.
+        Stream.mapEffect(() =>
+          read.pipe(Effect.retry({ schedule: Schedule.exponential('1 second'), times: 3 })),
+        ),
         Stream.share({ capacity: 1, strategy: 'sliding', replay: 1 }),
       );
       return Tokitoki.of({

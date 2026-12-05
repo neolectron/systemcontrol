@@ -1,5 +1,7 @@
+import { TestClock } from 'effect/testing';
 import { assert, describe, it } from '@effect/vitest';
 import {
+  Context,
   DateTime,
   Option,
   Effect,
@@ -14,7 +16,7 @@ import {
 } from 'effect';
 import * as Action from '../contract/Action.ts';
 import * as Plugin from '../contract/Plugin.ts';
-import { InvocationError, Registry } from './Registry.ts';
+import { InvocationError, Registry, backoff } from './Registry.ts';
 import * as Source from '../contract/Source.ts';
 
 class UnitMissing extends Schema.TaggedError<UnitMissing>()('UnitMissing', {
@@ -293,3 +295,47 @@ describe('Registry', () => {
     assert.throws(() => Plugin.make('a', { title: '', description: '', actions: [Reset] }));
   });
 });
+
+it.effect('a failing source retries later and later, and at once when an action runs', () =>
+  Effect.gen(function* () {
+    assert.deepStrictEqual([0, 1, 2, 10].map(backoff), [2000, 4000, 8000, 120_000]);
+    let attempts = 0;
+    const Down = Source.make('down.value', {
+      title: 'Down',
+      description: 'Fails.',
+      value: Schema.Number,
+    });
+    const Poke = Action.make('down.poke', { title: 'Poke', description: 'A tap.' });
+    const registry = Context.get(
+      yield* Layer.build(
+        Plugin.make('down', {
+          title: 'Down',
+          description: 'Fails.',
+          sources: [Down],
+          actions: [Poke],
+        })
+          .toLayer(
+            Effect.succeed({
+              'down.value': () =>
+                Stream.suspend(() => {
+                  attempts++;
+                  return Stream.fail('down');
+                }),
+              'down.poke': () => Effect.void,
+            }),
+          )
+          .pipe(Layer.provideMerge(Registry.layer)),
+      ),
+      Registry,
+    );
+    yield* registry.watch('down.value', {}).pipe(Stream.runDrain, Effect.forkScoped);
+    yield* TestClock.adjust('1 second');
+    assert.strictEqual(attempts, 1);
+    yield* TestClock.adjust('2 seconds');
+    assert.strictEqual(attempts, 2);
+    // The next try is 4 s away, but a tap tries now.
+    yield* registry.invoke('down.poke', {});
+    yield* TestClock.adjust('10 millis');
+    assert.strictEqual(attempts, 3);
+  }).pipe(Effect.scoped),
+);

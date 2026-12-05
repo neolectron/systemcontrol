@@ -1,4 +1,5 @@
 import {
+  Deferred,
   Cause,
   Clock,
   Context,
@@ -202,7 +203,8 @@ const message = (cause: Cause.Cause<unknown>) => {
   const error = Cause.squash(cause);
   return error instanceof Error ? error.message : String(error);
 };
-const retry = Schedule.spaced('2 seconds');
+/** How long a failing source waits before its next try: 2 s, doubling, at most 2 min. */
+export const backoff = (attempt: number) => Math.min(2000 * 2 ** attempt, 120_000);
 
 export class Registry extends Context.Service<
   Registry,
@@ -311,6 +313,13 @@ export class Registry extends Context.Service<
         [...owners.values()].flatMap((plugin) => plugin.presets).find((each) => each.id === id);
       const catalogue = yield* SubscriptionRef.make<ReadonlyArray<PluginInfo>>([]);
       const shared = new Map<string, Stream.Stream<Live<unknown>>>();
+      // Running any action (a tap on a failing tile) wakes every source waiting to retry.
+      let wake = Deferred.makeUnsafe<void>();
+      const wakeSources = Effect.suspend(() => {
+        const woken = wake;
+        wake = Deferred.makeUnsafe<void>();
+        return Deferred.succeed(woken, undefined);
+      });
       const log = yield* SubscriptionRef.make<ReadonlyArray<Activity>>([]);
       let invocations = 0;
       const record = (
@@ -366,11 +375,16 @@ export class Registry extends Context.Service<
           const attributes = { operation: source.id };
           // Logged once per outage: retries are counted, not logged.
           let failing = false;
+          let attempt = 0;
+          const pause = Effect.suspend(() =>
+            Effect.raceFirst(Effect.sleep(backoff(attempt++)), Deferred.await(wake)),
+          );
           const states: Stream.Stream<Live<unknown>> = watch(input).pipe(
             Stream.tap(() =>
               Effect.andThen(
                 Effect.sync(() => {
                   failing = false;
+                  attempt = 0;
                 }),
                 Metric.update(Metric.withAttributes(Telemetry.sourceUpdates, attributes), 1),
               ),
@@ -393,10 +407,11 @@ export class Registry extends Context.Service<
                 ]),
               ).pipe(
                 Stream.as<Live<unknown>>({ _tag: 'Unavailable', message: message(cause) }),
+                Stream.concat(Stream.fromEffectDrain(pause)),
                 Stream.concat(Stream.failCause(cause)),
               ),
             ),
-            Stream.retry(retry),
+            Stream.retry(Schedule.forever),
             Stream.orDie,
             Stream.changesWith((a: Live<unknown>, b: Live<unknown>) => Equal.equals(a, b)),
           );
@@ -494,6 +509,7 @@ export class Registry extends Context.Service<
         activity: SubscriptionRef.changes(log),
         invoke: (id, input) =>
           Effect.gen(function* () {
+            yield* wakeSources;
             const found = yield* entry(id);
             if (found.kind !== 'action')
               return yield* new InvocationError({
