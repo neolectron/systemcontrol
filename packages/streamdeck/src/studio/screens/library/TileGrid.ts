@@ -1,12 +1,14 @@
 import { Offers } from '@systemcontrol/core/contract/Preset.ts';
 import * as Json from '@systemcontrol/core/contract/Json.ts';
-import { PresetInfo } from '@systemcontrol/core/registry/Registry.ts';
+import { PresetInfo, type Operation } from '@systemcontrol/core/registry/Registry.ts';
 import { Option, Schema } from 'effect';
 import { AsyncResult } from 'effect/reactivity';
 import { Component, UiSchema } from 'effect/ui';
 import { Html } from 'effect/ui/html';
 import { Layout } from '../../../device/Device.ts';
-import { formFields, initial } from '../../editor/Forms.ts';
+import { formFields, initial, problems } from '../../editor/Forms.ts';
+import { Icon, operationIcon } from '../components/ui.ts';
+import type { Dial, PresetRef, Tile } from '../../../profile/Profile.ts';
 import { SourceValue } from '../../rpc/Queries.ts';
 import { DeckDraft, DeckDraftMessage } from '../deck/DeckDraft.ts';
 import { SurfacePreview } from '../deck/SurfacePreview.ts';
@@ -23,27 +25,50 @@ export const readyConfig = (text: string | undefined): { readonly config?: Schem
   return Option.isSome(config) ? { config: config.value } : {};
 };
 
-/** How wide a tile is drawn in the library, in CSS pixels. */
-const tileWidth = 56;
+/** How the library shows its items: rows with a small key, or a grid of keys. */
+export const LibraryView = Schema.Literals(['list', 'tiles']);
+export type LibraryView = typeof LibraryView.Type;
+
+/** How wide a key is drawn in the library, in CSS pixels, per view. */
+const keyWidth = { tiles: 56, list: 28 } as const;
+
+/** What a library item draws as its key: a key or dial surface, or a strip app's first dial. */
+export type Preview =
+  | { readonly kind: 'key' | 'dial'; readonly surface: Tile | Dial }
+  | { readonly kind: 'strip'; readonly preset: PresetRef };
+
+/** A preset's surface, as its tile shows it. */
+export const presetPreview = (preset: PresetInfo, config: Schema.Json): Preview =>
+  preset.surface === 'strip'
+    ? { kind: 'strip', preset: { id: preset.id, config } }
+    : { kind: preset.surface, surface: { preset: { id: preset.id, config } } };
 
 /**
- * One preset tile as a small key, drawn live like the deck draws it: an
- * unconfigured one says "Set up", a ready one shows its state. Drag it onto
- * the deck, or click to put it on the selection or the first free place.
+ * An action or source as a key: an action's tap, a source shown live. One
+ * that needs settings first shows its icon and name, as a key would until set up.
  */
-export const tileCell = <M>(
+export const operationPreview = (operation: Operation): Preview => {
+  const input = initial(formFields(operation.input));
+  const ready = problems(formFields(operation.input), input).length === 0;
+  const plain = { icon: operation.icon ?? operationIcon(operation), label: operation.title };
+  return {
+    kind: 'key',
+    surface: !ready
+      ? plain
+      : operation.kind === 'action'
+        ? { tap: { action: operation.id, input } }
+        : { show: { operation: operation.id, input } },
+  };
+};
+
+/** An item's key, drawn live like the deck draws it, at the view's size. */
+export const thumb = <M>(
   h: Html.H<M>,
-  options: {
-    readonly key: string;
-    readonly preset: PresetInfo;
-    readonly config: Schema.Json;
-    readonly title: string;
-    readonly layout: Layout;
-    readonly ready: boolean;
-    readonly onClick: M;
-  },
+  key: string,
+  preview: Preview,
+  layout: Layout,
+  view: LibraryView,
 ) => {
-  const { preset, config, title, layout, ready } = options;
   const segment = {
     width:
       layout.lcd === null
@@ -51,46 +76,101 @@ export const tileCell = <M>(
         : Math.floor(layout.lcd.width / Math.max(1, layout.dials)),
     height: layout.lcd?.height ?? layout.key.height,
   };
-  const ref = { id: preset.id, config };
-  const dial = preset.surface !== 'key';
+  return h.div
+    .class('library-thumb', preview.kind !== 'key' && 'is-dial')
+    .attr('style', `zoom:${keyWidth[view] / layout.key.width}`)
+    .children(
+      SurfacePreview(h, {
+        key: `${key}:face`,
+        props:
+          preview.kind === 'key'
+            ? { kind: 'key', surface: preview.surface, ...layout.key }
+            : preview.kind === 'strip'
+              ? {
+                  kind: 'dial',
+                  strip: { preset: preview.preset, index: 0, dials: layout.dials },
+                  ...segment,
+                }
+              : { kind: 'dial', surface: preview.surface, ...segment },
+      }),
+    );
+};
+
+/**
+ * One library item that goes on the deck as it is: a key in the grid, or a
+ * row with its small key in the list. Drag it onto the deck, or click to put
+ * it on the selection or the first free place.
+ */
+export const entryCell = <M>(
+  h: Html.H<M>,
+  options: {
+    readonly key: string;
+    readonly title: string;
+    readonly description: string;
+    readonly preview: Preview;
+    readonly drag: Readonly<Record<string, string>>;
+    readonly layout: Layout;
+    readonly view: LibraryView;
+    readonly onClick: M;
+  },
+) => {
+  const { title, view } = options;
+  const face = thumb(h, options.key, options.preview, options.layout, view);
   return h.li
     .key(options.key)
-    .class('library-tile', dial && 'is-dial')
+    .class(
+      view === 'tiles' ? 'library-tile' : 'library-item',
+      view === 'tiles' && options.preview.kind !== 'key' && 'is-dial',
+    )
     .attrs({
-      'data-preset': preset.id,
-      title: `${title}: ${preset.description}`,
+      title: `${title}: ${options.description}`,
       role: 'button',
       tabindex: '0',
       'aria-label': `Put ${title} on the deck`,
     })
-    .draggable(
-      { [presetDrag]: preset.id, ...(ready ? { [presetConfigDrag]: Json.stringify(config) } : {}) },
-      { effectAllowed: 'copy' },
-    )
+    .draggable(options.drag, { effectAllowed: 'copy' })
     .on('click', options.onClick)
     .on('keydown', ({ key }) => (key === 'Enter' || key === ' ' ? options.onClick : undefined))
     .children(
-      h.div
-        .class('library-tile-face')
-        .attr('style', `zoom:${tileWidth / layout.key.width}`)
-        .children(
-          SurfacePreview(h, {
-            key: `${options.key}:face`,
-            props:
-              preset.surface === 'key'
-                ? { kind: 'key', surface: { preset: ref }, ...layout.key }
-                : preset.surface === 'dial'
-                  ? { kind: 'dial', surface: { preset: ref }, ...segment }
-                  : {
-                      kind: 'dial',
-                      strip: { preset: ref, index: 0, dials: layout.dials },
-                      ...segment,
-                    },
-          }),
-        ),
-      h.span.class('library-tile-title').children(title),
+      view === 'tiles'
+        ? [face, h.span.class('library-tile-title').children(title)]
+        : h.div
+            .class('library-row')
+            .children(
+              face,
+              h.span.class('library-item-title').children(title),
+              Icon(h, 'plus', 14),
+            ),
     );
 };
+
+/** A preset as a library item: its drag data carries its config when it comes ready. */
+export const presetCell = <M>(
+  h: Html.H<M>,
+  options: {
+    readonly key: string;
+    readonly preset: PresetInfo;
+    readonly config: Schema.Json;
+    readonly title: string;
+    readonly layout: Layout;
+    readonly view: LibraryView;
+    readonly ready: boolean;
+    readonly onClick: M;
+  },
+) =>
+  entryCell(h, {
+    key: options.key,
+    title: options.title,
+    description: options.preset.description,
+    preview: presetPreview(options.preset, options.config),
+    drag: {
+      [presetDrag]: options.preset.id,
+      ...(options.ready ? { [presetConfigDrag]: Json.stringify(options.config) } : {}),
+    },
+    layout: options.layout,
+    view: options.view,
+    onClick: options.onClick,
+  });
 
 export const ReadyTilesMessage = UiSchema.TaggedEnum({
   ClickedTile: { config: Schema.Json },
@@ -105,6 +185,7 @@ export const ReadyTilesNoDeps = Html.component({
   props: Schema.Struct({
     preset: PresetInfo,
     layout: Layout,
+    view: LibraryView,
   }),
   model: Schema.Null,
   message: ReadyTilesMessage,
@@ -125,7 +206,7 @@ export const ReadyTilesNoDeps = Html.component({
       ),
   },
   view: (h) => {
-    const { preset, layout } = h.props;
+    const { preset, layout, view } = h.props;
     const live = Option.getOrUndefined(AsyncResult.value(h.queries.offers));
     const offers =
       live?._tag === 'Ready'
@@ -134,14 +215,15 @@ export const ReadyTilesNoDeps = Html.component({
     if (offers.length === 0) return h.div.children();
     return h.div.children(
       h.h4.class('library-group').children('Ready for you'),
-      h.ul.class('library-tiles').children(
+      h.ul.class(view === 'tiles' ? 'library-tiles' : 'library-items').children(
         offers.map((offer) =>
-          tileCell(h, {
+          presetCell(h, {
             key: `${preset.id}:${Json.stringify(offer.config)}`,
             preset,
             config: offer.config,
             title: offer.title,
             layout,
+            view,
             ready: true,
             onClick: ReadyTilesMessage.ClickedTile({ config: offer.config }),
           }),

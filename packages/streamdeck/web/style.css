@@ -1030,12 +1030,22 @@ button.page-name:hover {
   background: var(--hover, rgb(255 255 255 / 5%));
 }
 .library-items {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
   list-style: none;
   margin: 0 0 var(--space-2);
-  padding: 0 0 0 var(--space-4);
+  padding: 0 var(--space-2);
 }
+/* A row; opened, its border goes round the row and what it opened, as one item. */
 .library-item {
+  border: 1px solid transparent;
   border-radius: var(--radius-s);
+  cursor: pointer;
+}
+.library-item.is-open {
+  border-color: var(--border);
+  background: var(--surface);
 }
 .library-item[draggable='true'] {
   cursor: grab;
@@ -1044,8 +1054,15 @@ button.page-name:hover {
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  padding: 4px var(--space-2);
+  padding: 3px var(--space-1);
   border-radius: var(--radius-s);
+}
+.library-row > svg {
+  color: var(--muted);
+  opacity: 0;
+}
+.library-row:hover > svg {
+  opacity: 1;
 }
 .library-row:hover {
   background: var(--hover, rgb(255 255 255 / 5%));
@@ -1085,7 +1102,19 @@ button.page-name:hover {
   opacity: 1;
 }
 .library-item-body {
-  padding: var(--space-2) 0 var(--space-3);
+  padding: 0 var(--space-2) var(--space-2);
+}
+/* Inside an opened item, its card is just its content: the item draws the frame. */
+.library-item-body .op-card,
+.library-panel .op-card {
+  padding: 0;
+  gap: var(--space-2);
+  border: 0;
+  background: none;
+}
+.op-card .op-description {
+  margin: 0;
+  font-size: 12px;
 }
 .library-empty {
   padding: var(--space-3);
@@ -1684,4 +1713,56 @@ label.button {
 }
 .library-row-toggle > svg:last-child {
   color: var(--muted);
+}
+
+/* A library item's key, drawn as the deck draws it. */
+.library-thumb {
+  flex-shrink: 0;
+  border-radius: 10px;
+  overflow: hidden;
+  box-shadow: 0 2px 0 rgb(0 0 0 / 45%);
+  pointer-events: none;
+}
+.library-row .library-thumb {
+  border-radius: 14px;
+}
+.library-tile.is-open {
+  background: hsl(var(--hue, 220) 60% 55% / 16%);
+}
+/* Under the grid: an action or source opened from it. */
+.library-panel {
+  margin: 0 var(--space-2) var(--space-2);
+  padding: var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-s);
+  background: var(--surface);
+}
+.library-panel-title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin-bottom: var(--space-1);
+  font-size: 13px;
+  font-weight: 600;
+}
+.library-panel-title > span {
+  flex: 1;
+}
+/* The search and the list/tiles switch, on one line. */
+.library-toolbar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.library-toolbar .library-search {
+  flex: 1;
+  min-width: 0;
+}
+.view-toggle {
+  display: flex;
+  gap: 2px;
+}
+.view-toggle .icon-button[aria-pressed='true'] {
+  background: var(--surface-3, rgb(255 255 255 / 10%));
+  color: var(--text);
 }

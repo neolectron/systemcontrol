@@ -9,7 +9,7 @@ import { StudioClient } from '../../rpc/StudioClient.ts';
 import { ConfirmDialog } from '../components/ConfirmDialog.ts';
 import { InputForm } from '../components/InputForm.ts';
 import { toast } from '../components/Toasts.ts';
-import { Button, DangerBadge, Icon, operationIcon } from '../components/ui.ts';
+import { Button, DangerBadge, Icon } from '../components/ui.ts';
 import { DeckDraft, DeckDraftMessage } from '../deck/DeckDraft.ts';
 
 export const Result = UiSchema.TaggedEnum({
@@ -102,26 +102,12 @@ export const ActionCardNoDeps = Html.component({
     const fields = formFields(operation.input);
     const issues = problems(fields, model.input);
     const running = h.isRunning(RunAction);
-    const titleId = h.id('title');
     return h.article
       .class('op-card')
-      .attr('aria-labelledby', titleId)
+      .attr('aria-label', operation.title)
       .children(
-        h.header
-          .class('op-header')
-          .children(
-            Icon(h, operationIcon(operation), 18),
-            h.div
-              .class('op-heading')
-              .children(
-                h.h4
-                  .class('op-title')
-                  .attr('id', titleId)
-                  .children(operation.title, DangerBadge(h, operation)),
-                h.p.class('op-description').children(operation.description),
-                h.code.class('op-id').children(operation.id),
-              ),
-          ),
+        // Its name is on the row above: only what it does, then its settings.
+        h.p.class('op-description').children(operation.description),
         InputForm(h, {
           props: { document: operation.input, value: model.input, omit: [], choices: {} },
           onEmit: { Changed: ({ value }) => ActionCardMessage.ChangedInputForm({ value }) },
@@ -140,6 +126,7 @@ export const ActionCardNoDeps = Html.component({
             .on('click', ActionCardMessage.ClickedAddToDeck())
             .children(Icon(h, 'plus', 14), 'Add to deck'),
         ),
+        DangerBadge(h, operation),
         model.result !== null &&
           Result.match(model.result, {
             Succeeded: ({ output }) =>

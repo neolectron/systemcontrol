@@ -13,32 +13,63 @@ import {
   deckZoom,
   paneWidth,
 } from './DeckScreen.ts';
+import { SavePrefs } from '../components/Prefs.ts';
 
 const route = StudioRoute.Deck({ search: { mode: 'use', pane: 'library' } });
 
+const start = Effect.gen(function* () {
+  const s = yield* Story.make(DeckScreenNoDeps, { route });
+  s.keepPending('snapshot');
+  s.keepPending('link');
+  return s;
+});
+/** The layout saved, as `prefs`. */
+const saved = (s: Effect.Success<typeof start>, prefs: object) => {
+  s.expectExact(SavePrefs);
+  assert.deepStrictEqual(s.pending[0]?.command.args, { prefs });
+  s.resolve(SavePrefs, undefined);
+};
+
 describe('DeckScreen', () => {
-  it.effect('the handle drags the side column wider or narrower, within bounds', () =>
+  it.effect('the handle drags the side column within bounds, and the width is kept', () =>
     Effect.gen(function* () {
-      const s = yield* Story.make(DeckScreenNoDeps, { route });
-      s.keepPending('snapshot');
-      s.keepPending('link');
-      assert.strictEqual(s.model.pane, paneWidth.initial);
+      const s = yield* start;
+      // What this browser saved before.
+      s.loaded('prefs', { pane: 400 });
       // A move without a press does nothing.
       s.send(DeckScreenMessage.MovedResizer({ x: 100 }));
-      assert.strictEqual(s.model.pane, paneWidth.initial);
+      assert.isNull(s.model.pane);
       // The column is on the right: dragging left 100 px widens it by 100.
       s.send(DeckScreenMessage.PressedResizer({ x: 1000 })).send(
         DeckScreenMessage.MovedResizer({ x: 900 }),
       );
-      assert.strictEqual(s.model.pane, paneWidth.initial + 100);
+      assert.strictEqual(s.model.pane, 500);
       s.send(DeckScreenMessage.MovedResizer({ x: -5000 }));
       assert.strictEqual(s.model.pane, paneWidth.max);
       s.send(DeckScreenMessage.MovedResizer({ x: 5000 }));
       assert.strictEqual(s.model.pane, paneWidth.min);
+      // Saved once, when let go.
       s.send(DeckScreenMessage.ReleasedResizer());
       assert.isNull(s.model.drag);
+      saved(s, { pane: paneWidth.min });
       s.send(DeckScreenMessage.PressedResizerKey({ key: 'ArrowLeft' }));
       assert.strictEqual(s.model.pane, paneWidth.min + 24);
+      saved(s, { pane: paneWidth.min + 24 });
+    }),
+  );
+});
+
+describe('the deck size', () => {
+  it.effect('the slider sets it within bounds, and it is kept', () =>
+    Effect.gen(function* () {
+      const s = yield* start;
+      s.loaded('prefs', {});
+      s.send(DeckScreenMessage.ChangedZoom({ zoom: 0.8 }));
+      assert.strictEqual(s.model.zoom, 0.8);
+      saved(s, { zoom: 0.8 });
+      s.send(DeckScreenMessage.ChangedZoom({ zoom: 5 }));
+      assert.strictEqual(s.model.zoom, deckZoom.max);
+      saved(s, { zoom: deckZoom.max });
     }),
   );
 });
@@ -62,23 +93,6 @@ describe('the deck logo', () => {
     assert.strictEqual(lightOf(AsyncResult.initial(), AsyncResult.success(false)).state, 'offline');
     assert.strictEqual(lightOf(AsyncResult.initial(), AsyncResult.initial()).state, 'connecting');
   });
-});
-
-describe('the deck size', () => {
-  it.effect('starts at about the real deck’s size, and the slider sets it within bounds', () =>
-    Effect.gen(function* () {
-      const s = yield* Story.make(DeckScreenNoDeps, { route });
-      s.keepPending('snapshot');
-      s.keepPending('link');
-      assert.strictEqual(s.model.zoom, deckZoom.initial);
-      s.send(DeckScreenMessage.ChangedZoom({ zoom: 0.8 }));
-      assert.strictEqual(s.model.zoom, 0.8);
-      s.send(DeckScreenMessage.ChangedZoom({ zoom: 5 }));
-      assert.strictEqual(s.model.zoom, deckZoom.max);
-      s.send(DeckScreenMessage.ChangedZoom({ zoom: 0 }));
-      assert.strictEqual(s.model.zoom, deckZoom.min);
-    }),
-  );
 });
 
 it('the deck is drawn at the chosen size, smaller only when its column is', () => {

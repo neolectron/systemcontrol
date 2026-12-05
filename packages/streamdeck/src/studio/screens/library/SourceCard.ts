@@ -8,7 +8,7 @@ import { SourceValue, StudioFace } from '../../rpc/Queries.ts';
 import { formFields, initial, problems } from '../../editor/Forms.ts';
 import { faceView } from '../../../surfaces/FaceView.ts';
 import { InputForm } from '../components/InputForm.ts';
-import { Button, Icon, operationIcon } from '../components/ui.ts';
+import { Button, Icon } from '../components/ui.ts';
 
 export const SourceCardMessage = UiSchema.TaggedEnum({
   ChangedInputForm: { value: Schema.Json },
@@ -52,7 +52,6 @@ export const SourceCardNoDeps = Html.component({
   view: (h, model) => {
     const { operation } = h.props;
     const fields = formFields(operation.input);
-    const titleId = h.id('title');
     const live = AsyncResult.match(h.queries.face, {
       onInitial: ({ waiting }) =>
         h.p
@@ -88,20 +87,10 @@ export const SourceCardNoDeps = Html.component({
     });
     return h.article
       .class('op-card', 'is-source')
-      .attr('aria-labelledby', titleId)
+      .attr('aria-label', operation.title)
       .children(
-        h.header
-          .class('op-header')
-          .children(
-            Icon(h, operationIcon(operation), 18),
-            h.div
-              .class('op-heading')
-              .children(
-                h.h4.class('op-title').attr('id', titleId).children(operation.title),
-                h.p.class('op-description').children(operation.description),
-                h.code.class('op-id').children(operation.id),
-              ),
-          ),
+        // Its name is on the row above: only what it does, then its settings.
+        h.p.class('op-description').children(operation.description),
         fields.length > 0 &&
           InputForm(h, {
             props: { document: operation.input, value: model.input, omit: [], choices: {} },

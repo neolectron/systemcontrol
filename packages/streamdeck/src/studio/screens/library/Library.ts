@@ -1,7 +1,7 @@
 import type { Operation, PresetInfo } from '@systemcontrol/core/registry/Registry.ts';
 import { Layer, Option, Schema } from 'effect';
 import { AsyncResult } from 'effect/reactivity';
-import { Component, UiSchema } from 'effect/ui';
+import { Command, Component, UiSchema } from 'effect/ui';
 import { Html } from 'effect/ui/html';
 import {
   findOperation,
@@ -16,9 +16,17 @@ import { findPage } from '../../editor/ProfileOps.ts';
 import { uses, type Slot } from '../../editor/Gestures.ts';
 import { PresetSetup } from '../deck/PresetSetup.ts';
 import { ItemEditor } from './ItemEditor.ts';
-import { ReadyTiles, startingConfig, tileCell } from './TileGrid.ts';
+import {
+  LibraryView,
+  operationPreview,
+  presetCell,
+  ReadyTiles,
+  startingConfig,
+  thumb,
+} from './TileGrid.ts';
+import { SavePrefs, StudioPrefs } from '../components/Prefs.ts';
 import { plusXl } from '../../../device/Device.ts';
-import { Icon, IconButton, operationIcon } from '../components/ui.ts';
+import { Icon, IconButton } from '../components/ui.ts';
 import { DeckDraft, DeckDraftMessage, SurfaceEdit } from '../deck/DeckDraft.ts';
 import { ActionCard } from './ActionCard.ts';
 import { SourceCard } from './SourceCard.ts';
@@ -39,6 +47,7 @@ export const LibraryMessage = UiSchema.TaggedEnum({
   ChangedPresetConfig: { config: Schema.Json },
   ChangedStripConfig: { config: Schema.Json },
   ClickedRemoveStrip: {},
+  ChoseView: { view: LibraryView },
 });
 
 /**
@@ -55,17 +64,22 @@ export const LibraryNoDeps = Html.component({
     text: Schema.String,
     open: Schema.Array(Schema.String),
     expanded: Schema.NullOr(Schema.String),
+    /** The view chosen here, until then the saved one. */
+    view: Schema.NullOr(LibraryView),
   }),
   message: LibraryMessage,
   reads: { draft: DeckDraft },
   queries: {
     catalogue: { query: StudioCatalogue, args: () => ({}) },
     snapshot: { query: StudioSnapshot, args: () => ({}) },
+    prefs: { query: StudioPrefs, args: () => ({}) },
   },
 }).make({
-  init: () => ({ text: '', open: [], expanded: null }),
+  init: () => ({ text: '', open: [], expanded: null, view: null }),
   update: {
     UpdatedSearch: ($, { text }) => $.evolve({ text }),
+    ChoseView: ($, { view }) =>
+      $.evolve({ view }).run(SavePrefs.make({ prefs: { libraryView: view } }).pipe(Command.asNoop)),
     ToggledPlugin: ($, { id }) =>
       $.evolve({
         open: (open) => (open.includes(id) ? open.filter((other) => other !== id) : [...open, id]),
@@ -109,6 +123,11 @@ export const LibraryNoDeps = Html.component({
   },
   view: (h, model) => {
     const searchId = h.id('search');
+    const layout = Option.getOrUndefined(AsyncResult.value(h.queries.snapshot))?.layout ?? plusXl;
+    const view =
+      model.view ??
+      Option.getOrUndefined(AsyncResult.value(h.queries.prefs))?.libraryView ??
+      'tiles';
     const searching = model.text.trim() !== '';
     const { draft, page: pageId, selection } = h.reads.draft;
     const page = draft === null ? undefined : findPage(draft, pageId);
@@ -155,9 +174,7 @@ export const LibraryNoDeps = Html.component({
               })
               .on('click', LibraryMessage.ToggledOperation({ id: operation.id }))
               .children(
-                h.span
-                  .class('library-item-icon')
-                  .children(Icon(h, operation.icon ?? operationIcon(operation), 16)),
+                thumb(h, operation.id, operationPreview(operation), layout, 'list'),
                 h.span.class('library-item-title').children(operation.title),
                 Icon(h, expanded ? 'chevron-up' : 'chevron-down', 14),
               ),
@@ -166,35 +183,82 @@ export const LibraryNoDeps = Html.component({
               LibraryMessage.ClickedPlace({ id: operation.id }),
             ),
           ),
-          expanded &&
-            h.div
-              .class('library-item-body')
-              .attr('id', bodyId)
-              .children(
-                selection !== null
-                  ? ItemEditor(h, {
-                      key: `${pageId}:${selection._tag}:${selection.index}:${operation.id}`,
-                      props: {
-                        operation,
-                        kind: selection._tag,
-                        ...(surface === undefined ? {} : { surface }),
-                        choices,
-                      },
-                    })
-                  : operation.kind === 'action'
-                    ? ActionCard(h, { key: operation.id, props: { operation } })
-                    : SourceCard(h, { key: operation.id, props: { operation } }),
-              ),
+          expanded && h.div.class('library-item-body').attr('id', bodyId).children(body(operation)),
         );
     };
-    const layout = Option.getOrUndefined(AsyncResult.value(h.queries.snapshot))?.layout ?? plusXl;
+    /** What an opened action or source shows: its settings on the selection, else a try. */
+    const body = (operation: Operation) =>
+      selection !== null
+        ? ItemEditor(h, {
+            key: `${pageId}:${selection._tag}:${selection.index}:${operation.id}`,
+            props: {
+              operation,
+              kind: selection._tag,
+              ...(surface === undefined ? {} : { surface }),
+              choices,
+            },
+          })
+        : operation.kind === 'action'
+          ? ActionCard(h, { key: operation.id, props: { operation } })
+          : SourceCard(h, { key: operation.id, props: { operation } });
+    /** In the grid: an action or source as a key; a click opens it under the grid. */
+    const operationTile = (operation: Operation) => {
+      const open = model.expanded === operation.id || used.has(operation.id);
+      return h.li
+        .key(operation.id)
+        .class('library-tile', open && 'is-open', used.has(operation.id) && 'is-used')
+        .attrs({
+          'data-operation': operation.id,
+          title: `${operation.title}: ${operation.description}`,
+          role: 'button',
+          tabindex: '0',
+          'aria-expanded': `${open}`,
+        })
+        .draggable({ [operationDrag]: operation.id }, { effectAllowed: 'copy' })
+        .on('click', LibraryMessage.ToggledOperation({ id: operation.id }))
+        .on('keydown', ({ key }) =>
+          key === 'Enter' || key === ' '
+            ? LibraryMessage.ToggledOperation({ id: operation.id })
+            : undefined,
+        )
+        .children(
+          thumb(h, operation.id, operationPreview(operation), layout, 'tiles'),
+          h.span.class('library-tile-title').children(operation.title),
+        );
+    };
+    /** Under the grid, the actions and sources opened from it. */
+    const panels = (operations: ReadonlyArray<Operation>) =>
+      operations
+        .filter((operation) => model.expanded === operation.id || used.has(operation.id))
+        .map((operation) =>
+          h.div
+            .key(`${operation.id}:panel`)
+            .class('library-panel')
+            .children(
+              h.div
+                .class('library-panel-title')
+                .children(
+                  h.span.children(operation.title),
+                  IconButton(h, 'plus', `Put ${operation.title} on the deck`).on(
+                    'click',
+                    LibraryMessage.ClickedPlace({ id: operation.id }),
+                  ),
+                  IconButton(h, 'x', 'Close').on(
+                    'click',
+                    LibraryMessage.ToggledOperation({ id: operation.id }),
+                  ),
+                ),
+              body(operation),
+            ),
+        );
     const tile = (preset: PresetInfo) =>
-      tileCell(h, {
+      presetCell(h, {
         key: preset.id,
         preset,
         config: startingConfig(preset),
         title: preset.title,
         layout,
+        view,
         ready: false,
         onClick: LibraryMessage.ClickedPlacePreset({ id: preset.id }),
       });
@@ -254,16 +318,18 @@ export const LibraryNoDeps = Html.component({
               presets
                 .filter((preset) => preset.offers !== undefined)
                 .map((preset) =>
-                  ReadyTiles(h, { key: `${preset.id}:ready`, props: { preset, layout } }),
+                  ReadyTiles(h, { key: `${preset.id}:ready`, props: { preset, layout, view } }),
                 ),
-              presets.length > 0 && [
-                h.h4.class('library-group').children('Tiles'),
-                h.ul.class('library-tiles').children(presets.map(tile)),
+              view === 'tiles' && [
+                h.ul
+                  .class('library-tiles')
+                  .children(presets.map(tile), [...actions, ...sources].map(operationTile)),
+                ...panels([...actions, ...sources]),
               ],
-              actions.length + sources.length > 0 && [
-                presets.length > 0 && h.h4.class('library-group').children('Actions and sources'),
-                h.ul.class('library-items').children([...actions, ...sources].map(item)),
-              ],
+              view === 'list' &&
+                h.ul
+                  .class('library-items')
+                  .children(presets.map(tile), [...actions, ...sources].map(item)),
             ),
         );
     };
@@ -271,14 +337,27 @@ export const LibraryNoDeps = Html.component({
       .class('pane-body', 'library')
       .attr('aria-label', 'Library')
       .children(
-        h.div.class('search', 'library-search').children(
-          h.label.class('sr-only').attr('for', searchId).children('Search actions and sources'),
-          Icon(h, 'search', 16),
-          h.input
-            .class('input')
-            .attrs({ id: searchId, type: 'search', placeholder: 'Search' })
-            .value(model.text)
-            .on('input', ({ value }) => LibraryMessage.UpdatedSearch({ text: value })),
+        h.div.class('library-toolbar').children(
+          h.div.class('search', 'library-search').children(
+            h.label.class('sr-only').attr('for', searchId).children('Search actions and sources'),
+            Icon(h, 'search', 16),
+            h.input
+              .class('input')
+              .attrs({ id: searchId, type: 'search', placeholder: 'Search' })
+              .value(model.text)
+              .on('input', ({ value }) => LibraryMessage.UpdatedSearch({ text: value })),
+          ),
+          h.div
+            .class('view-toggle')
+            .attrs({ role: 'group', 'aria-label': 'Show as' })
+            .children(
+              IconButton(h, 'layout-grid', 'Tiles')
+                .attr('aria-pressed', `${view === 'tiles'}`)
+                .on('click', LibraryMessage.ChoseView({ view: 'tiles' })),
+              IconButton(h, 'list', 'List')
+                .attr('aria-pressed', `${view === 'list'}`)
+                .on('click', LibraryMessage.ChoseView({ view: 'list' })),
+            ),
         ),
         AsyncResult.match(h.queries.catalogue, {
           // The deck's logo says when the engine isn't there.
@@ -299,5 +378,7 @@ export const LibraryNoDeps = Html.component({
 });
 
 export const Library = LibraryNoDeps.pipe(
-  Component.provide(Layer.mergeAll(StudioCatalogue.layer, StudioSnapshot.layer)),
+  Component.provide(
+    Layer.mergeAll(StudioCatalogue.layer, StudioSnapshot.layer, StudioPrefs.layer, SavePrefs.layer),
+  ),
 );

@@ -1,3 +1,4 @@
+import { KeyValueStore } from 'effect/persistence';
 import { NodeHttpServer, NodeServices, NodeSocket } from '@effect/platform-node';
 import { assert, it } from '@effect/vitest';
 import * as Action from '@systemcontrol/core/contract/Action.ts';
@@ -161,9 +162,11 @@ it.live(
         ]),
       );
       const browser = yield* Layer.build(
-        Layer.mergeAll(Router.memory({ routes: StudioRoute, url: '/' }), client).pipe(
-          Layer.provideMerge(TestHost.layer()),
-        ),
+        Layer.mergeAll(
+          Router.memory({ routes: StudioRoute, url: '/' }),
+          client,
+          KeyValueStore.layerMemory,
+        ).pipe(Layer.provideMerge(TestHost.layer())),
       );
 
       yield* Effect.gen(function* () {
@@ -253,6 +256,8 @@ it.live(
         yield* see('the side column edits it', HtmlLocator.role('heading', { name: 'Key 3' }));
         // Put an action on it from its plugin in the library; its settings open there.
         yield* play.click(HtmlLocator.role('button', { name: 'Stream Deck' }));
+        // In the grid, its key opens it below, with + to put it on the deck.
+        yield* play.click(Locator.attr('data-operation', 'deck.set-brightness'));
         yield* play.click(HtmlLocator.role('button', { name: 'Put Set brightness on the deck' }));
         yield* see(
           'it sits on Tap',
@@ -465,9 +470,11 @@ it.live(
         ]),
       );
       const browser = yield* Layer.build(
-        Layer.mergeAll(Router.memory({ routes: StudioRoute, url: '/' }), client).pipe(
-          Layer.provideMerge(TestHost.layer()),
-        ),
+        Layer.mergeAll(
+          Router.memory({ routes: StudioRoute, url: '/' }),
+          client,
+          KeyValueStore.layerMemory,
+        ).pipe(Layer.provideMerge(TestHost.layer())),
       );
       yield* Effect.gen(function* () {
         const play = yield* HtmlPlay.make(Studio, Router.props(StudioRoute));

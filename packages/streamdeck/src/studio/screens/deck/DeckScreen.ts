@@ -1,6 +1,6 @@
 import { Layer, Option, Schema } from 'effect';
 import { AsyncResult } from 'effect/reactivity';
-import { Component, Head, Mount, UiSchema } from 'effect/ui';
+import { Command, Component, Head, Mount, UiSchema } from 'effect/ui';
 import { Html } from 'effect/ui/html';
 import { StudioLink, StudioSnapshot } from '../../rpc/Queries.ts';
 import { geometry } from '../../../surfaces/Geometry.ts';
@@ -16,6 +16,7 @@ import { PageDots } from './PageDots.ts';
 import { EditControls } from './EditControls.ts';
 import { deckLogo, lightOf } from './DeckLogo.ts';
 import { Icon } from '../components/ui.ts';
+import { SavePrefs, StudioPrefs, type Prefs } from '../components/Prefs.ts';
 
 const DeckRoute = StudioRoute.subset(['Deck']);
 
@@ -44,6 +45,9 @@ export const deckScale = (
       size,
     ),
   );
+
+/** Saves some of the layout, in the background. */
+const save = (next: Prefs) => SavePrefs.make({ prefs: next }).pipe(Command.asNoop);
 
 /** How tall the casing's bar is on screen, at least. */
 const barHeight = 44;
@@ -80,10 +84,10 @@ export const DeckScreenNoDeps = Html.component({
   model: Schema.Struct({
     /** The room the deck's column offers, measured, so the deck shrinks to fit it. */
     room: Schema.NullOr(Room),
-    /** The side column's width. */
-    pane: Schema.Number,
-    /** How big the deck is drawn: see `deckZoom`. */
-    zoom: Schema.Number,
+    /** The side column's width, once changed here; until then the saved one. */
+    pane: Schema.NullOr(Schema.Number),
+    /** How big the deck is drawn (see `deckZoom`), once changed here; until then the saved one. */
+    zoom: Schema.NullOr(Schema.Number),
     /** A drag of the handle: where it started, and the width then. */
     drag: Schema.NullOr(Schema.Struct({ x: Schema.Number, pane: Schema.Number })),
   }),
@@ -91,30 +95,46 @@ export const DeckScreenNoDeps = Html.component({
   queries: {
     snapshot: { query: StudioSnapshot, args: () => ({}) },
     link: { query: StudioLink, args: () => ({}) },
+    prefs: { query: StudioPrefs, args: () => ({}) },
   },
 }).make({
-  init: () => ({ room: null, pane: paneWidth.initial, zoom: deckZoom.initial, drag: null }),
-  update: {
-    MeasuredRoom: ($, { room }) => $.evolve({ room }),
-    PressedResizer: ($, { x }) => $.evolve({ drag: { x, pane: $.model.pane } }),
-    // The column is on the right: dragging left widens it.
-    MovedResizer: ($, { x }) =>
-      $.model.drag === null
-        ? $.model
-        : $.evolve({ pane: clampPane($.model.drag.pane - (x - $.model.drag.x)) }),
-    ReleasedResizer: ($) => $.evolve({ drag: null }),
-    ChangedZoom: ($, { zoom }) =>
-      $.evolve({ zoom: Math.min(deckZoom.max, Math.max(deckZoom.min, zoom)) }),
-    PressedResizerKey: ($, { key }) =>
-      key === 'ArrowLeft'
-        ? $.evolve({ pane: clampPane($.model.pane + 24) })
-        : key === 'ArrowRight'
-          ? $.evolve({ pane: clampPane($.model.pane - 24) })
-          : $.model,
+  init: () => ({ room: null, pane: null, zoom: null, drag: null }),
+  update: ($, message) => {
+    const prefs = Option.getOrUndefined(AsyncResult.value($.queries.prefs));
+    const pane = $.model.pane ?? clampPane(prefs?.pane ?? paneWidth.initial);
+    switch (message._tag) {
+      case 'MeasuredRoom':
+        return $.evolve({ room: message.room });
+      case 'PressedResizer':
+        return $.evolve({ drag: { x: message.x, pane } });
+      // The column is on the right: dragging left widens it.
+      case 'MovedResizer':
+        return $.model.drag === null
+          ? $.model
+          : $.evolve({ pane: clampPane($.model.drag.pane - (message.x - $.model.drag.x)) });
+      case 'ReleasedResizer':
+        return $.model.drag === null ? $.model : $.evolve({ drag: null }).run(save({ pane }));
+      case 'ChangedZoom': {
+        const zoom = Math.min(deckZoom.max, Math.max(deckZoom.min, message.zoom));
+        return $.evolve({ zoom }).run(save({ zoom }));
+      }
+      case 'PressedResizerKey': {
+        const next =
+          message.key === 'ArrowLeft'
+            ? clampPane(pane + 24)
+            : message.key === 'ArrowRight'
+              ? clampPane(pane - 24)
+              : undefined;
+        return next === undefined ? $.model : $.evolve({ pane: next }).run(save({ pane: next }));
+      }
+    }
   },
   head: ({ props }) => [Head.title(props.route.search.mode === 'edit' ? 'Edit the deck' : 'Deck')],
   view: (h, model) => {
     const { mode } = h.props.route.search;
+    const prefs = Option.getOrUndefined(AsyncResult.value(h.queries.prefs));
+    const pane = model.pane ?? clampPane(prefs?.pane ?? paneWidth.initial);
+    const chosenZoom = model.zoom ?? prefs?.zoom ?? deckZoom.initial;
     const measure = MeasureRoom({}).pipe(
       Mount.map((room) => DeckScreenMessage.MeasuredRoom({ room })),
     );
@@ -127,13 +147,13 @@ export const DeckScreenNoDeps = Html.component({
     const onDeck = page(profile, navigation).id;
     // The casing's top holds the bar: tall enough on screen to read, at any size.
     const plain = geometry(layout);
-    const head = casingHead(plain, deckScale(model.zoom, model.room, plain));
+    const head = casingHead(plain, deckScale(chosenZoom, model.room, plain));
     const g = geometry(layout, { head });
-    const zoom = deckScale(model.zoom, model.room, g);
+    const zoom = deckScale(chosenZoom, model.room, g);
     const zoomId = h.id('zoom');
     return h.section
       .class('studio-deck', `mode-${mode}`, model.drag !== null && 'is-resizing')
-      .attr('style', `--library-width:${model.pane}px`)
+      .attr('style', `--library-width:${pane}px`)
       .children(
         // The deck's area: the deck, centred and scrolling, and its size control fixed in the corner.
         h.div.class('stage').children(
@@ -185,9 +205,9 @@ export const DeckScreenNoDeps = Html.component({
                 min: String(deckZoom.min),
                 max: String(deckZoom.max),
                 step: String(deckZoom.step),
-                title: `${Math.round(model.zoom * 100)} %`,
+                title: `${Math.round(chosenZoom * 100)} %`,
               })
-              .value(String(model.zoom))
+              .value(String(chosenZoom))
               .on('input', ({ value }) => DeckScreenMessage.ChangedZoom({ zoom: Number(value) })),
           ),
         ),
@@ -198,7 +218,7 @@ export const DeckScreenNoDeps = Html.component({
             tabindex: '0',
             'aria-orientation': 'vertical',
             'aria-label': 'Resize the side panel',
-            'aria-valuenow': String(model.pane),
+            'aria-valuenow': String(pane),
             'aria-valuemin': String(paneWidth.min),
             'aria-valuemax': String(paneWidth.max),
           })
@@ -224,5 +244,7 @@ export const DeckScreenNoDeps = Html.component({
 });
 
 export const DeckScreen = DeckScreenNoDeps.pipe(
-  Component.provide(Layer.mergeAll(StudioSnapshot.layer, StudioLink.layer)),
+  Component.provide(
+    Layer.mergeAll(StudioSnapshot.layer, StudioLink.layer, StudioPrefs.layer, SavePrefs.layer),
+  ),
 );

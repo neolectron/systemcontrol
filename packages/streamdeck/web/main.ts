@@ -1,6 +1,7 @@
 import { Effect, Layer } from 'effect';
 import { FetchHttpClient } from 'effect/http';
 import { Otlp, OtlpSerialization } from 'effect/observability';
+import { KeyValueStore } from 'effect/persistence';
 import { Router } from 'effect/ui';
 import { BrowserHost, BrowserRouter } from 'effect/ui/html';
 import { StudioClient } from '../src/studio/rpc/StudioClient.ts';
@@ -32,6 +33,8 @@ export const Main = Layer.suspend(() =>
 ).pipe(
   Layer.provide([BrowserRouter.layer({ routes: StudioRoute }), StudioClient.layer(url)]),
   Layer.provide(Telemetry),
+  // The Studio's layout (deck size, column width, list or tiles), kept in this browser.
+  Layer.provide(KeyValueStore.layerStorage(() => localStorage)),
 );
 
 Layer.launch(Main).pipe(Effect.runFork);

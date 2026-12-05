@@ -14,7 +14,13 @@ import { LibraryMessage, LibraryNoDeps, startingInput } from '../library/Library
 import { findOperation, findPreset } from '../../editor/Catalogue.ts';
 import { trail } from '../../editor/ProfileOps.ts';
 import * as Json from '@systemcontrol/core/contract/Json.ts';
-import { ReadyTilesMessage, ReadyTilesNoDeps, readyConfig } from '../library/TileGrid.ts';
+import {
+  operationPreview,
+  ReadyTilesMessage,
+  ReadyTilesNoDeps,
+  readyConfig,
+} from '../library/TileGrid.ts';
+import { SavePrefs } from '../components/Prefs.ts';
 import { catalogue, profile, snapshot } from '../../testing/fixtures.ts';
 
 const operation = (id: string) => {
@@ -266,6 +272,7 @@ describe('Library', () => {
       const s = yield* Story.make(LibraryNoDeps, {});
       s.loaded('catalogue', catalogue);
       s.loaded('snapshot', snapshot());
+      s.loaded('prefs', {});
       s.shared(DeckDraft, share());
       s.send(LibraryMessage.ToggledPlugin({ id: 'demo' })).send(
         LibraryMessage.ToggledPlugin({ id: 'deck' }),
@@ -292,11 +299,42 @@ describe('Library', () => {
 });
 
 describe('Presets in the editor', () => {
+  it.effect('the library shows tiles or a list, and keeps the choice', () =>
+    Effect.gen(function* () {
+      const s = yield* Story.make(LibraryNoDeps, {});
+      s.loaded('catalogue', catalogue);
+      s.loaded('snapshot', snapshot());
+      s.loaded('prefs', { libraryView: 'tiles' });
+      s.shared(DeckDraft, share());
+      s.send(LibraryMessage.ChoseView({ view: 'list' }));
+      assert.strictEqual(s.model.view, 'list');
+      s.expectExact(SavePrefs);
+      assert.deepStrictEqual(s.pending[0]?.command.args, { prefs: { libraryView: 'list' } });
+      s.resolve(SavePrefs, undefined);
+    }),
+  );
+
+  it('every action and source is a key: an action taps, a source shows, one needing settings shows its name', () => {
+    const preview = (id: string) => {
+      const found = findOperation(catalogue, id);
+      if (found === undefined) throw new Error(id);
+      return operationPreview(found);
+    };
+    assert.deepStrictEqual(preview('demo.toggle'), {
+      kind: 'key',
+      surface: { tap: { action: 'demo.toggle', input: {} } },
+    });
+    assert.deepStrictEqual(preview('demo.lamp'), {
+      kind: 'key',
+      surface: { show: { operation: 'demo.lamp', input: {} } },
+    });
+  });
+
   it.effect('a ready tile lands configured, by a click or dropped with its config', () =>
     Effect.gen(function* () {
       const preset = findPreset(catalogue, 'demo.slot');
       if (preset === undefined) throw new Error('no demo.slot');
-      const ready = yield* Story.make(ReadyTilesNoDeps, { preset, layout });
+      const ready = yield* Story.make(ReadyTilesNoDeps, { preset, layout, view: 'tiles' });
       ready
         .send(ReadyTilesMessage.ClickedTile({ config: { slot: 3 } }))
         .sent(
@@ -327,6 +365,7 @@ describe('Presets in the editor', () => {
       const library = yield* Story.make(LibraryNoDeps, {});
       library.loaded('catalogue', catalogue);
       library.loaded('snapshot', snapshot());
+      library.loaded('prefs', {});
       library.shared(DeckDraft, share());
       library
         .send(LibraryMessage.ClickedPlacePreset({ id: 'demo.slot' }))
@@ -344,6 +383,7 @@ describe('Presets in the editor', () => {
       const editor = yield* Story.make(LibraryNoDeps, {});
       editor.loaded('catalogue', catalogue);
       editor.loaded('snapshot', snapshot());
+      editor.loaded('prefs', {});
       editor.shared(
         DeckDraft,
         share({
