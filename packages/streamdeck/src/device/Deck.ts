@@ -33,6 +33,10 @@ export interface Options {
   readonly scan?: Duration.Input | undefined;
 }
 
+/** A device read interrupted by a signal: transient, the deck is still there. */
+export const interrupted = (error: DeviceError) =>
+  /interrupted system call|EINTR/i.test(error.message);
+
 /**
  * The Stream Deck, whether or not it is plugged in. It reconnects on its own;
  * while it is away, draws are dropped and `status` says why, so whoever draws
@@ -111,12 +115,21 @@ export class Deck extends Context.Service<
             yield* Deferred.await(lost);
           }),
         ).pipe(
+          // A read a signal interrupted (EINTR, such as a child process exiting) isn't an
+          // unplug: open the deck again at once, still connected as far as anyone sees.
+          Effect.flatMap(() => Effect.succeed(false)),
           Effect.catch((error: DeviceError) =>
-            SubscriptionRef.set(status, { _tag: 'Disconnected', reason: error.message }),
+            interrupted(error)
+              ? Effect.succeed(true)
+              : SubscriptionRef.set(status, { _tag: 'Disconnected', reason: error.message }).pipe(
+                  Effect.as(false),
+                ),
           ),
         );
         yield* session.pipe(
-          Effect.andThen(Effect.sleep(options.scan ?? '1 second')),
+          Effect.flatMap((again) =>
+            again ? Effect.void : Effect.sleep(options.scan ?? '1 second'),
+          ),
           Effect.forever,
           Effect.forkScoped,
         );

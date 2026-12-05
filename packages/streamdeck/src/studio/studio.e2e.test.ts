@@ -482,6 +482,15 @@ it.live(
           'and says so beside it',
           Locator.inside(Locator.className('casing-logo'), Locator.text('Connecting…')),
         );
+        // Without the engine the deck is still a deck: its keys and knobs, drawn empty.
+        yield* see(
+          'its keys are there, empty',
+          Locator.inside(Locator.attr('data-mirror', 'key:0'), Locator.className('deck-key-empty')),
+        );
+        yield* see(
+          'and its knobs',
+          Locator.inside(Locator.className('mirror-knob'), Locator.className('deck-knob-cap')),
+        );
         // The + XL's 36 keys and 6 knobs, empty but there.
         yield* see('the last key is drawn', Locator.attr('data-mirror', 'key:35'));
         yield* see('the knobs are drawn', HtmlLocator.role('slider', { name: /^Dial 6 knob/ }));

@@ -38,3 +38,26 @@ it.live('reconnects after an unplug, dropping draws while the deck is away', () 
     }).pipe(Effect.provide(Deck.layer({ scan: '10 millis' }).pipe(Layer.provide(mock.layer))));
   }),
 );
+
+it.live('an interrupted read reopens the deck at once, without ever looking unplugged', () =>
+  Effect.gen(function* () {
+    const mock = Mock.make();
+    yield* Effect.gen(function* () {
+      const deck = yield* Deck;
+      yield* until(deck, 'Connected');
+      const seen: Array<string> = [];
+      yield* SubscriptionRef.changes(deck.status).pipe(
+        Stream.runForEach((status) => Effect.sync(() => void seen.push(status._tag))),
+        Effect.forkChild,
+      );
+      yield* mock.interrupt;
+      yield* Effect.sleep('50 millis');
+      assert.strictEqual(mock.opens, 2);
+      assert.notInclude(seen, 'Disconnected');
+      const pressed = yield* deck.input.pipe(Stream.take(1), Stream.runCollect, Effect.forkChild);
+      yield* Effect.sleep('10 millis');
+      yield* mock.input({ _tag: 'KeyDown', key: 1 });
+      assert.deepStrictEqual(yield* Fiber.join(pressed), [{ _tag: 'KeyDown', key: 1 }]);
+    }).pipe(Effect.provide(Deck.layer({ scan: '10 seconds' }).pipe(Layer.provide(mock.layer))));
+  }),
+);

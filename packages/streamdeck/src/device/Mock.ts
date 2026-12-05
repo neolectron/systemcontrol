@@ -77,5 +77,14 @@ export const make = (info: DeviceInfo = device) => {
     plug: Effect.sync(() => {
       plugged = true;
     }),
+    /** A read interrupted by a signal, as node-hid reports EINTR: the deck stays plugged in. */
+    interrupt: Effect.sync(() => {
+      observer?.failed(
+        new DeviceError({
+          operation: 'read input',
+          message: 'could not read from HID device: Interrupted system call',
+        }),
+      );
+    }),
   };
 };

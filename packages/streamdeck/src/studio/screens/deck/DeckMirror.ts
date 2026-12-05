@@ -4,6 +4,8 @@ import { Command, Component, Mount, Router, Subscription, UiSchema, type View } 
 import { StudioRoute } from '../routes.ts';
 import { Html } from 'effect/ui/html';
 import { travel } from '../../../surfaces/DeckDial.ts';
+import { vars } from '../../../surfaces/FaceView.ts';
+import { knobView } from '../../../surfaces/Knob.ts';
 import { deckVars, geometry } from '../../../surfaces/Geometry.ts';
 import { holdAfter } from '../../../surfaces/Gesture.ts';
 import { SurfaceNode, type SurfaceChange } from '../../../surfaces/Surface.ts';
@@ -122,6 +124,8 @@ export const MirrorKnob = Html.component({
   props: Schema.Struct({
     dial: Schema.Int,
     zoom: Schema.Number,
+    /** The knob's size, to draw a plain one until the engine sends its own. */
+    size: Schema.Number,
     node: Schema.optional(SurfaceNode),
   }),
   model: Schema.Struct({ phase: KnobPhase, presses: Schema.Int }),
@@ -213,7 +217,11 @@ export const MirrorKnob = Html.component({
       .on('keyup', ({ key }) =>
         key === 'Enter' || key === ' ' ? MirrorMessage.ReleasedKnob() : undefined,
       )
-      .children(surface === undefined ? h.div.children() : draw(h, surface));
+      .children(
+        surface === undefined
+          ? knobView(h, { size: h.props.size, rotation: 0, down: false, id: h.id('knob') })
+          : draw(h, surface),
+      );
   },
 });
 
@@ -363,37 +371,49 @@ export const DeckMirrorNoDeps = Html.component({
       panel !== undefined && dial >= (panelFrom ?? 0) && dial < (panelFrom ?? 0) + (panelSpan ?? 0);
     const key = (index: number) => {
       const node = nodeOf(surfaces, `key:${index}`);
-      return h.div
-        .key(`key-${index}`)
-        .class('mirror-key')
-        .attrs({
-          role: 'button',
-          tabindex: '0',
-          'data-mirror': `key:${index}`,
-          'aria-label': labelOf(node, `Key ${index + 1}`),
-        })
-        .on(
-          'pointerdown',
-          ({ button }) => (button === 0 ? MirrorMessage.PressedKey({ index }) : undefined),
-          {
-            capturePointer: true,
-          },
-        )
-        .on('pointerup', MirrorMessage.ReleasedKey({ index }))
-        .on('contextmenu', MirrorMessage.InspectedKey({ index }), { preventDefault: true })
-        .on('pointercancel', MirrorMessage.ReleasedKey({ index }))
-        .on(
-          'keydown',
-          ({ key: pressed, repeat }) =>
-            (pressed === 'Enter' || pressed === ' ') && !repeat
-              ? MirrorMessage.PressedKey({ index })
+      return (
+        h.div
+          .key(`key-${index}`)
+          .class('mirror-key')
+          .attrs({
+            role: 'button',
+            tabindex: '0',
+            'data-mirror': `key:${index}`,
+            'aria-label': labelOf(node, `Key ${index + 1}`),
+          })
+          .on(
+            'pointerdown',
+            ({ button }) => (button === 0 ? MirrorMessage.PressedKey({ index }) : undefined),
+            {
+              capturePointer: true,
+            },
+          )
+          .on('pointerup', MirrorMessage.ReleasedKey({ index }))
+          .on('contextmenu', MirrorMessage.InspectedKey({ index }), { preventDefault: true })
+          .on('pointercancel', MirrorMessage.ReleasedKey({ index }))
+          .on(
+            'keydown',
+            ({ key: pressed, repeat }) =>
+              (pressed === 'Enter' || pressed === ' ') && !repeat
+                ? MirrorMessage.PressedKey({ index })
+                : undefined,
+            { preventDefault: true },
+          )
+          .on('keyup', ({ key: pressed }) =>
+            pressed === 'Enter' || pressed === ' '
+              ? MirrorMessage.ReleasedKey({ index })
               : undefined,
-          { preventDefault: true },
-        )
-        .on('keyup', ({ key: pressed }) =>
-          pressed === 'Enter' || pressed === ' ' ? MirrorMessage.ReleasedKey({ index }) : undefined,
-        )
-        .children(node === undefined ? h.div.children() : draw(h, node));
+          )
+          // Not drawn yet (the engine is away, say): an empty key, never a hole.
+          .children(
+            node === undefined
+              ? h.div
+                  .class('deck-key-empty')
+                  .attr('style', vars({ w: layout.key.width, h: layout.key.height }))
+                  .children()
+              : draw(h, node),
+          )
+      );
     };
     return h.div
       .class('deck')
@@ -441,7 +461,7 @@ export const DeckMirrorNoDeps = Html.component({
               MirrorKnob(h, {
                 key: `knob:${dial}`,
                 onEmit: { Inspected: () => MirrorMessage.InspectedDial({ index: dial }) },
-                props: { dial, zoom, node: nodeOf(surfaces, `knob:${dial}`) },
+                props: { dial, zoom, size: g.knob, node: nodeOf(surfaces, `knob:${dial}`) },
               }),
             ),
           ),

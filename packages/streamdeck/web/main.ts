@@ -6,6 +6,9 @@ import { BrowserHost, BrowserRouter } from 'effect/ui/html';
 import { StudioClient } from '../src/studio/rpc/StudioClient.ts';
 import { Studio } from '../src/studio/screens/Studio.ts';
 import { StudioRoute } from '../src/studio/screens/routes.ts';
+// The deck's look ships with the Studio, so the deck is drawn before the engine answers,
+// and while it is away; the engine's live stylesheet (plugins' styles too) then follows it.
+import '../src/surfaces/deck.css';
 
 const url = `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/rpc`;
 

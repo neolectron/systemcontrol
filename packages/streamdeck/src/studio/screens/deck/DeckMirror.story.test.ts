@@ -22,7 +22,7 @@ const sent = (s: {
 }) => (s.pending.at(-1)?.command.args as { inputs: ReadonlyArray<Input> }).inputs;
 
 describe('Studio knob, driven with a mouse', () => {
-  const knob = { dial: 2, zoom: 0.5 };
+  const knob = { dial: 2, zoom: 0.5, size: 90 };
 
   it.effect('a short click is a press and release of the knob', () =>
     Effect.gen(function* () {
@@ -207,7 +207,7 @@ describe('Studio deck in Use', () => {
 
   it.effect('a right-click on a knob opens its dial, without turning or pressing it', () =>
     Effect.gen(function* () {
-      const s = yield* Story.make(MirrorKnob, { dial: 2, zoom: 0.5 });
+      const s = yield* Story.make(MirrorKnob, { dial: 2, zoom: 0.5, size: 90 });
       s.send(MirrorMessage.RightClicked()).emitted(MirrorEvents.Inspected()).expectNone();
     }),
   );
