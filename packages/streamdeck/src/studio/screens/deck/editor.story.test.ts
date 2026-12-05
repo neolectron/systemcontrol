@@ -1,3 +1,5 @@
+import { StudioRoute } from '../routes.ts';
+import { Router } from 'effect/ui';
 import { assert, describe, it } from '@effect/vitest';
 import { Effect, type Schema } from 'effect';
 import { Story } from 'effect/ui/testing';
@@ -224,29 +226,47 @@ describe('PageTitle', () => {
   );
 });
 
+const deckRoute = StudioRoute.Deck({ search: { mode: 'use', pane: 'library' } });
+
 describe('PageDots', () => {
   const saved = profile as Profile;
 
   it.effect('in Use a dot shows that page on the deck; in Edit it opens it in the editor', () =>
     Effect.gen(function* () {
-      const use = yield* Story.make(PageDotsNoDeps, { mode: 'use', saved, onDeck: 'home' });
+      const use = yield* Story.make(PageDotsNoDeps, {
+        mode: 'use',
+        saved,
+        onDeck: 'home',
+        route: deckRoute,
+      });
       use.shared(DeckDraft, share());
       use.send(PageDotsMessage.ClickedPage({ page: 'music' })).expectExact(OpenOnDeck);
       assert.deepStrictEqual(use.pending[0]?.command.args, { page: 'music' });
       use.resolve(OpenOnDeck, PageDotsMessage.OpenedOnDeck());
+      // + in Use adds the page and opens Edit on it.
+      use
+        .send(PageDotsMessage.ClickedAdd())
+        .sent(DeckDraft, DeckDraftMessage.AddedPage({ name: `Page ${topPages(saved).length + 1}` }))
+        .expectExact(Router.PatchSearch);
+      assert.deepInclude(use.pending[0]?.command.args, { patch: { mode: 'edit' } });
+      use.resolve(Router.PatchSearch, 'navigated');
 
-      const edit = yield* Story.make(PageDotsNoDeps, { mode: 'edit', saved, onDeck: 'home' });
+      const edit = yield* Story.make(PageDotsNoDeps, {
+        mode: 'edit',
+        saved,
+        onDeck: 'home',
+        route: deckRoute,
+      });
       edit.shared(DeckDraft, share());
       edit
         .send(PageDotsMessage.ClickedPage({ page: 'music' }))
         .sent(DeckDraft, DeckDraftMessage.OpenedPage({ page: 'music' }))
         .expectNone();
+      // In Edit, it only adds the page.
       edit
         .send(PageDotsMessage.ClickedAdd())
-        .sent(
-          DeckDraft,
-          DeckDraftMessage.AddedPage({ name: `Page ${topPages(saved).length + 1}` }),
-        );
+        .sent(DeckDraft, DeckDraftMessage.AddedPage({ name: `Page ${topPages(saved).length + 1}` }))
+        .expectNone();
     }),
   );
 

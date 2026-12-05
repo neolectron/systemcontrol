@@ -192,7 +192,9 @@ export const DeckScreenNoDeps = Html.component({
                 ),
               h.div
                 .class('page-row')
-                .children(PageDots(h, { props: { mode, saved: profile, onDeck } })),
+                .children(
+                  PageDots(h, { props: { mode, saved: profile, onDeck, route: h.props.route } }),
+                ),
             ),
           h.div.class('zoom-control').children(
             h.label.class('sr-only').attr('for', zoomId).children('Deck size'),

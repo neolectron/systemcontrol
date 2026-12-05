@@ -91,7 +91,7 @@ export const EditControlsNoDeps = Html.component({
       .attr('aria-label', dirty ? 'Editing, unsaved changes' : 'Editing')
       .children(
         h.button
-          .class('icon-button', 'edit-done')
+          .class('icon-button', 'edit-done', dirty && 'is-dirty')
           .attrs({
             type: 'button',
             'aria-label': 'Save',
@@ -100,7 +100,7 @@ export const EditControlsNoDeps = Html.component({
           })
           .disabled(busy)
           .on('click', EditControlsMessage.ClickedDone())
-          .children(Icon(h, busy ? 'loader' : 'check', 16)),
+          .children(Icon(h, busy ? 'loader' : 'check', 20)),
         h.button
           .class('icon-button', 'edit-cancel')
           .attrs({
@@ -110,7 +110,7 @@ export const EditControlsNoDeps = Html.component({
           })
           .disabled(busy)
           .on('click', EditControlsMessage.ClickedCancel())
-          .children(Icon(h, 'x', 16)),
+          .children(Icon(h, 'x', 20)),
         dirty &&
           h.span.class('dirty-dot').attrs({ 'aria-hidden': 'true', title: 'Unsaved changes' }),
         conflict &&

@@ -751,8 +751,12 @@ textarea.input {
 }
 .page-dot {
   min-width: 28px;
+  max-width: 160px;
   height: 28px;
-  padding: 0 var(--space-2);
+  padding: 0 var(--space-3);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   border: 1px solid var(--border);
   border-radius: 999px;
   background: var(--surface);
@@ -1430,13 +1434,27 @@ button.page-name:hover {
 .edit-toggle {
   text-decoration: none;
 }
-.edit-done {
-  color: var(--positive, #6fe0a7);
+/* ✓ and ✕, the same size, bigger than the bar's other buttons. ✓ turns green once there is something to save. */
+.edit-done,
+.edit-cancel {
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
 }
-.edit-done:not(:disabled):hover {
-  background: rgb(111 224 167 / 14%);
-  color: var(--positive, #6fe0a7);
+.casing-bar .edit-done.is-dirty,
+.edit-done.is-dirty {
+  background: #2f9e5b;
+  color: #fff;
+  box-shadow:
+    0 0 0 1px rgb(111 211 154 / 50%),
+    0 0 10px rgb(111 211 154 / 35%);
 }
+.casing-bar .edit-done.is-dirty:not(:disabled):hover,
+.edit-done.is-dirty:not(:disabled):hover {
+  background: #36b569;
+  color: #fff;
+}
+.casing-bar .edit-cancel:not(:disabled):hover,
 .edit-cancel:not(:disabled):hover {
   color: var(--danger);
 }
