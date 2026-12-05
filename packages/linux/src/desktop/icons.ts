@@ -1,6 +1,27 @@
-import { Config, Context, Effect, FileSystem, Layer, Path } from 'effect';
+import { Config, Context, Effect, FileSystem, Layer, Option, Path, Schema } from 'effect';
 
-/** XDG application icons, independent of any deck or renderer. No network or shell lookup. */
+/** dashboard-icons' metadata: each logo's aliases, such as qBittorrent for qbittorrent. */
+const Metadata = Schema.fromJsonString(
+  Schema.Record(
+    Schema.String,
+    Schema.Struct({ aliases: Schema.optional(Schema.Array(Schema.String)) }),
+  ),
+);
+
+/** A name as logos are named: lower case, words joined by dashes (`Home Assistant` is `home-assistant`). */
+export const logoName = (name: string) =>
+  name
+    .toLowerCase()
+    .replace(/\.service$/, '')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '');
+
+/**
+ * XDG application icons, then the logos of popular and self-hosted apps
+ * (Jellyfin, Sonarr, qBittorrent…) from the dashboard-icons set the package
+ * ships (`STREAMDECK_APP_ICONS`). Independent of any deck or renderer; no
+ * network or shell lookup.
+ */
 export const make = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
@@ -15,6 +36,17 @@ export const make = Effect.gen(function* () {
     path.join(home, '.icons'),
     ...[dataHome, ...dataDirs.split(':')].map((root) => path.join(root, 'icons')),
   ];
+  const logos = yield* Config.option(Config.String('STREAMDECK_APP_ICONS'));
+  // Alias → logo, read once; without the set, no logos.
+  const aliases = new Map<string, string>();
+  if (Option.isSome(logos)) {
+    const text = yield* fs
+      .readFileString(path.join(logos.value, 'metadata.json'))
+      .pipe(Effect.orElseSucceed(() => '{}'));
+    const metadata = Option.getOrElse(Schema.decodeUnknownOption(Metadata)(text), () => ({}));
+    for (const [name, { aliases: names }] of Object.entries(metadata))
+      for (const alias of names ?? []) aliases.set(logoName(alias), name);
+  }
   const cache = new Map<string, { bytes: Uint8Array; contentType: string } | undefined>();
   const resolve = (icon: string) =>
     Effect.gen(function* () {
@@ -40,6 +72,14 @@ export const make = Effect.gen(function* () {
         for (const root of [dataHome, ...dataDirs.split(':')])
           for (const extension of ['png', 'svg'])
             candidates.push(path.join(root, 'pixmaps', `${icon}.${extension}`));
+        if (Option.isSome(logos)) {
+          const name = logoName(icon);
+          // A daemon is named after its app: tailscaled is tailscale.
+          const app = name.endsWith('d') ? name.slice(0, -1) : name;
+          for (const logo of new Set([name, aliases.get(name), app]))
+            if (logo !== undefined && logo !== '')
+              candidates.push(path.join(logos.value, 'svg', `${logo}.svg`));
+        }
       }
       let result: { bytes: Uint8Array; contentType: string } | undefined;
       for (const filename of candidates) {

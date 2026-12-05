@@ -12,6 +12,7 @@
   noto-fonts-cjk-sans,
   noto-fonts-color-emoji,
   chromium,
+  callPackage,
 }:
 stdenv.mkDerivation (finalAttrs: {
   pname = "systemcontrol";
@@ -77,6 +78,7 @@ stdenv.mkDerivation (finalAttrs: {
     makeWrapper ${lib.getExe nodejs_24} "$out/bin/systemcontrol" \
       --set STREAMDECK_CJK_FONT "${noto-fonts-cjk-sans}/share/fonts/opentype/noto-cjk/NotoSansCJK-VF.otf.ttc" \
       --set STREAMDECK_EMOJI_FONT "${noto-fonts-color-emoji}/share/fonts/noto/NotoColorEmoji.ttf" \
+      --set STREAMDECK_APP_ICONS "${callPackage ./app-icons.nix { }}" \
       --add-flags "$directory/packages/streamdeck/src/main.ts" \
       --prefix LD_LIBRARY_PATH : ${
         lib.makeLibraryPath [

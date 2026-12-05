@@ -72,7 +72,7 @@ export const plugins = [
 
 const system = Layer.mergeAll(
   PowerPlugin.layer.pipe(Layer.provide(Power.layerWithoutDependencies)),
-  SystemdPlugin.layer.pipe(Layer.provide(Systemd.layerWithoutDependencies)),
+  SystemdPlugin.layer.pipe(Layer.provide([Systemd.layerWithoutDependencies, DesktopIcons.layer])),
   NotificationsPlugin.layer.pipe(Layer.provide(Notifications.layerWithoutDependencies)),
   TailscalePlugin.layer.pipe(Layer.provide(Tailscale.layerWithoutDependencies)),
   NoctaliaPlugin.layer.pipe(Layer.provide(Noctalia.layerWithoutDependencies)),

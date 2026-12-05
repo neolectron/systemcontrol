@@ -3,7 +3,9 @@ import * as Plugin from '@systemcontrol/core/contract/Plugin.ts';
 import * as Source from '@systemcontrol/core/contract/Source.ts';
 import type { Face } from '@systemcontrol/core/contract/Face.ts';
 import { Effect, Schema, Stream } from 'effect';
+import { Base64 } from 'effect/encoding';
 import { DbusError } from '../dbus/dbus.ts';
+import { DesktopIcons } from '../desktop/icons.ts';
 import * as Preset from '@systemcontrol/core/contract/Preset.ts';
 import * as Suggest from '@systemcontrol/core/contract/Suggest.ts';
 import {
@@ -17,7 +19,12 @@ import {
 } from './systemd.ts';
 
 const label = (unit: string) => unit.replace(/\.service$/, '');
-const unitFace = (unit: Unit): Face => ({
+/** A unit's state, with its app's logo when one is known (Jellyfin, Sonarr…). */
+const UnitState = Schema.Struct({ ...Unit.fields, image: Schema.optional(Schema.String) });
+type UnitState = typeof UnitState.Type;
+
+const unitFace = (unit: UnitState): Face => ({
+  ...(unit.image === undefined ? {} : { image: unit.image }),
   icon: 'server',
   title: label(unit.unit),
   value:
@@ -91,7 +98,7 @@ const UnitSource = Source.make('systemd.unit', {
   title: 'Unit state',
   description: 'Active and sub state of a systemd unit.',
   input: UnitRef,
-  value: Unit,
+  value: UnitState,
   icon: 'server',
   present: unitFace,
 });
@@ -251,6 +258,14 @@ export const layer = plugin.toLayer(
   Effect.gen(function* () {
     const systemd = yield* Systemd;
     const run = (verb: Verb) => (ref: UnitRef) => systemd.control(ref, verb);
+    const icons = yield* DesktopIcons;
+    /** A unit's app logo, as a data: URL: `jellyfin.service` looks up jellyfin. */
+    const logo = (unit: string) =>
+      Effect.map(icons.resolve(label(unit)), (found) =>
+        found === undefined
+          ? undefined
+          : `data:${found.contentType};base64,${Base64.encode(found.bytes)}`,
+      );
     /** Installed unit files and loaded services of both scopes, now and on every change. */
     const installedServices = Stream.suspend(() => {
       // One scope failing (no user manager, say) leaves the other's services.
@@ -289,7 +304,14 @@ export const layer = plugin.toLayer(
             unit.active === 'active' || unit.active === 'activating' ? 'stop' : 'start',
           ),
         ),
-      'systemd.unit': systemd.watch,
+      'systemd.unit': (ref) =>
+        Stream.unwrap(
+          Effect.map(logo(ref.unit), (image) =>
+            systemd
+              .watch(ref)
+              .pipe(Stream.map((unit) => (image === undefined ? unit : { ...unit, image }))),
+          ),
+        ),
       'systemd.services': () =>
         installedServices.pipe(Stream.map(([files, units]) => serviceSuggestions(files, units))),
       'systemd.running': () =>

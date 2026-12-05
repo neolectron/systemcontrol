@@ -3,8 +3,11 @@ import { Context, Effect, Fiber, Layer, Stream } from 'effect';
 import { TestClock } from 'effect/testing';
 import { Dbus } from '../dbus/dbus.ts';
 import * as SystemdPlugin from './plugin.ts';
+import { DesktopIcons } from '../desktop/icons.ts';
 import { Systemd } from './systemd.ts';
 import { json, makeCommand, registryWith, type Invocation } from '../testing/command.ts';
+
+const noIcons = Layer.succeed(DesktopIcons, { resolve: () => Effect.succeed(undefined) });
 
 const variant = (type: string, data: unknown) => ({ type, data });
 const unitProperties = (active: string, sub: string) =>
@@ -166,7 +169,7 @@ it.effect('systemd plugin lists units and tails logs through the Registry', () =
             : undefined,
       );
       const registry = yield* registryWith(
-        SystemdPlugin.layer,
+        SystemdPlugin.layer.pipe(Layer.provide(noIcons)),
         Systemd.layerWithoutDependencies,
         command.layer,
       );
@@ -224,7 +227,7 @@ it.effect('systemd toggle stops an active unit and its tile shows the unit state
               : undefined,
       );
       const registry = yield* registryWith(
-        SystemdPlugin.layer,
+        SystemdPlugin.layer.pipe(Layer.provide(noIcons)),
         Systemd.layerWithoutDependencies,
         command.layer,
       );
