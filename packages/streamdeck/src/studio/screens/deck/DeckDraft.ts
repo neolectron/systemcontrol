@@ -44,7 +44,12 @@ export const DeckDraftMessage = UiSchema.TaggedEnum({
    * selection, else the first empty one. It starts from its config's defaults
    * and may still need setting up.
    */
-  PlacedPreset: { preset: PresetInfo, target: Schema.NullOr(Selection) },
+  /** A preset tile placed, with its config when it comes ready (a plugin's offer). */
+  PlacedPreset: {
+    preset: PresetInfo,
+    target: Schema.NullOr(Selection),
+    config: Schema.optional(Schema.Json),
+  },
   /** The page's strip app set (or removed, with null). */
   ChangedStrip: { page: Schema.String, strip: Schema.NullOr(PresetRef) },
   /** A profile read from a file: the draft becomes it, to check before ✓. */
@@ -284,20 +289,15 @@ export const DeckDraft = DeckDraftDef.make({
     },
     ChangedStrip: ($, { page, strip }) =>
       $.set(edit($.model, (draft) => Ops.setStrip(draft, page, strip ?? undefined))),
-    PlacedPreset: ($, { preset, target }) => {
+    PlacedPreset: ($, { preset, target, config: ready }) => {
+      const config = ready ?? initial(formFields(preset.config));
       const { draft, page, selection } = $.model;
       const current = draft === null ? undefined : Ops.findPage(draft, page);
       if (draft === null || current === undefined) return $.model;
       // A strip preset takes over the page's whole strip, wherever it was dropped.
       if (preset.surface === 'strip')
         return $.set({
-          ...settle(
-            $.model,
-            Ops.setStrip(draft, page, {
-              id: preset.id,
-              config: initial(formFields(preset.config)),
-            }),
-          ),
+          ...settle($.model, Ops.setStrip(draft, page, { id: preset.id, config })),
           selection: Selection.Dial({ index: 0 }),
         });
       const kind = preset.surface === 'key' ? 'Key' : 'Dial';
@@ -318,7 +318,7 @@ export const DeckDraft = DeckDraftDef.make({
           ToastProvider,
           toast('place', `No free ${where} on this page`, 'error', `Select a ${where} to replace.`),
         );
-      const ref = { preset: { id: preset.id, config: initial(formFields(preset.config)) } };
+      const ref = { preset: { id: preset.id, config } };
       const next =
         kind === 'Key' ? Ops.setKey(draft, page, index, ref) : Ops.setDial(draft, page, index, ref);
       return $.set({

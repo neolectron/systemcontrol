@@ -179,6 +179,51 @@ const Toggle = control(
   'confirm',
 );
 
+/** The services worth a switch: installed and running now, the system's plumbing aside. */
+const Running = Source.make('systemd.running', {
+  title: 'Running services',
+  description:
+    'A ready service switch for each service running now, apart from the system plumbing.',
+  value: Preset.Offers,
+  icon: 'power',
+});
+
+/** Services that keep the desktop itself running: nothing to switch off from a key. */
+const plumbing = [
+  /^systemd-/,
+  /^dbus/,
+  /polkit/,
+  /^(avahi-daemon|nscd|NetworkManager.*|wpa_supplicant|rtkit-daemon|udisks2|upower)\.service$/,
+  /^(greetd|nix-daemon|power-profiles-daemon|dnsmasq|ydotoold|gcr-ssh-agent)\.service$/,
+  /^(wireplumber|pipewire.*|systemcontrol|user@.*|getty@.*|app-.*)\.service$/,
+];
+
+/**
+ * A switch per installed service that runs now, in either scope, plumbing
+ * aside: Jellyfin, Sonarr, your own user services.
+ */
+export const runningOffers = (
+  installed: ReadonlyArray<UnitFile>,
+  loaded: ReadonlyArray<Unit>,
+): ReadonlyArray<Preset.Offer> =>
+  loaded
+    .filter(
+      // Running, not a one-shot that already ran (active, exited).
+      ({ unit, scope, active, sub }) =>
+        active === 'active' &&
+        sub === 'running' &&
+        unit.endsWith('.service') &&
+        !plumbing.some((pattern) => pattern.test(unit)) &&
+        installed.some(
+          (file) =>
+            file.unit === unit &&
+            file.scope === scope &&
+            ['enabled', 'disabled', 'linked'].includes(file.state),
+        ),
+    )
+    .map(({ unit, scope }) => ({ title: label(unit), config: { scope, unit } }))
+    .toSorted((a, b) => a.title.localeCompare(b.title));
+
 /** A service on a key: shows whether it runs, a tap starts or stops it. */
 const ServiceKey = Preset.make('systemd.service-key', {
   title: 'Service switch',
@@ -186,6 +231,7 @@ const ServiceKey = Preset.make('systemd.service-key', {
   icon: 'power',
   surface: 'key',
   config: UnitRef,
+  offers: Running,
   tile: (ref) => ({
     tap: { action: 'systemd.toggle', input: ref },
     show: { operation: 'systemd.unit', input: ref },
@@ -197,7 +243,7 @@ export const plugin = Plugin.make('systemd', {
   description: 'System and user systemd units: state, control and logs.',
   icon: 'server',
   actions: [Start, Stop, Restart, Reload, Toggle],
-  sources: [UnitSource, UnitsSource, LogsSource, Services],
+  sources: [UnitSource, UnitsSource, LogsSource, Services, Running],
   presets: [ServiceKey],
 });
 
@@ -205,6 +251,32 @@ export const layer = plugin.toLayer(
   Effect.gen(function* () {
     const systemd = yield* Systemd;
     const run = (verb: Verb) => (ref: UnitRef) => systemd.control(ref, verb);
+    /** Installed unit files and loaded services of both scopes, now and on every change. */
+    const installedServices = Stream.suspend(() => {
+      // One scope failing (no user manager, say) leaves the other's services.
+      const of = (scope: UnitScope) =>
+        Effect.all([systemd.files(scope, ['*.service']), systemd.list(scope, ['*.service'])]).pipe(
+          Effect.orElseSucceed(() => [[], []] as const),
+        );
+      return Stream.concat(
+        Stream.succeed(undefined),
+        Stream.merge(systemd.changes('system'), systemd.changes('user')).pipe(
+          Stream.catch(() => Stream.never),
+          Stream.debounce('1 second'),
+        ),
+      ).pipe(
+        Stream.mapEffect(() =>
+          Effect.map(
+            Effect.all([of('system'), of('user')]),
+            ([system, user]) =>
+              [
+                [...user[0], ...system[0]],
+                [...user[1], ...system[1]],
+              ] as const,
+          ),
+        ),
+      );
+    });
     return {
       'systemd.start': run('start'),
       'systemd.stop': run('stop'),
@@ -218,27 +290,10 @@ export const layer = plugin.toLayer(
           ),
         ),
       'systemd.unit': systemd.watch,
-      'systemd.services': () => {
-        // One scope failing (no user manager, say) leaves the other's services.
-        const of = (scope: UnitScope) =>
-          Effect.all([
-            systemd.files(scope, ['*.service']),
-            systemd.list(scope, ['*.service']),
-          ]).pipe(Effect.orElseSucceed(() => [[], []] as const));
-        return Stream.concat(
-          Stream.succeed(undefined),
-          Stream.merge(systemd.changes('system'), systemd.changes('user')).pipe(
-            Stream.catch(() => Stream.never),
-            Stream.debounce('1 second'),
-          ),
-        ).pipe(
-          Stream.mapEffect(() =>
-            Effect.map(Effect.all([of('system'), of('user')]), ([system, user]) =>
-              serviceSuggestions([...user[0], ...system[0]], [...user[1], ...system[1]]),
-            ),
-          ),
-        );
-      },
+      'systemd.services': () =>
+        installedServices.pipe(Stream.map(([files, units]) => serviceSuggestions(files, units))),
+      'systemd.running': () =>
+        installedServices.pipe(Stream.map(([files, units]) => runningOffers(files, units))),
       'systemd.units': ({ scope, patterns }) =>
         Stream.concat(
           Stream.succeed(undefined),

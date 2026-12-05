@@ -286,4 +286,22 @@ describe('DeckDraft', () => {
         assert.isUndefined(Ops.findPage(s.model.draft as Profile, 'home')?.dials['1']);
       }),
   );
+
+  it.effect('a preset placed ready keeps its config; placed plain it starts from its form', () =>
+    Effect.gen(function* () {
+      const s = yield* loaded;
+      const preset = findPreset(catalogue, 'demo.slot');
+      if (preset === undefined) throw new Error('no demo.slot');
+      s.send(
+        DeckDraftMessage.PlacedPreset({
+          preset,
+          target: Selection.Dial({ index: 0 }),
+          config: { slot: 3 },
+        }),
+      );
+      assert.deepStrictEqual(Ops.findPage(s.model.draft as Profile, 'home')?.dials['0'], {
+        preset: { id: 'demo.slot', config: { slot: 3 } },
+      });
+    }),
+  );
 });

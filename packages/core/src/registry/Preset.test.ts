@@ -78,3 +78,41 @@ it('a preset id must start with its plugin’s', () => {
     /must start with "units\."/,
   );
 });
+
+it.effect('a preset that offers ready tiles names their source in the catalogue', () =>
+  Effect.gen(function* () {
+    const Running = Source.make('ready.running', {
+      title: 'Running',
+      description: 'Ready switches.',
+      value: Preset.Offers,
+    });
+    const Switch = Preset.make('ready.switch', {
+      title: 'Switch',
+      description: 'A switch.',
+      surface: 'key',
+      config: Schema.Struct({ name: Schema.String }),
+      offers: Running,
+      tile: ({ name }) => ({ show: { operation: 'ready.running', input: { name } } }),
+    });
+    const offers = [{ title: 'nginx', config: { name: 'nginx' } }];
+    const registry = Context.get(
+      yield* Layer.build(
+        Plugin.make('ready', {
+          title: 'Ready',
+          description: 'Ready.',
+          sources: [Running],
+          presets: [Switch],
+        })
+          .toLayer(Effect.succeed({ 'ready.running': () => Stream.succeed(offers) }))
+          .pipe(Layer.provideMerge(Registry.layer)),
+      ),
+      Registry,
+    );
+    const [info] = yield* registry.plugins;
+    assert.strictEqual(info?.presets[0]?.offers, 'ready.running');
+    const [listed] = yield* registry
+      .watch('ready.running', {})
+      .pipe(Stream.take(1), Stream.runCollect);
+    assert.deepStrictEqual(listed, { _tag: 'Ready', value: offers });
+  }).pipe(Effect.scoped),
+);

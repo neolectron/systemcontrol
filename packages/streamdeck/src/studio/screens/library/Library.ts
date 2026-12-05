@@ -16,6 +16,8 @@ import { findPage } from '../../editor/ProfileOps.ts';
 import { uses, type Slot } from '../../editor/Gestures.ts';
 import { PresetSetup } from '../deck/PresetSetup.ts';
 import { ItemEditor } from './ItemEditor.ts';
+import { ReadyTiles, startingConfig, tileCell } from './TileGrid.ts';
+import { plusXl } from '../../../device/Device.ts';
 import { Icon, IconButton, operationIcon } from '../components/ui.ts';
 import { DeckDraft, DeckDraftMessage, SurfaceEdit } from '../deck/DeckDraft.ts';
 import { ActionCard } from './ActionCard.ts';
@@ -23,9 +25,6 @@ import { SourceCard } from './SourceCard.ts';
 
 /** The drag type of a library item: its operation id. */
 export const operationDrag = 'application/x-deck-operation';
-/** The drag type of a plugin's preset tile: its preset id. */
-export const presetDrag = 'application/x-deck-preset';
-
 /** What a dropped or placed operation starts with: its form's defaults. */
 export const startingInput = (operation: Operation) => initial(formFields(operation.input));
 
@@ -142,21 +141,30 @@ export const LibraryNoDeps = Html.component({
         .draggable({ [operationDrag]: operation.id }, { effectAllowed: 'copy' })
         .children(
           h.div.class('library-row').children(
-            h.span
-              .class('library-item-icon')
-              .children(Icon(h, operation.icon ?? operationIcon(operation), 16)),
-            h.span.class('library-item-title').children(operation.title),
+            // The whole row opens it; + beside it puts it on the deck.
+            h.button
+              .class('library-row-toggle')
+              .attrs({
+                type: 'button',
+                'aria-expanded': `${expanded}`,
+                'aria-controls': bodyId,
+                'aria-label':
+                  operation.kind === 'action'
+                    ? `Try ${operation.title}`
+                    : `Watch ${operation.title}`,
+              })
+              .on('click', LibraryMessage.ToggledOperation({ id: operation.id }))
+              .children(
+                h.span
+                  .class('library-item-icon')
+                  .children(Icon(h, operation.icon ?? operationIcon(operation), 16)),
+                h.span.class('library-item-title').children(operation.title),
+                Icon(h, expanded ? 'chevron-up' : 'chevron-down', 14),
+              ),
             IconButton(h, 'plus', `Put ${operation.title} on the deck`).on(
               'click',
               LibraryMessage.ClickedPlace({ id: operation.id }),
             ),
-            IconButton(
-              h,
-              expanded ? 'chevron-up' : 'chevron-down',
-              operation.kind === 'action' ? `Try ${operation.title}` : `Watch ${operation.title}`,
-            )
-              .attrs({ 'aria-expanded': `${expanded}`, 'aria-controls': bodyId })
-              .on('click', LibraryMessage.ToggledOperation({ id: operation.id })),
           ),
           expanded &&
             h.div
@@ -179,52 +187,47 @@ export const LibraryNoDeps = Html.component({
               ),
         );
     };
-    const tile = (preset: PresetInfo) => {
-      const mine = selection !== null && preset.id === usedPreset;
-      return h.li
-        .key(preset.id)
-        .class('library-item', 'library-preset', mine && 'is-open', mine && 'is-used')
-        .attrs({ 'data-preset': preset.id, title: preset.description })
-        .draggable({ [presetDrag]: preset.id }, { effectAllowed: 'copy' })
-        .children(
-          h.div
-            .class('library-row')
-            .children(
-              h.span.class('library-item-icon').children(Icon(h, preset.icon ?? 'square', 16)),
-              h.span.class('library-item-title').children(preset.title),
-              h.span.class('library-surface').children(preset.surface),
-              IconButton(h, 'plus', `Put ${preset.title} on the deck`).on(
-                'click',
-                LibraryMessage.ClickedPlacePreset({ id: preset.id }),
-              ),
-            ),
-          mine &&
-            h.div.class('library-item-body').children(
-              strip !== undefined
-                ? [
-                    PresetSetup(h, {
-                      key: `${pageId}:strip`,
-                      props: { preset: strip, dials },
-                      onEmit: {
-                        Changed: ({ config }) => LibraryMessage.ChangedStripConfig({ config }),
-                      },
-                    }),
-                    h.button
-                      .class('button', 'button-ghost', 'button-small')
-                      .attr('type', 'button')
-                      .on('click', LibraryMessage.ClickedRemoveStrip())
-                      .children(Icon(h, 'x', 14), 'Remove the strip app'),
-                  ]
-                : surface?.preset !== undefined &&
-                    PresetSetup(h, {
-                      key: `${pageId}:${selection?._tag}:${selection?.index}:preset`,
-                      props: { preset: surface.preset },
-                      onEmit: {
-                        Changed: ({ config }) => LibraryMessage.ChangedPresetConfig({ config }),
-                      },
-                    }),
-            ),
-        );
+    const layout = Option.getOrUndefined(AsyncResult.value(h.queries.snapshot))?.layout ?? plusXl;
+    const tile = (preset: PresetInfo) =>
+      tileCell(h, {
+        key: preset.id,
+        preset,
+        config: startingConfig(preset),
+        title: preset.title,
+        layout,
+        ready: false,
+        onClick: LibraryMessage.ClickedPlacePreset({ id: preset.id }),
+      });
+    /** The settings of the plugin's preset the selection uses. */
+    const setup = (presets: ReadonlyArray<PresetInfo>) => {
+      const mine = selection === null ? undefined : presets.find((each) => each.id === usedPreset);
+      if (mine === undefined) return false;
+      return h.div.class('library-setup').children(
+        h.h4.class('library-group').children(mine.title),
+        strip !== undefined
+          ? [
+              PresetSetup(h, {
+                key: `${pageId}:strip`,
+                props: { preset: strip, dials },
+                onEmit: {
+                  Changed: ({ config }) => LibraryMessage.ChangedStripConfig({ config }),
+                },
+              }),
+              h.button
+                .class('button', 'button-ghost', 'button-small')
+                .attr('type', 'button')
+                .on('click', LibraryMessage.ClickedRemoveStrip())
+                .children(Icon(h, 'x', 14), 'Remove the strip app'),
+            ]
+          : surface?.preset !== undefined &&
+              PresetSetup(h, {
+                key: `${pageId}:${selection?._tag}:${selection?.index}:preset`,
+                props: { preset: surface.preset },
+                onEmit: {
+                  Changed: ({ config }) => LibraryMessage.ChangedPresetConfig({ config }),
+                },
+              }),
+      );
     };
     const plugin = ({ plugin: info, presets, actions, sources }: PluginMatch) => {
       const open = searching || model.open.includes(info.id) || usedPlugins.has(info.id);
@@ -246,18 +249,22 @@ export const LibraryNoDeps = Html.component({
               ),
           ),
           open &&
-            h.div
-              .attr('id', bodyId)
-              .children(
-                presets.length > 0 && [
-                  h.h4.class('library-group').children('Tiles'),
-                  h.ul.class('library-items').children(presets.map(tile)),
-                ],
-                actions.length + sources.length > 0 && [
-                  presets.length > 0 && h.h4.class('library-group').children('Actions and sources'),
-                  h.ul.class('library-items').children([...actions, ...sources].map(item)),
-                ],
-              ),
+            h.div.attr('id', bodyId).children(
+              setup(presets),
+              presets
+                .filter((preset) => preset.offers !== undefined)
+                .map((preset) =>
+                  ReadyTiles(h, { key: `${preset.id}:ready`, props: { preset, layout } }),
+                ),
+              presets.length > 0 && [
+                h.h4.class('library-group').children('Tiles'),
+                h.ul.class('library-tiles').children(presets.map(tile)),
+              ],
+              actions.length + sources.length > 0 && [
+                presets.length > 0 && h.h4.class('library-group').children('Actions and sources'),
+                h.ul.class('library-items').children([...actions, ...sources].map(item)),
+              ],
+            ),
         );
     };
     return h.section

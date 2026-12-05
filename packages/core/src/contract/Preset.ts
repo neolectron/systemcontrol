@@ -1,4 +1,5 @@
 import { Config, ConfigProvider, Effect, Schema } from 'effect';
+import type * as Source from './Source.ts';
 
 /** An action and its JSON input, as a gesture runs it. */
 export const Binding = Schema.Struct({ action: Schema.String, input: Schema.Json });
@@ -44,6 +45,18 @@ export const Bindings = Schema.Struct({
 });
 export type Bindings = typeof Bindings.Type;
 
+/**
+ * A ready tile a plugin offers from what it sees now, such as a switch for a
+ * service that runs: the preset's config filled in, so it works once dropped.
+ */
+export const Offer = Schema.Struct({
+  title: Schema.String,
+  icon: Schema.optional(Schema.String),
+  config: Schema.Json,
+});
+export type Offer = typeof Offer.Type;
+export const Offers = Schema.Array(Offer);
+
 /** A struct of plain fields: what Config can read from a tile's saved values. */
 export type ConfigSchema = Schema.Struct<Schema.Struct.Fields>;
 
@@ -67,6 +80,8 @@ export interface Preset<C extends ConfigSchema = ConfigSchema> {
    * how many dials the deck has (a missing entry leaves its dial empty).
    */
   readonly tile: (config: C['Type'], deck: Deck) => Bindings | ReadonlyArray<Bindings>;
+  /** The source of the same plugin whose value lists ready tiles of this preset (`Offers`). */
+  readonly offers: string | undefined;
 }
 
 // oxlint-disable-next-line typescript/no-explicit-any -- erases the contravariant tile function
@@ -79,6 +94,8 @@ type Options<C extends ConfigSchema> = {
   readonly description: string;
   readonly icon?: string;
   readonly config?: C;
+  /** A source whose value is `Offers`: tiles of this preset ready to drop, from live state. */
+  readonly offers?: Source.Any & { readonly value: Schema.Codec<ReadonlyArray<Offer>, unknown> };
 } & (
   | {
       readonly surface: 'key' | 'dial';
@@ -101,6 +118,7 @@ export const make = <C extends ConfigSchema = typeof none>(
   surface: options.surface,
   config: (options.config ?? none) as C,
   tile: options.tile,
+  offers: options.offers?.id,
 });
 
 /** A preset resolved for one tile: its bindings, or what it still needs. */

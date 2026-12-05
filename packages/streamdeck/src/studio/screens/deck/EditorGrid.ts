@@ -8,7 +8,8 @@ import { direction, neighbour, Selection, step, surfaceName } from '../../editor
 import { findPage } from '../../editor/ProfileOps.ts';
 import { StudioCatalogue } from '../../rpc/Queries.ts';
 import { findOperation, findPreset, titleOf } from '../../editor/Catalogue.ts';
-import { operationDrag, presetDrag, startingInput } from '../library/Library.ts';
+import { operationDrag, startingInput } from '../library/Library.ts';
+import { presetConfigDrag, presetDrag, readyConfig } from '../library/TileGrid.ts';
 import { knobView } from '../../../surfaces/Knob.ts';
 import { deckVars, geometry } from '../../../surfaces/Geometry.ts';
 import { DeckDraft, DeckDraftMessage } from './DeckDraft.ts';
@@ -21,13 +22,17 @@ export const EditorGridMessage = UiSchema.TaggedEnum({
   PressedGridKey: { key: Schema.String, alt: Schema.Boolean },
   DroppedKey: { from: Schema.Int, to: Schema.Int },
   DroppedOperation: { id: Schema.String, target: Selection },
-  DroppedPreset: { id: Schema.String, target: Selection },
+  DroppedPreset: { id: Schema.String, target: Selection, config: Schema.optional(Schema.Json) },
 });
 
 /** A drop on a cell: a key moved from another cell, or an operation from the library. */
 const dropped = (data: Readonly<Record<string, string>>, target: Selection) =>
   data[presetDrag] !== undefined
-    ? EditorGridMessage.DroppedPreset({ id: data[presetDrag], target })
+    ? EditorGridMessage.DroppedPreset({
+        id: data[presetDrag],
+        target,
+        ...readyConfig(data[presetConfigDrag]),
+      })
     : data[operationDrag] !== undefined
       ? EditorGridMessage.DroppedOperation({ id: data[operationDrag], target })
       : data[dragType] !== undefined && target._tag === 'Key'
@@ -54,12 +59,19 @@ export const EditorGridNoDeps = Html.component({
   update: {
     ClickedSurface: ($, { selection }) =>
       $.send(DeckDraft, DeckDraftMessage.SelectedSurface({ selection })),
-    DroppedPreset: ($, { id, target }) => {
+    DroppedPreset: ($, { id, target, config }) => {
       const catalogue = Option.getOrElse(AsyncResult.value($.queries.catalogue), () => []);
       const preset = findPreset(catalogue, id);
       return preset === undefined
         ? $.model
-        : $.send(DeckDraft, DeckDraftMessage.PlacedPreset({ preset, target }));
+        : $.send(
+            DeckDraft,
+            DeckDraftMessage.PlacedPreset({
+              preset,
+              target,
+              ...(config === undefined ? {} : { config }),
+            }),
+          );
     },
     DroppedOperation: ($, { id, target }) => {
       const catalogue = Option.getOrElse(AsyncResult.value($.queries.catalogue), () => []);

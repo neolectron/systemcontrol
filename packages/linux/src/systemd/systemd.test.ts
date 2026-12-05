@@ -286,3 +286,40 @@ it('suggests installed services of both scopes, running or not, with the scope t
     ],
   );
 });
+
+it('offers a ready switch per running installed service, the plumbing aside', () => {
+  const unit = (scope: 'system' | 'user', name: string, active = 'active', sub = 'running') => ({
+    scope,
+    unit: name,
+    description: '',
+    load: 'loaded',
+    active,
+    sub,
+    activeSince: null,
+  });
+  const offers = SystemdPlugin.runningOffers(
+    [
+      { scope: 'system', unit: 'jellyfin.service', state: 'enabled' },
+      { scope: 'system', unit: 'sonarr.service', state: 'enabled' },
+      { scope: 'system', unit: 'systemd-journald.service', state: 'enabled' },
+      { scope: 'system', unit: 'NetworkManager.service', state: 'enabled' },
+      { scope: 'user', unit: 'tuyau.service', state: 'enabled' },
+      { scope: 'system', unit: 'firewall.service', state: 'enabled' },
+    ],
+    [
+      unit('system', 'jellyfin.service'),
+      unit('system', 'sonarr.service', 'inactive'),
+      unit('system', 'systemd-journald.service'),
+      unit('system', 'NetworkManager.service'),
+      unit('user', 'tuyau.service'),
+      // A one-shot that ran at boot.
+      unit('system', 'firewall.service', 'active', 'exited'),
+      // Running, but no unit file of its own: transient.
+      unit('user', 'app-ghostty.service'),
+    ],
+  );
+  assert.deepStrictEqual(offers, [
+    { title: 'jellyfin', config: { scope: 'system', unit: 'jellyfin.service' } },
+    { title: 'tuyau', config: { scope: 'user', unit: 'tuyau.service' } },
+  ]);
+});

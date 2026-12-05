@@ -1608,3 +1608,72 @@ label.button {
 .suggest-trigger:hover {
   color: var(--text);
 }
+
+/* A plugin's tiles in the library: small live keys to drag onto the deck. */
+.library-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(64px, 1fr));
+  gap: var(--space-3) var(--space-2);
+  margin: 0 0 var(--space-2);
+  padding: 0 var(--space-2);
+  list-style: none;
+}
+.library-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 2px;
+  border-radius: 10px;
+  cursor: grab;
+  outline: none;
+}
+.library-tile.is-dial {
+  grid-column: span 2;
+}
+.library-tile:hover,
+.library-tile:focus-visible {
+  background: hsl(var(--hue, 220) 60% 55% / 12%);
+}
+.library-tile:active {
+  cursor: grabbing;
+}
+.library-tile-face {
+  border-radius: 10px;
+  overflow: hidden;
+  box-shadow: 0 2px 0 rgb(0 0 0 / 45%);
+  pointer-events: none;
+}
+.library-tile-title {
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 11px;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.library-setup {
+  margin: 0 var(--space-2) var(--space-3);
+}
+/* The whole row of an action or source opens it. */
+.library-row-toggle {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.library-row-toggle .library-item-title {
+  flex: 1;
+}
+.library-row-toggle > svg:last-child {
+  color: var(--muted);
+}

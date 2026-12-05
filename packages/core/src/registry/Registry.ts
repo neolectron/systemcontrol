@@ -82,6 +82,8 @@ export const PresetInfo = Schema.Struct({
   icon: Schema.optional(Schema.String),
   surface: Preset.Surface,
   config: Schema.Json,
+  /** The source listing ready tiles of this preset (`Preset.Offers`), if it offers any. */
+  offers: Schema.optional(Schema.String),
 });
 export type PresetInfo = typeof PresetInfo.Type;
 
@@ -119,6 +121,7 @@ const describe = (plugin: Plugin.Any): PluginInfo => ({
     ...icon(preset.icon),
     surface: preset.surface,
     config: jsonSchema(preset.config),
+    ...(preset.offers === undefined ? {} : { offers: preset.offers }),
   })),
   operations: [
     ...plugin.actions.map((action): Operation => ({

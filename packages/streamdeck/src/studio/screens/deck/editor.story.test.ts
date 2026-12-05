@@ -13,6 +13,8 @@ import { OpenOnDeck, PageDotsMessage, PageDotsNoDeps, topPages } from './PageDot
 import { LibraryMessage, LibraryNoDeps, startingInput } from '../library/Library.ts';
 import { findOperation, findPreset } from '../../editor/Catalogue.ts';
 import { trail } from '../../editor/ProfileOps.ts';
+import * as Json from '@systemcontrol/core/contract/Json.ts';
+import { ReadyTilesMessage, ReadyTilesNoDeps, readyConfig } from '../library/TileGrid.ts';
 import { catalogue, profile, snapshot } from '../../testing/fixtures.ts';
 
 const operation = (id: string) => {
@@ -311,6 +313,34 @@ describe('Library', () => {
 });
 
 describe('Presets in the editor', () => {
+  it.effect('a ready tile lands configured, by a click or dropped with its config', () =>
+    Effect.gen(function* () {
+      const preset = findPreset(catalogue, 'demo.slot');
+      if (preset === undefined) throw new Error('no demo.slot');
+      const ready = yield* Story.make(ReadyTilesNoDeps, { preset, layout });
+      ready
+        .send(ReadyTilesMessage.ClickedTile({ config: { slot: 3 } }))
+        .sent(
+          DeckDraft,
+          DeckDraftMessage.PlacedPreset({ preset, target: null, config: { slot: 3 } }),
+        );
+      const grid = yield* Story.make(EditorGrid, { layout });
+      grid.loaded('catalogue', catalogue);
+      grid.shared(DeckDraft, share());
+      const target = Selection.Dial({ index: 2 });
+      grid
+        .send(
+          EditorGridMessage.DroppedPreset({
+            id: 'demo.slot',
+            target,
+            ...readyConfig(Json.stringify({ slot: 3 })),
+          }),
+        )
+        .sent(DeckDraft, DeckDraftMessage.PlacedPreset({ preset, target, config: { slot: 3 } }));
+      assert.deepStrictEqual(readyConfig('{broken'), {});
+    }),
+  );
+
   it.effect('the library places a tile; the grid takes one dropped; the library sets it up', () =>
     Effect.gen(function* () {
       const preset = findPreset(catalogue, 'demo.slot');
