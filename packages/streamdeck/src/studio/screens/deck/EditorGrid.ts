@@ -154,6 +154,9 @@ export const EditorGridNoDeps = Html.component({
         })
         .class('editor-cell', isSelected(target) && 'is-selected', tile === undefined && 'is-empty')
         .on('click', EditorGridMessage.ClickedSurface({ selection: target }))
+        .on('contextmenu', EditorGridMessage.ClickedSurface({ selection: target }), {
+          preventDefault: true,
+        })
         .dropTarget({ accepts: [dragType, operationDrag, presetDrag] })
         .on('drop', ({ data }) => dropped(data, target))
         .children(
@@ -201,6 +204,9 @@ export const EditorGridNoDeps = Html.component({
           dial === undefined && 'is-empty',
         )
         .on('click', EditorGridMessage.ClickedSurface({ selection: target }))
+        .on('contextmenu', EditorGridMessage.ClickedSurface({ selection: target }), {
+          preventDefault: true,
+        })
         .dropTarget({ accepts: [operationDrag, presetDrag], dropEffect: 'copy' })
         .on('drop', ({ data }) => dropped(data, target))
         .children(
@@ -228,6 +234,9 @@ export const EditorGridNoDeps = Html.component({
         .class('editor-knob', 'deck-knob', isSelected(target) && 'is-selected')
         .attr('style', `grid-column:${index + 2}`)
         .on('click', EditorGridMessage.ClickedSurface({ selection: target }))
+        .on('contextmenu', EditorGridMessage.ClickedSurface({ selection: target }), {
+          preventDefault: true,
+        })
         .children(
           knobView(h, { size: g.knob, rotation: 0, down: false, id: h.id(`knob-${index}`) }),
         );

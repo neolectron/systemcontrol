@@ -11,7 +11,10 @@ import { holdAfter } from '../../../surfaces/Gesture.ts';
 import { SurfaceNode, type SurfaceChange } from '../../../surfaces/Surface.ts';
 import { Input, Layout } from '../../../device/Device.ts';
 import { StudioClient } from '../../rpc/StudioClient.ts';
-import { StudioSurfaces } from '../../rpc/Queries.ts';
+import { StudioCatalogue, StudioSurfaces } from '../../rpc/Queries.ts';
+import { findOperation, findPreset } from '../../editor/Catalogue.ts';
+import { operationDrag, startingInput } from '../library/Library.ts';
+import { presetConfigDrag, presetDrag, readyConfig } from '../library/TileGrid.ts';
 import { Selection } from '../../editor/Grid.ts';
 import { DeckDraft, DeckDraftMessage } from './DeckDraft.ts';
 
@@ -37,11 +40,19 @@ export const MirrorMessage = UiSchema.TaggedEnum({
   RightClicked: {},
   InspectedKey: { index: Schema.Int },
   InspectedDial: { index: Schema.Int },
+  /** Something from the library dropped on a surface (its drag data): Edit opens with it placed. */
+  Dropped: { target: Selection, data: Schema.Record(Schema.String, Schema.String) },
+  /** The same, on a knob or a screen, which tell the deck. */
+  DroppedHere: { data: Schema.Record(Schema.String, Schema.String) },
   Sent: {},
 });
 
 /** What a knob or a screen segment tells the deck: it was right-clicked. */
-export const MirrorEvents = UiSchema.TaggedEnum({ Inspected: {} });
+export const MirrorEvents = UiSchema.TaggedEnum({
+  Inspected: {},
+  /** A library item dropped on it. */
+  Dropped: { data: Schema.Record(Schema.String, Schema.String) },
+});
 
 /** Input for the engine, exactly as the device would report it. */
 export class SendInput extends Command.Service<SendInput>()('studio/SendInput', {
@@ -165,6 +176,8 @@ export const MirrorKnob = Html.component({
               ? [send({ _tag: 'DialUp', dial })]
               : []),
         );
+      case 'DroppedHere':
+        return $.emit(MirrorEvents.Dropped({ data: message.data }));
       case 'RightClicked':
         return $.emit(MirrorEvents.Inspected());
       case 'TurnedKnob':
@@ -200,6 +213,10 @@ export const MirrorKnob = Html.component({
       )
       .on('pointermove', ({ y }) => MirrorMessage.MovedKnob({ y }))
       .on('contextmenu', MirrorMessage.RightClicked(), { preventDefault: true })
+      .dropTarget({ accepts: [operationDrag, presetDrag], dropEffect: 'copy' })
+      .on('drop', ({ data }) => MirrorMessage.DroppedHere({ data }))
+      .dropTarget({ accepts: [operationDrag, presetDrag], dropEffect: 'copy' })
+      .on('drop', ({ data }) => MirrorMessage.DroppedHere({ data }))
       .on('pointerup', MirrorMessage.ReleasedKnob())
       .on('pointercancel', MirrorMessage.ReleasedKnob())
       .on(
@@ -270,11 +287,11 @@ export const MirrorScreen = Html.component({
       }
       case 'ElapsedScreenHold':
         return $.model.start === null ? $.model : $.evolve({ start: null }).run(send(tap(true)));
+      // A panel edits the dial it starts on: it covers that dial's screen.
       case 'RightClicked':
-        // A panel isn't a dial: there is nothing of it to edit.
-        return $.props.surface.startsWith('dial:')
-          ? $.evolve({ start: null }).emit(MirrorEvents.Inspected())
-          : $.evolve({ start: null });
+        return $.evolve({ start: null }).emit(MirrorEvents.Inspected());
+      case 'DroppedHere':
+        return $.emit(MirrorEvents.Dropped({ data: message.data }));
       case 'CancelledScreen':
         return $.evolve({ start: null });
       default:
@@ -337,7 +354,10 @@ export const DeckMirrorNoDeps = Html.component({
   }),
   model: Schema.Null,
   message: MirrorMessage,
-  queries: { surfaces: { query: StudioSurfaces, args: () => ({}) } },
+  queries: {
+    surfaces: { query: StudioSurfaces, args: () => ({}) },
+    catalogue: { query: StudioCatalogue, args: () => ({}) },
+  },
 }).make({
   init: () => null,
   update: ($, message) => {
@@ -355,6 +375,36 @@ export const DeckMirrorNoDeps = Html.component({
         return inspect(Selection.Key({ index: message.index }));
       case 'InspectedDial':
         return inspect(Selection.Dial({ index: message.index }));
+      case 'Dropped': {
+        // Dropped in Use: Edit opens on this page with it placed and selected.
+        const catalogue = Option.getOrElse(AsyncResult.value($.queries.catalogue), () => []);
+        const { target, data } = message;
+        const preset =
+          data[presetDrag] === undefined ? undefined : findPreset(catalogue, data[presetDrag]);
+        const operation =
+          data[operationDrag] === undefined
+            ? undefined
+            : findOperation(catalogue, data[operationDrag]);
+        const placed =
+          preset !== undefined
+            ? DeckDraftMessage.PlacedPreset({
+                preset,
+                target,
+                ...readyConfig(data[presetConfigDrag]),
+              })
+            : operation !== undefined
+              ? DeckDraftMessage.Placed({ operation, input: startingInput(operation), target })
+              : undefined;
+        return placed === undefined
+          ? $.model
+          : $.send(DeckDraft, DeckDraftMessage.OpenedPage({ page: $.props.page }))
+              .send(DeckDraft, placed)
+              .run(
+                Router.patchSearch(StudioRoute, $.props.route, { mode: 'edit' }).pipe(
+                  Command.asNoop,
+                ),
+              );
+      }
       default:
         return $.model;
     }
@@ -390,6 +440,10 @@ export const DeckMirrorNoDeps = Html.component({
           )
           .on('pointerup', MirrorMessage.ReleasedKey({ index }))
           .on('contextmenu', MirrorMessage.InspectedKey({ index }), { preventDefault: true })
+          .dropTarget({ accepts: [operationDrag, presetDrag], dropEffect: 'copy' })
+          .on('drop', ({ data }) =>
+            MirrorMessage.Dropped({ target: Selection.Key({ index }), data }),
+          )
           .on('pointercancel', MirrorMessage.ReleasedKey({ index }))
           .on(
             'keydown',
@@ -430,6 +484,14 @@ export const DeckMirrorNoDeps = Html.component({
             panel !== undefined &&
               MirrorScreen(h, {
                 key: panel,
+                onEmit: {
+                  Inspected: () => MirrorMessage.InspectedDial({ index: panelFrom ?? 0 }),
+                  Dropped: ({ data }) =>
+                    MirrorMessage.Dropped({
+                      target: Selection.Dial({ index: panelFrom ?? 0 }),
+                      data,
+                    }),
+                },
                 props: {
                   surface: panel,
                   from: panelFrom ?? 0,
@@ -445,7 +507,11 @@ export const DeckMirrorNoDeps = Html.component({
                 ? false
                 : MirrorScreen(h, {
                     key: `dial:${dial}`,
-                    onEmit: { Inspected: () => MirrorMessage.InspectedDial({ index: dial }) },
+                    onEmit: {
+                      Inspected: () => MirrorMessage.InspectedDial({ index: dial }),
+                      Dropped: ({ data }) =>
+                        MirrorMessage.Dropped({ target: Selection.Dial({ index: dial }), data }),
+                    },
                     props: {
                       surface: `dial:${dial}`,
                       from: dial,
@@ -460,7 +526,11 @@ export const DeckMirrorNoDeps = Html.component({
             Array.from({ length: layout.dials }, (_, dial) =>
               MirrorKnob(h, {
                 key: `knob:${dial}`,
-                onEmit: { Inspected: () => MirrorMessage.InspectedDial({ index: dial }) },
+                onEmit: {
+                  Inspected: () => MirrorMessage.InspectedDial({ index: dial }),
+                  Dropped: ({ data }) =>
+                    MirrorMessage.Dropped({ target: Selection.Dial({ index: dial }), data }),
+                },
                 props: { dial, zoom, size: g.knob, node: nodeOf(surfaces, `knob:${dial}`) },
               }),
             ),
@@ -471,6 +541,11 @@ export const DeckMirrorNoDeps = Html.component({
 
 export const DeckMirror = DeckMirrorNoDeps.pipe(
   Component.provide(
-    Layer.mergeAll(StudioSurfaces.layer, SendInput.layer, Router.PatchSearch.layer),
+    Layer.mergeAll(
+      StudioSurfaces.layer,
+      StudioCatalogue.layer,
+      SendInput.layer,
+      Router.PatchSearch.layer,
+    ),
   ),
 );

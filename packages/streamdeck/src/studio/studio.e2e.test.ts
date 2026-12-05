@@ -402,6 +402,17 @@ it.live(
         // ✕ leaves Edit without saving anything.
         yield* play.click(HtmlLocator.role('button', { name: 'Cancel' }));
         yield* see('back in Use', HtmlLocator.role('link', { name: 'Edit the deck' }));
+        // Dropped on the live deck, a library item opens Edit with it placed and selected.
+        yield* play.drop(Locator.attr('data-mirror', 'key:6'), {
+          data: { 'application/x-deck-operation': 'demo.toggle' },
+        });
+        yield* see('Edit opens on the dropped key', HtmlLocator.role('heading', { name: 'Key 7' }));
+        yield* see('in Edit', HtmlLocator.role('grid', { name: 'Keys and dials of Home' }));
+        // In Edit, a right-click selects, without the browser's menu.
+        yield* play.fire(HtmlLocator.role('gridcell', { name: /^Dial 2/ }), 'contextmenu', {});
+        yield* see('the dial is selected', HtmlLocator.role('heading', { name: 'Dial 2' }));
+        yield* play.click(HtmlLocator.role('button', { name: 'Cancel' }));
+        yield* see('back in Use again', HtmlLocator.role('link', { name: 'Edit the deck' }));
         yield* mock.input({ _tag: 'KeyDown', key: 3 });
         yield* mock.input({ _tag: 'KeyUp', key: 3 });
         yield* until(

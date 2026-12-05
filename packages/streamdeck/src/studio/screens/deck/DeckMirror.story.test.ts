@@ -5,7 +5,8 @@ import { Story } from 'effect/ui/testing';
 import { StudioRoute } from '../routes.ts';
 import type { Input } from '../../../device/Device.ts';
 import { Selection } from '../../editor/Grid.ts';
-import { snapshot } from '../../testing/fixtures.ts';
+import { catalogue, snapshot } from '../../testing/fixtures.ts';
+import { findOperation, findPreset } from '../../editor/Catalogue.ts';
 import { DeckDraft, DeckDraftMessage } from './DeckDraft.ts';
 import {
   DeckMirrorNoDeps,
@@ -100,7 +101,7 @@ describe('Studio touch screen, driven with a mouse', () => {
     }),
   );
 
-  it.effect('a right-click on a segment opens it in the inspector; on a panel, nothing', () =>
+  it.effect('a right-click on a segment or a panel opens it in the editor', () =>
     Effect.gen(function* () {
       const s = yield* Story.make(MirrorScreen, screen);
       s.send(MirrorMessage.PressedScreen({ x: 10 }))
@@ -110,9 +111,7 @@ describe('Studio touch screen, driven with a mouse', () => {
       // The press it interrupted adds nothing on release.
       s.send(MirrorMessage.ReleasedScreen({ x: 10 })).expectNone();
       const panel = yield* Story.make(MirrorScreen, { ...screen, surface: 'panel:1:3', span: 3 });
-      panel.send(MirrorMessage.RightClicked()).expectNone();
-      // Nothing was emitted: the next step would refuse an unacknowledged event.
-      panel.send(MirrorMessage.CancelledScreen()).expectNone();
+      panel.send(MirrorMessage.RightClicked()).emitted(MirrorEvents.Inspected()).expectNone();
     }),
   );
 
@@ -158,6 +157,7 @@ describe('Studio deck in Use', () => {
     Effect.gen(function* () {
       const s = yield* Story.make(DeckMirrorNoDeps, props);
       s.keepPending('surfaces');
+      s.loaded('catalogue', catalogue);
       const inputs: Array<Input> = [];
       for (const message of [
         MirrorMessage.PressedKey({ index: 3 }),
@@ -184,6 +184,7 @@ describe('Studio deck in Use', () => {
       Effect.gen(function* () {
         const s = yield* Story.make(DeckMirrorNoDeps, props);
         s.keepPending('surfaces');
+        s.loaded('catalogue', catalogue);
         s.send(MirrorMessage.InspectedKey({ index: 3 }))
           .sent(DeckDraft, DeckDraftMessage.OpenedPage({ page: 'music' }))
           .sent(
@@ -203,6 +204,46 @@ describe('Studio deck in Use', () => {
           .expectExact(Router.PatchSearch);
         s.resolve(Router.PatchSearch, 'navigated');
       }),
+  );
+
+  it.effect('a library item dropped on the live deck opens Edit with it placed and selected', () =>
+    Effect.gen(function* () {
+      const s = yield* Story.make(DeckMirrorNoDeps, props);
+      s.keepPending('surfaces');
+      s.loaded('catalogue', catalogue);
+      const toggle = findOperation(catalogue, 'demo.toggle');
+      const slot = findPreset(catalogue, 'demo.slot');
+      if (toggle === undefined || slot === undefined) throw new Error('fixtures');
+      const key = Selection.Key({ index: 5 });
+      s.send(
+        MirrorMessage.Dropped({
+          target: key,
+          data: { 'application/x-deck-operation': 'demo.toggle' },
+        }),
+      )
+        .sent(DeckDraft, DeckDraftMessage.OpenedPage({ page: 'music' }))
+        .sent(DeckDraft, DeckDraftMessage.Placed({ operation: toggle, input: {}, target: key }))
+        .expectExact(Router.PatchSearch);
+      assert.deepInclude(s.pending[0]?.command.args, { route, patch: { mode: 'edit' } });
+      s.resolve(Router.PatchSearch, 'navigated');
+      const dial = Selection.Dial({ index: 1 });
+      s.send(
+        MirrorMessage.Dropped({
+          target: dial,
+          data: {
+            'application/x-deck-preset': 'demo.slot',
+            'application/x-deck-preset-config': '{"slot":2}',
+          },
+        }),
+      )
+        .sent(DeckDraft, DeckDraftMessage.OpenedPage({ page: 'music' }))
+        .sent(
+          DeckDraft,
+          DeckDraftMessage.PlacedPreset({ preset: slot, target: dial, config: { slot: 2 } }),
+        )
+        .expectExact(Router.PatchSearch);
+      s.resolve(Router.PatchSearch, 'navigated');
+    }),
   );
 
   it.effect('a right-click on a knob opens its dial, without turning or pressing it', () =>
