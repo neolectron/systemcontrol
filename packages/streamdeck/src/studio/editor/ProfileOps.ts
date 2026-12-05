@@ -1,3 +1,4 @@
+import { opensPage } from '../../profile/Profile.ts';
 import { Schema } from 'effect';
 import type { Operation } from '@systemcontrol/core/registry/Registry.ts';
 import { formFields } from './Forms.ts';
@@ -175,8 +176,23 @@ export const addFolder = (
   return { profile: setKey(withPage, parent, index, folderKey(page)), id: added.id };
 };
 
-export const renamePage = (profile: Profile, id: string, name: string): Profile =>
-  updatePage(profile, id, (page) => ({ ...page, name }));
+/** Renames a page, and the folder keys that open it under its old name. */
+export const renamePage = (profile: Profile, id: string, name: string): Profile => {
+  const old = findPage(profile, id)?.name;
+  const renamed = updatePage(profile, id, (page) => ({ ...page, name }));
+  return {
+    ...renamed,
+    pages: renamed.pages.map((page) => ({
+      ...page,
+      keys: Object.fromEntries(
+        Object.entries(page.keys).map(([index, tile]) => [
+          index,
+          tile.label === old && opensPage(tile, id) ? { ...tile, label: name } : tile,
+        ]),
+      ),
+    })),
+  };
+};
 
 const opens = (binding: Binding | undefined, id: string) =>
   binding?.action === openPage &&

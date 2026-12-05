@@ -1,4 +1,5 @@
 import { Effect, Layer, Option, Schema } from 'effect';
+import { folderPreset } from '../../../engine/OrganizationPlugin.ts';
 import { AsyncResult } from 'effect/reactivity';
 import { Command, UiSchema } from 'effect/ui';
 import { Html } from 'effect/ui/html';
@@ -34,7 +35,6 @@ export const DeckDraftMessage = UiSchema.TaggedEnum({
   ReplacedDial: { page: Schema.String, index: Schema.Int, dial: Schema.NullOr(Dial) },
   SwappedKeys: { page: Schema.String, from: Schema.Int, to: Schema.Int },
   AddedPage: { name: Schema.String },
-  AddedFolder: { name: Schema.String },
   RenamedPage: { page: Schema.String, name: Schema.String },
   RemovedPage: { page: Schema.String },
   /** An operation put on a surface: `target`, else the selected key, else the first empty one. */
@@ -156,7 +156,6 @@ const DeckDraftDef = Html.component({
       'ReplacedDial',
       'SwappedKeys',
       'AddedPage',
-      'AddedFolder',
       'RenamedPage',
       'RemovedPage',
       'Placed',
@@ -239,20 +238,6 @@ export const DeckDraft = DeckDraftDef.make({
       const added = Ops.addPage($.model.draft, name);
       return $.set({ ...settle($.model, added.profile), page: added.id, selection: null });
     },
-    AddedFolder: ($, { name }) => {
-      const { draft, page, selection } = $.model;
-      const current = draft === null ? undefined : Ops.findPage(draft, page);
-      if (draft === null || current === undefined) return $.model;
-      const preferred = selection?._tag === 'Key' ? selection.index : undefined;
-      const index = Ops.firstEmptyKey(current, keyTotal($), preferred);
-      if (index === undefined)
-        return $.send(
-          ToastProvider,
-          toast('folder', 'This page is full', 'error', 'Clear a key first, then add the folder.'),
-        );
-      const added = Ops.addFolder(draft, page, index, name);
-      return $.set({ ...settle($.model, added.profile), selection: Selection.Key({ index }) });
-    },
     RenamedPage: ($, { page, name }) =>
       name.trim() === ''
         ? $.model
@@ -319,8 +304,13 @@ export const DeckDraft = DeckDraftDef.make({
           toast('place', `No free ${where} on this page`, 'error', `Select a ${where} to replace.`),
         );
       const ref = { preset: { id: preset.id, config } };
+      // A folder tile makes its folder: a new page, and here a key that opens it.
       const next =
-        kind === 'Key' ? Ops.setKey(draft, page, index, ref) : Ops.setDial(draft, page, index, ref);
+        preset.id === folderPreset && ready === undefined && kind === 'Key'
+          ? Ops.addFolder(draft, page, index, `Folder ${draft.pages.length}`).profile
+          : kind === 'Key'
+            ? Ops.setKey(draft, page, index, ref)
+            : Ops.setDial(draft, page, index, ref);
       return $.set({
         ...settle($.model, next),
         selection: kind === 'Key' ? Selection.Key({ index }) : Selection.Dial({ index }),

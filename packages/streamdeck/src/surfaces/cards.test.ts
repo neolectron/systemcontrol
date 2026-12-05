@@ -145,3 +145,14 @@ it.effect('a load fills the tile from the bottom, as high as it goes', () =>
     assert.deepStrictEqual(at(5, 60), at(5, 5));
   }),
 );
+
+it.effect('a turned ring’s number takes its level’s colour, not red', () =>
+  Effect.gen(function* () {
+    const { html } = yield* draw({
+      face: { title: 'Spotify', value: '100 %', gauge: { value: 0.5, mark: 0.5 } },
+      activity: 'idle',
+      reveal: true,
+    });
+    assert.include(html, '--level:rgb(56,229,30)');
+  }),
+);

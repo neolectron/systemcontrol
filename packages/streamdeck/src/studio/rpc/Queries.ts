@@ -5,7 +5,7 @@ import {
   PluginInfo,
 } from '@systemcontrol/core/registry/Registry.ts';
 import { Resolved } from '@systemcontrol/core/contract/Preset.ts';
-import { Effect, Schema, Stream } from 'effect';
+import { Effect, Schedule, Schema, Stream } from 'effect';
 import type { RpcClientError } from 'effect/rpc/RpcClientError';
 import { Query } from 'effect/ui';
 import { BackendError, LiveFace, Snapshot } from '../../surfaces/DeckBackend.ts';
@@ -13,6 +13,35 @@ import { SurfaceChange } from '../../surfaces/Surface.ts';
 import { StudioClient } from './StudioClient.ts';
 
 const lost = (error: RpcClientError) => new BackendError({ message: error.message });
+
+/**
+ * A stream from the engine that outlives the engine: while it is away
+ * (restarting, say) the stream waits and starts again, so what the Studio
+ * shows stays as it was instead of failing. `StudioLink` says it's away.
+ */
+const lasting = <A, E, R>(stream: Stream.Stream<A, E | RpcClientError, R>) =>
+  stream.pipe(Stream.retry(Schedule.spaced('1 second'))) as Stream.Stream<A, never, R>;
+
+/** Whether the engine answers now: false while it is away, until it is back. */
+export class StudioLink extends Query.StreamService<StudioLink>()('studio/Link', {
+  success: Schema.Boolean,
+  error: BackendError,
+}) {
+  static readonly layer = this.toLayer(
+    Effect.gen(function* () {
+      const client = yield* StudioClient;
+      return () =>
+        lasting(
+          client.Snapshot().pipe(
+            Stream.as(true),
+            Stream.catchCause((cause) =>
+              Stream.concat(Stream.succeed(false), Stream.failCause(cause)),
+            ),
+          ),
+        ).pipe(Stream.changes);
+    }),
+  );
+}
 
 /** The profile, the page the deck is on, its layout and connection, and the open panel. */
 export class StudioSnapshot extends Query.StreamService<StudioSnapshot>()('studio/Snapshot', {
@@ -22,7 +51,7 @@ export class StudioSnapshot extends Query.StreamService<StudioSnapshot>()('studi
   static readonly layer = this.toLayer(
     Effect.gen(function* () {
       const client = yield* StudioClient;
-      return () => client.Snapshot().pipe(Stream.mapError(lost));
+      return () => lasting(client.Snapshot());
     }),
   );
 }
@@ -37,8 +66,7 @@ export class StudioFace extends Query.StreamService<StudioFace>()('studio/Face',
   static readonly layer = this.toLayer(
     Effect.gen(function* () {
       const client = yield* StudioClient;
-      return ({ operation, input }) =>
-        client.Face({ operation, input }).pipe(Stream.mapError(lost));
+      return ({ operation, input }) => lasting(client.Face({ operation, input }));
     }),
   );
 }
@@ -55,8 +83,8 @@ export class StudioSurfaces extends Query.StreamService<StudioSurfaces>()('studi
     Effect.gen(function* () {
       const client = yield* StudioClient;
       return () =>
-        client.Surfaces().pipe(
-          Stream.mapError(lost),
+        // Kept across a restart of the engine: it sends every surface again when back.
+        lasting(client.Surfaces()).pipe(
           Stream.scan(
             () => none,
             (all: Surfaces, change): Surfaces => {
@@ -65,6 +93,8 @@ export class StudioSurfaces extends Query.StreamService<StudioSurfaces>()('studi
               return rest;
             },
           ),
+          // Not the empty start: until the first surface arrives, nothing changes.
+          Stream.drop(1),
         );
     }),
   );
@@ -78,7 +108,7 @@ export class StudioCatalogue extends Query.StreamService<StudioCatalogue>()('stu
   static readonly layer = this.toLayer(
     Effect.gen(function* () {
       const client = yield* StudioClient;
-      return () => client.Catalogue().pipe(Stream.mapError(lost));
+      return () => lasting(client.Catalogue());
     }),
   );
 }
@@ -91,7 +121,7 @@ export class StudioActivity extends Query.StreamService<StudioActivity>()('studi
   static readonly layer = this.toLayer(
     Effect.gen(function* () {
       const client = yield* StudioClient;
-      return () => client.Activity().pipe(Stream.mapError(lost));
+      return () => lasting(client.Activity());
     }),
   );
 }
@@ -107,11 +137,16 @@ export class SourceValue extends Query.StreamService<SourceValue>()('studio/Sour
     Effect.gen(function* () {
       const client = yield* StudioClient;
       return ({ id, input }) =>
-        client
-          .Watch({ id, input })
-          .pipe(
-            Stream.mapError((error) => (error instanceof InvocationError ? error : lost(error))),
-          );
+        // An operation that refuses the input says so as a value; a lost engine is waited for.
+        lasting(
+          client
+            .Watch({ id, input })
+            .pipe(
+              Stream.catchTag('InvocationError', (error) =>
+                Stream.succeed({ _tag: 'Unavailable', message: error.message } as const),
+              ),
+            ),
+        );
     }),
   );
 }
@@ -124,7 +159,7 @@ export class StudioDeckStyle extends Query.StreamService<StudioDeckStyle>()('stu
   static readonly layer = this.toLayer(
     Effect.gen(function* () {
       const client = yield* StudioClient;
-      return () => client.DeckStyle().pipe(Stream.mapError(lost));
+      return () => lasting(client.DeckStyle());
     }),
   );
 }
@@ -141,11 +176,13 @@ export class StudioPreset extends Query.StreamService<StudioPreset>()('studio/Pr
       const client = yield* StudioClient;
       return ({ id, config, dials }) =>
         Stream.fromEffect(
-          client
-            .Preset({ id, config, ...(dials === undefined ? {} : { dials }) })
-            .pipe(
-              Effect.mapError((error) => (error instanceof InvocationError ? error : lost(error))),
-            ),
+          client.Preset({ id, config, ...(dials === undefined ? {} : { dials }) }).pipe(
+            Effect.retry({
+              schedule: Schedule.spaced('1 second'),
+              while: (error) => !(error instanceof InvocationError),
+            }),
+            Effect.mapError((error) => (error instanceof InvocationError ? error : lost(error))),
+          ),
         );
     }),
   );

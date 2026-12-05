@@ -91,6 +91,29 @@ export const Profile = Schema.Struct({
 });
 export type Profile = typeof Profile.Type;
 
+/** Whether a key opens page `id`: a folder key. */
+export const opensPage = (tile: Tile, id: string) =>
+  [tile.tap, tile.hold, tile.double].some((binding) => {
+    const input = binding?.input;
+    return (
+      binding?.action === 'deck.open-page' &&
+      typeof input === 'object' &&
+      input !== null &&
+      !Array.isArray(input) &&
+      (input as Record<string, unknown>)['page'] === id
+    );
+  });
+
+/** The pages to switch between: home and every page no key opens (folders aside). */
+export const topPages = (profile: Profile): ReadonlyArray<Page> =>
+  profile.pages.filter(
+    (page) =>
+      page.id === profile.home ||
+      !profile.pages.some((other) =>
+        Object.values(other.keys).some((tile) => opensPage(tile, page.id)),
+      ),
+  );
+
 const blank: Page = { id: 'home', name: 'Home', keys: {}, dials: {} };
 export const empty: Profile = { home: 'home', pages: [blank] };
 

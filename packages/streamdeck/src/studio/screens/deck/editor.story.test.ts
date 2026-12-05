@@ -8,7 +8,7 @@ import { EditorGrid, EditorGridMessage } from './EditorGrid.ts';
 import { SurfaceEditor, SurfaceEditorMessage } from './SurfaceEditor.ts';
 import { ItemEditor, ItemEditorMessage } from '../library/ItemEditor.ts';
 import type { Slot } from '../../editor/Gestures.ts';
-import { Naming, PageTitle, PageTitleMessage } from './PageTitle.ts';
+import { PageTitle, PageTitleMessage } from './PageTitle.ts';
 import { OpenOnDeck, PageDotsMessage, PageDotsNoDeps, topPages } from './PageDots.ts';
 import { LibraryMessage, LibraryNoDeps, startingInput } from '../library/Library.ts';
 import { findOperation, findPreset } from '../../editor/Catalogue.ts';
@@ -195,29 +195,6 @@ describe('PageTitle', () => {
     }),
   );
 
-  it.effect('adds a folder after asking its name, and refuses an empty one', () =>
-    Effect.gen(function* () {
-      const s = yield* Story.make(PageTitle, {
-        mode: 'edit',
-        saved: profile as Profile,
-        onDeck: 'home',
-      });
-      s.shared(DeckDraft, share());
-      s.send(PageTitleMessage.ClickedNewFolder());
-      assert.deepStrictEqual(s.model.naming, Naming.NewFolder());
-      s.send(PageTitleMessage.UpdatedName({ text: '   ' })).send(PageTitleMessage.SubmittedName());
-      assert.strictEqual(s.model.error, 'Give it a name');
-      s.send(PageTitleMessage.UpdatedName({ text: '  Lights ' }))
-        .send(PageTitleMessage.SubmittedName())
-        .sent(DeckDraft, DeckDraftMessage.AddedFolder({ name: 'Lights' }));
-      assert.isNull(s.model.naming);
-      s.send(PageTitleMessage.ClickedNewFolder()).send(
-        PageTitleMessage.PressedNameKey({ key: 'Escape' }),
-      );
-      assert.isNull(s.model.naming);
-    }),
-  );
-
   it.effect('renames and deletes (after confirming) the page being edited', () =>
     Effect.gen(function* () {
       const s = yield* Story.make(PageTitle, {
@@ -228,6 +205,8 @@ describe('PageTitle', () => {
       s.shared(DeckDraft, share({ page: 'music' }));
       s.send(PageTitleMessage.ClickedRename());
       assert.strictEqual(s.model.text, 'Music');
+      s.send(PageTitleMessage.UpdatedName({ text: '   ' })).send(PageTitleMessage.SubmittedName());
+      assert.strictEqual(s.model.error, 'Give it a name');
       s.send(PageTitleMessage.UpdatedName({ text: 'Tunes' }))
         .send(PageTitleMessage.SubmittedName())
         .sent(DeckDraft, DeckDraftMessage.RenamedPage({ page: 'music', name: 'Tunes' }));

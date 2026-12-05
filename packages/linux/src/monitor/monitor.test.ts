@@ -3,6 +3,7 @@ import { Effect, Fiber, FileSystem, Layer, Path, Stream } from 'effect';
 import { TestClock } from 'effect/testing';
 import { Monitor, parseCpu, parseMemory, parseNetwork } from './monitor.ts';
 import * as MonitorPlugin from './plugin.ts';
+import { Disks, parseDf } from './disks.ts';
 import { makeCommand, registryWith, settle } from '../testing/command.ts';
 
 const netdev = (rx: number, tx: number) =>
@@ -54,7 +55,10 @@ it.effect(
         const command = yield* makeCommand();
         const registry = yield* registryWith(
           MonitorPlugin.layer,
-          Monitor.layer.pipe(Layer.provide(Layer.merge(filesystem, Path.layer))),
+          Layer.merge(
+            Monitor.layer.pipe(Layer.provide(Layer.merge(filesystem, Path.layer))),
+            Disks.layerWithoutCommand,
+          ),
           command.layer,
         );
         const cpu = yield* registry
@@ -87,4 +91,55 @@ it.effect(
         assert.deepStrictEqual(rates?._tag === 'Ready' && rates.value.value, '↓ 2.0 MB/s');
       }),
     ),
+);
+
+const df = [
+  'Filesystem     Type    1B-blocks          Used Mounted on',
+  '/dev/sda2      ext4    869964460032  677338689536 /',
+  '/dev/sda2      ext4    869964460032  677338689536 /nix/store',
+  '/dev/sda1      vfat      1071624192     161882112 /boot',
+  'tmpfs          tmpfs     8000000000        100000 /run',
+  '/dev/sdb1      ext4   1967845998592 1815385808896 /mnt/my data',
+].join('\n');
+
+it('reads the disks from df: real devices once, under their shortest mount', () => {
+  assert.deepStrictEqual(
+    parseDf(df).map(({ mount, device }) => [mount, device]),
+    [
+      ['/', '/dev/sda2'],
+      ['/boot', '/dev/sda1'],
+      ['/mnt/my data', '/dev/sdb1'],
+    ],
+  );
+});
+
+it.effect('offers a ready tile per disk, which fills as full as the disk', () =>
+  Effect.gen(function* () {
+    const command = yield* makeCommand((invocation) => (invocation[0] === 'df' ? df : undefined));
+    const registry = yield* registryWith(
+      MonitorPlugin.layer,
+      Layer.merge(
+        Monitor.layer.pipe(Layer.provide(Layer.merge(FileSystem.layerNoop({}), Path.layer))),
+        Disks.layerWithoutCommand,
+      ),
+      command.layer,
+    );
+    const [offers] = yield* registry
+      .watch('monitor.disks', {})
+      .pipe(Stream.take(1), Stream.runCollect);
+    assert.deepStrictEqual(offers, {
+      _tag: 'Ready',
+      value: [
+        { title: 'System', config: { mount: '/' } },
+        { title: 'boot', config: { mount: '/boot' } },
+        { title: 'my data', config: { mount: '/mnt/my data' } },
+      ],
+    });
+    const [face] = yield* registry
+      .face('monitor.disk', { mount: '/mnt/my data' })
+      .pipe(Stream.take(1), Stream.runCollect);
+    assert.ok(face?._tag === 'Ready');
+    assert.closeTo(face.value.fill ?? 0, 0.92, 0.01);
+    assert.strictEqual(face.value.value, '92 %');
+  }).pipe(Effect.scoped),
 );

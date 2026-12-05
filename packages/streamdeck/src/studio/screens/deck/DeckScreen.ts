@@ -1,8 +1,8 @@
-import { Option, Schema } from 'effect';
+import { Layer, Option, Schema } from 'effect';
 import { AsyncResult } from 'effect/reactivity';
 import { Component, Head, Mount, UiSchema } from 'effect/ui';
 import { Html } from 'effect/ui/html';
-import { StudioSnapshot } from '../../rpc/Queries.ts';
+import { StudioLink, StudioSnapshot } from '../../rpc/Queries.ts';
 import { geometry } from '../../../surfaces/Geometry.ts';
 import { fit, MeasureRoom, Room } from '../components/Fit.ts';
 import { StudioRoute } from '../routes.ts';
@@ -88,7 +88,10 @@ export const DeckScreenNoDeps = Html.component({
     drag: Schema.NullOr(Schema.Struct({ x: Schema.Number, pane: Schema.Number })),
   }),
   message: DeckScreenMessage,
-  queries: { snapshot: { query: StudioSnapshot, args: () => ({}) } },
+  queries: {
+    snapshot: { query: StudioSnapshot, args: () => ({}) },
+    link: { query: StudioLink, args: () => ({}) },
+  },
 }).make({
   init: () => ({ room: null, pane: paneWidth.initial, zoom: deckZoom.initial, drag: null }),
   update: {
@@ -116,7 +119,7 @@ export const DeckScreenNoDeps = Html.component({
       Mount.map((room) => DeckScreenMessage.MeasuredRoom({ room })),
     );
     // Without the engine the deck still shows, empty; its logo says what's wrong.
-    const light = lightOf(h.queries.snapshot);
+    const light = lightOf(h.queries.snapshot, h.queries.link);
     const { layout, profile, navigation } = Option.getOrElse(
       AsyncResult.value(h.queries.snapshot),
       () => ({ layout: plusXl, profile: empty, navigation: { stack: [] } }),
@@ -220,4 +223,6 @@ export const DeckScreenNoDeps = Html.component({
   },
 });
 
-export const DeckScreen = DeckScreenNoDeps.pipe(Component.provide(StudioSnapshot.layer));
+export const DeckScreen = DeckScreenNoDeps.pipe(
+  Component.provide(Layer.mergeAll(StudioSnapshot.layer, StudioLink.layer)),
+);

@@ -1,10 +1,20 @@
 import * as Plugin from '@systemcontrol/core/contract/Plugin.ts';
 import * as Source from '@systemcontrol/core/contract/Source.ts';
 import type { Face } from '@systemcontrol/core/contract/Face.ts';
-import { Effect, Schema, Stream } from 'effect';
+import * as Preset from '@systemcontrol/core/contract/Preset.ts';
+import { Effect, Schedule, Schema, Stream } from 'effect';
+import { Disk, Disks } from './disks.ts';
 import { Gpu, Monitor, Temperature, Usage } from './monitor.ts';
 
 const gigabytes = (bytes: number) => `${(bytes / 1024 ** 3).toFixed(1)} GB`;
+/** A size short enough for a key: 870 GB, 1.8 TB. */
+const size = (bytes: number) =>
+  bytes >= 1000 ** 4
+    ? `${(bytes / 1000 ** 4).toFixed(1)} TB`
+    : `${Math.round(bytes / 1000 ** 3)} GB`;
+/** How a disk is called on a key: its mount's last folder, or System for /. */
+export const diskName = (mount: string) =>
+  mount === '/' ? 'System' : (mount.split('/').findLast((part) => part !== '') ?? mount);
 const rate = (bytes: number) =>
   bytes >= 1024 ** 2
     ? `${(bytes / 1024 ** 2).toFixed(1)} MB/s`
@@ -87,16 +97,68 @@ const NetworkSource = Source.make('monitor.network', {
   }),
 });
 
+const DiskSource = Source.make('monitor.disk', {
+  title: 'Disk',
+  description: 'How full the disk mounted at a path is.',
+  input: Schema.Struct({ mount: Schema.String }),
+  value: Schema.NullOr(Disk),
+  icon: 'hard-drive',
+  present: (disk, { mount }) =>
+    disk === null
+      ? { icon: 'hard-drive', title: diskName(mount), value: 'n/a', tone: 'neutral' }
+      : {
+          icon: 'hard-drive',
+          title: `${diskName(disk.mount)} · ${size(disk.totalBytes)}`,
+          value: `${Math.round((disk.usedBytes / disk.totalBytes) * 100)} %`,
+          fill: Math.min(1, disk.usedBytes / disk.totalBytes),
+          tone: load(disk.usedBytes / disk.totalBytes),
+        },
+});
+
+/** A ready disk tile per disk mounted now. */
+const DisksSource = Source.make('monitor.disks', {
+  title: 'Disks',
+  description: 'A ready disk tile for each disk mounted now.',
+  value: Preset.Offers,
+  icon: 'hard-drive',
+});
+
+/** A disk on a key: how full it is, the tile filling as it does. */
+const DiskKey = Preset.make('monitor.disk-key', {
+  title: 'Disk',
+  description: 'How full a disk is.',
+  icon: 'hard-drive',
+  surface: 'key',
+  config: Schema.Struct({
+    mount: Schema.String.annotate({ title: 'Mounted at', description: 'Such as / or /mnt/data.' }),
+  }),
+  offers: DisksSource,
+  tile: ({ mount }) => ({ show: { operation: 'monitor.disk', input: { mount } } }),
+});
+
 export const plugin = Plugin.make('monitor', {
   title: 'System monitor',
   description: 'Live CPU, memory, GPU, temperature and network usage.',
   icon: 'activity',
-  sources: [UsageSource, CpuSource, MemorySource, GpuSource, TemperatureSource, NetworkSource],
+  sources: [
+    UsageSource,
+    CpuSource,
+    MemorySource,
+    GpuSource,
+    TemperatureSource,
+    NetworkSource,
+    DiskSource,
+    DisksSource,
+  ],
+  presets: [DiskKey],
 });
 
 export const layer = plugin.toLayer(
   Effect.gen(function* () {
     const { usage } = yield* Monitor;
+    const disks = yield* Disks;
+    /** The disks now, then every 30 seconds: a disk fills slowly. */
+    const mounted = Stream.fromEffectSchedule(disks.list, Schedule.spaced('30 seconds'));
     const view = <A>(select: (usage: Usage) => A) => usage.pipe(Stream.map(select));
     return {
       'monitor.usage': () => usage,
@@ -106,6 +168,14 @@ export const layer = plugin.toLayer(
       'monitor.temperature': ({ chip }) =>
         view(({ temperatures }) => temperatures.find((sensor) => sensor.chip === chip) ?? null),
       'monitor.network': () => view(({ network }) => network),
+      'monitor.disk': ({ mount }) =>
+        mounted.pipe(Stream.map((all) => all.find((disk) => disk.mount === mount) ?? null)),
+      'monitor.disks': () =>
+        mounted.pipe(
+          Stream.map((all) =>
+            all.map((disk) => ({ title: diskName(disk.mount), config: { mount: disk.mount } })),
+          ),
+        ),
     };
   }),
 );

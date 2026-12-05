@@ -15,6 +15,7 @@ import * as Http from './http/plugin.ts';
 import * as Launcher from './launcher/plugin.ts';
 import * as Media from './media/plugin.ts';
 import { Monitor } from './monitor/monitor.ts';
+import { Disks } from './monitor/disks.ts';
 import * as MonitorPlugin from './monitor/plugin.ts';
 import { Network } from './network/network.ts';
 import * as NetworkPlugin from './network/plugin.ts';
@@ -80,7 +81,7 @@ const system = Layer.mergeAll(
   SteamPlugin.layer.pipe(Layer.provide(Steam.layerWithoutDependencies)),
   NetworkPlugin.layer.pipe(Layer.provide(Network.layerWithoutDependencies)),
   DockerPlugin.layer.pipe(Layer.provide(Docker.layerWithoutDependencies)),
-  MonitorPlugin.layer.pipe(Layer.provide(Monitor.layer)),
+  MonitorPlugin.layer.pipe(Layer.provide([Monitor.layer, Disks.layer])),
   PipewirePlugin.layer.pipe(Layer.provide(Pipewire.layerWithoutDependencies)),
   Clipboard.layer,
   Http.layer.pipe(Layer.provide(FetchHttpClient.layer)),

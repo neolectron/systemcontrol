@@ -1,3 +1,4 @@
+import { folderPreset } from '../../../engine/OrganizationPlugin.ts';
 import { assert, describe, it } from '@effect/vitest';
 import { Effect, type Schema } from 'effect';
 import { ToastProvider } from 'effect/ui/kit';
@@ -101,20 +102,39 @@ describe('DeckDraft', () => {
     }),
   );
 
-  it.effect('a folder goes on the selected empty key and gets a back key', () =>
-    Effect.gen(function* () {
-      const s = yield* loaded;
-      s.send(DeckDraftMessage.SelectedSurface({ selection: Selection.Key({ index: 3 }) }));
-      s.send(DeckDraftMessage.AddedFolder({ name: 'Lights' }));
-      const draft = s.model.draft as Profile;
-      assert.deepStrictEqual(Ops.findPage(draft, 'home')?.keys['3'], {
-        label: 'Lights',
-        icon: 'folder',
-        tap: { action: 'deck.open-page', input: { page: 'lights' } },
-      });
-      assert.deepStrictEqual(Ops.findPage(draft, 'lights')?.keys['0'], Ops.backKey);
-      assert.deepStrictEqual(s.model.selection, Selection.Key({ index: 3 }));
-    }),
+  it.effect(
+    'a dropped folder tile makes its folder: a page with a back key, opened by a key here',
+    () =>
+      Effect.gen(function* () {
+        const s = yield* loaded;
+        const folder = {
+          id: folderPreset,
+          plugin: 'organization',
+          title: 'Folder',
+          description: 'A folder.',
+          surface: 'key',
+          config: { dialect: 'draft-2020-12', schema: { type: 'object' }, definitions: {} },
+        } as const;
+        s.send(
+          DeckDraftMessage.PlacedPreset({ preset: folder, target: Selection.Key({ index: 3 }) }),
+        );
+        const draft = s.model.draft as Profile;
+        const name = `Folder ${profile.pages.length}`;
+        const id = name.toLowerCase().replace(' ', '-');
+        assert.deepStrictEqual(Ops.findPage(draft, 'home')?.keys['3'], {
+          label: name,
+          icon: 'folder',
+          tap: { action: 'deck.open-page', input: { page: id } },
+        });
+        assert.deepStrictEqual(Ops.findPage(draft, id)?.keys['0'], Ops.backKey);
+        // Renamed, its key follows.
+        s.send(DeckDraftMessage.RenamedPage({ page: id, name: 'Lights' }));
+        assert.strictEqual(
+          Ops.findPage(s.model.draft as Profile, 'home')?.keys['3']?.label,
+          'Lights',
+        );
+        assert.deepStrictEqual(s.model.selection, Selection.Key({ index: 3 }));
+      }),
   );
 
   it.effect('placing puts an operation on the target, the selection or the first empty key', () =>

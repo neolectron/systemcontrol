@@ -90,6 +90,16 @@ export const plugin = Plugin.make('deck', {
       description: 'Returns to the home page.',
       icon: 'house',
     }),
+    Action.make('deck.next-page', {
+      title: 'Next page',
+      description: 'Shows the next page, round to the first; folders aside.',
+      icon: 'chevron-right',
+    }),
+    Action.make('deck.previous-page', {
+      title: 'Previous page',
+      description: 'Shows the previous page, round to the last; folders aside.',
+      icon: 'chevron-left',
+    }),
     Action.make('deck.set-brightness', {
       title: 'Set brightness',
       description: 'Sets the backlight, in percent.',
@@ -236,6 +246,8 @@ export const layer = plugin.toLayer(
       'deck.open-page': (input) => navigate({ _tag: 'Open', page: input.page }),
       'deck.back': () => navigate({ _tag: 'Back' }),
       'deck.home': () => navigate({ _tag: 'Home' }),
+      'deck.next-page': () => navigate({ _tag: 'Next' }),
+      'deck.previous-page': () => navigate({ _tag: 'Previous' }),
       'deck.show-panel': (options) =>
         Effect.gen(function* () {
           const layout = yield* SubscriptionRef.get(deck.layout);

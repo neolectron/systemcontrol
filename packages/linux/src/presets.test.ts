@@ -8,6 +8,7 @@ import { plugins } from './plugins.ts';
 const examples: Readonly<Record<string, unknown>> = {
   'audio.mixer-slot': { slot: 1 },
   'systemd.service-key': { scope: 'system', unit: 'jellyfin.service' },
+  'monitor.disk-key': { mount: '/' },
   'desktop.app-key': { applications: ['spotifast.desktop', 'spotify.desktop'] },
 };
 

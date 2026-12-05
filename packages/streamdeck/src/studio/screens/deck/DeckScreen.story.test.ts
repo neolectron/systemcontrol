@@ -1,5 +1,5 @@
 import { assert, describe, it } from '@effect/vitest';
-import { Cause, Effect } from 'effect';
+import { Effect } from 'effect';
 import { AsyncResult } from 'effect/reactivity';
 import { Story } from 'effect/ui/testing';
 import { snapshot } from '../../testing/fixtures.ts';
@@ -21,6 +21,7 @@ describe('DeckScreen', () => {
     Effect.gen(function* () {
       const s = yield* Story.make(DeckScreenNoDeps, { route });
       s.keepPending('snapshot');
+      s.keepPending('link');
       assert.strictEqual(s.model.pane, paneWidth.initial);
       // A move without a press does nothing.
       s.send(DeckScreenMessage.MovedResizer({ x: 100 }));
@@ -43,18 +44,23 @@ describe('DeckScreen', () => {
 });
 
 describe('the deck logo', () => {
-  it('lights green when connected, red when unplugged or the engine is unreachable', () => {
-    assert.strictEqual(lightOf(AsyncResult.success(snapshot())).state, 'connected');
+  const up = AsyncResult.success(true);
+  it('lights green when connected, red when unplugged or the engine is away', () => {
+    assert.strictEqual(lightOf(AsyncResult.success(snapshot()), up).state, 'connected');
     const unplugged = lightOf(
       AsyncResult.success({
         ...snapshot(),
         status: { _tag: 'Disconnected', reason: 'No deck found' },
       }),
+      up,
     );
     assert.strictEqual(unplugged.state, 'unplugged');
     assert.include(unplugged.label, 'No deck found');
-    assert.strictEqual(lightOf(AsyncResult.failure(Cause.fail('down'))).state, 'offline');
-    assert.strictEqual(lightOf(AsyncResult.initial()).state, 'connecting');
+    // Away after being seen: the last deck stays, the light says it reconnects.
+    const away = lightOf(AsyncResult.success(snapshot()), AsyncResult.success(false));
+    assert.deepInclude(away, { state: 'offline', caption: 'Reconnecting…' });
+    assert.strictEqual(lightOf(AsyncResult.initial(), AsyncResult.success(false)).state, 'offline');
+    assert.strictEqual(lightOf(AsyncResult.initial(), AsyncResult.initial()).state, 'connecting');
   });
 });
 
@@ -63,6 +69,7 @@ describe('the deck size', () => {
     Effect.gen(function* () {
       const s = yield* Story.make(DeckScreenNoDeps, { route });
       s.keepPending('snapshot');
+      s.keepPending('link');
       assert.strictEqual(s.model.zoom, deckZoom.initial);
       s.send(DeckScreenMessage.ChangedZoom({ zoom: 0.8 }));
       assert.strictEqual(s.model.zoom, 0.8);

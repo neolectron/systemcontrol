@@ -8,13 +8,8 @@ import { ConfirmDialog } from '../components/ConfirmDialog.ts';
 import { Icon, IconButton } from '../components/ui.ts';
 import { DeckDraft, DeckDraftMessage } from './DeckDraft.ts';
 
-/** What the name field is for. */
-export const Naming = UiSchema.TaggedEnum({ NewFolder: {}, Rename: {} });
-export type Naming = typeof Naming.Type;
-
 export const PageTitleMessage = UiSchema.TaggedEnum({
   ClickedCrumb: { page: Schema.String },
-  ClickedNewFolder: {},
   ClickedRename: {},
   UpdatedName: { text: Schema.String },
   SubmittedName: {},
@@ -25,7 +20,7 @@ export const PageTitleMessage = UiSchema.TaggedEnum({
 });
 
 export const PageTitleModel = Schema.Struct({
-  naming: Schema.NullOr(Naming),
+  renaming: Schema.Boolean,
   text: Schema.String,
   /** Set when an empty name was submitted. */
   error: Schema.NullOr(Schema.String),
@@ -35,9 +30,8 @@ export const PageTitleModel = Schema.Struct({
 /**
  * The deck's page, in the casing's bar beside the logo, as a path: Home ›
  * Lights. In Use it is the page the deck shows. In Edit it is the page being
- * edited: a page above it opens it, its name renames it, and beside it a
- * folder (a new page, opened by a key here) is added or the page deleted.
- * The home page stays.
+ * edited: a page above it opens it, its name renames it, and beside it the
+ * page is deleted (the home page stays). Folders are tiles, in the library.
  */
 export const PageTitle = Html.component({
   name: 'PageTitle',
@@ -46,34 +40,30 @@ export const PageTitle = Html.component({
   message: PageTitleMessage,
   reads: { draft: DeckDraft },
 }).make({
-  init: () => ({ naming: null, text: '', error: null, deleting: false }),
+  init: () => ({ renaming: false, text: '', error: null, deleting: false }),
   update: ($, message) => {
     const { draft, page } = $.reads.draft;
     switch (message._tag) {
       case 'ClickedCrumb':
         return $.send(DeckDraft, DeckDraftMessage.OpenedPage({ page: message.page }));
-      case 'ClickedNewFolder':
-        return $.evolve({ naming: Naming.NewFolder(), text: 'New folder', error: null });
       case 'ClickedRename':
         return $.evolve({
-          naming: Naming.Rename(),
+          renaming: true,
           text: draft === null ? '' : (findPage(draft, page)?.name ?? ''),
           error: null,
         });
       case 'UpdatedName':
         return $.evolve({ text: message.text, error: null });
       case 'PressedNameKey':
-        return message.key === 'Escape' ? $.evolve({ naming: null, error: null }) : $.model;
+        return message.key === 'Escape' ? $.evolve({ renaming: false, error: null }) : $.model;
       case 'SubmittedName': {
         const name = $.model.text.trim();
-        const { naming } = $.model;
-        if (naming === null) return $.model;
+        if (!$.model.renaming) return $.model;
         if (name === '') return $.evolve({ error: 'Give it a name' });
-        const done = $.evolve({ naming: null, text: '', error: null });
-        return Naming.match(naming, {
-          NewFolder: () => done.send(DeckDraft, DeckDraftMessage.AddedFolder({ name })),
-          Rename: () => done.send(DeckDraft, DeckDraftMessage.RenamedPage({ page, name })),
-        });
+        return $.evolve({ renaming: false, text: '', error: null }).send(
+          DeckDraft,
+          DeckDraftMessage.RenamedPage({ page, name }),
+        );
       }
       case 'ClickedDelete':
         return $.evolve({ deleting: true });
@@ -118,7 +108,7 @@ export const PageTitle = Html.component({
       .attr('aria-label', 'Current page')
       .children(
         above,
-        !editingNow || model.naming === null
+        !editingNow || !model.renaming
           ? [
               editingNow
                 ? h.button
@@ -131,11 +121,6 @@ export const PageTitle = Html.component({
                     .attr('aria-current', 'page')
                     .children(Icon(h, icon, 14), page.name),
               editingNow &&
-                IconButton(h, 'folder-plus', 'New folder').on(
-                  'click',
-                  PageTitleMessage.ClickedNewFolder(),
-                ),
-              editingNow &&
                 !home &&
                 IconButton(h, 'trash-2', `Delete ${page.name}`).on(
                   'click',
@@ -146,12 +131,7 @@ export const PageTitle = Html.component({
               .class('page-name-form')
               .on('submit', PageTitleMessage.SubmittedName())
               .children(
-                h.label
-                  .class('sr-only')
-                  .attr('for', nameId)
-                  .children(
-                    model.naming._tag === 'NewFolder' ? 'New folder name' : `Rename ${page.name}`,
-                  ),
+                h.label.class('sr-only').attr('for', nameId).children(`Rename ${page.name}`),
                 h.input
                   .class('input', 'input-small')
                   .attrs({
@@ -169,7 +149,7 @@ export const PageTitle = Html.component({
                 h.button
                   .attr('type', 'submit')
                   .class('button', 'button-primary', 'button-small')
-                  .children(model.naming._tag === 'NewFolder' ? 'Add' : 'Rename'),
+                  .children('Rename'),
                 model.error !== null &&
                   h.p.class('field-error').attr('id', `${nameId}-error`).children(model.error),
               ),

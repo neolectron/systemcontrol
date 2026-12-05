@@ -1,4 +1,4 @@
-import { Schema } from 'effect';
+import { Option, Schema } from 'effect';
 import type { Html } from 'effect/ui/html';
 import { AsyncResult } from 'effect/reactivity';
 import type { Snapshot } from '../../../surfaces/DeckBackend.ts';
@@ -12,24 +12,32 @@ export const DeckLight = Schema.Struct({
 });
 export type DeckLight = typeof DeckLight.Type;
 
-/** The light from what the engine says: green connected, red unplugged or unreachable. */
-export const lightOf = (snapshot: AsyncResult.AsyncResult<Snapshot, unknown>): DeckLight =>
-  AsyncResult.match(snapshot, {
-    onInitial: () => ({ state: 'connecting', caption: 'Connecting…', label: 'Connecting…' }),
-    onFailure: () => ({
-      state: 'offline',
-      caption: 'Deck engine offline',
-      label: 'Deck engine offline',
-    }),
-    onSuccess: ({ value: { status, layout } }) =>
-      status._tag === 'Connected'
-        ? { state: 'connected', caption: '', label: `${layout.model}: connected` }
-        : {
-            state: 'unplugged',
-            caption: 'Unplugged',
-            label: `${layout.model}: unplugged (${status.reason})`,
-          },
-  });
+/**
+ * The light from what the engine says: green connected, red unplugged or
+ * away. `link` says whether the engine answers now; while it is away the
+ * Studio keeps the last deck it saw, so the light is what tells.
+ */
+export const lightOf = (
+  snapshot: AsyncResult.AsyncResult<Snapshot, unknown>,
+  link: AsyncResult.AsyncResult<boolean, unknown>,
+): DeckLight => {
+  const up = Option.getOrUndefined(AsyncResult.value(link));
+  const value = Option.getOrUndefined(AsyncResult.value(snapshot));
+  if (up === false)
+    return value === undefined
+      ? { state: 'offline', caption: 'Engine offline', label: 'Deck engine offline' }
+      : { state: 'offline', caption: 'Reconnecting…', label: 'Deck engine away: reconnecting…' };
+  if (value === undefined)
+    return { state: 'connecting', caption: 'Connecting…', label: 'Connecting…' };
+  const { status, layout } = value;
+  return status._tag === 'Connected'
+    ? { state: 'connected', caption: '', label: `${layout.model}: connected` }
+    : {
+        state: 'unplugged',
+        caption: 'Unplugged',
+        label: `${layout.model}: unplugged (${status.reason})`,
+      };
+};
 
 /** Elgato's mark, Simple Icons (CC0). */
 const mark =

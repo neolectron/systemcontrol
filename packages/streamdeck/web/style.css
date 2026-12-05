@@ -796,9 +796,9 @@ textarea.input {
   --surface: #1b1c20;
 }
 .casing-logo {
+  position: relative;
   display: flex;
   align-items: center;
-  gap: 6px;
   flex-shrink: 0;
   color: #b29970;
 }
@@ -815,10 +815,18 @@ textarea.input {
   color: #ed6b67;
   filter: drop-shadow(0 0 5px rgb(237 107 103 / 45%));
 }
+/* Under the logo, small, out of the bar's flow so the page name never moves. */
 .casing-logo-caption {
-  font-size: 12px;
-  font-weight: 600;
+  position: absolute;
+  top: calc(100% + 1px);
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 9px;
+  font-weight: 500;
+  line-height: 1;
+  letter-spacing: 0.02em;
   white-space: nowrap;
+  opacity: 0.85;
 }
 .page-title {
   flex: 1;

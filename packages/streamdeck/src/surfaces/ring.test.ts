@@ -1,5 +1,5 @@
 import { assert, it } from '@effect/vitest';
-import { levelColor } from './FaceView.ts';
+import { levelColor, levelTextColor, loadColor } from './FaceView.ts';
 
 const rgb = (color: string) => (color.match(/\d+/g) ?? []).map(Number);
 
@@ -16,4 +16,12 @@ it('the ring is one gradient: quiet green to full green early, then warming up t
   assert.isAbove(g1 ?? 0, 225);
   assert.deepStrictEqual(rgb(levelColor(1, mark)), [255, 55, 55]);
   assert.isBelow(r0 ?? 0, 56);
+});
+
+it('a level’s number runs white, green, then yellow to red; a load fills green, then yellow and red', () => {
+  assert.deepStrictEqual(rgb(levelTextColor(0, 0.5)), [242, 243, 245]);
+  assert.deepStrictEqual(rgb(levelTextColor(0.5, 0.5)), [56, 229, 30]);
+  assert.deepStrictEqual(rgb(levelTextColor(1, 0.5)), [255, 55, 55]);
+  assert.deepStrictEqual(rgb(loadColor(0.6)), [56, 229, 30]);
+  assert.deepStrictEqual(rgb(loadColor(1)), [255, 55, 55]);
 });

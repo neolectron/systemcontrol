@@ -368,17 +368,17 @@ it.live(
           () => Effect.runSync(state.profile.get.pipe(Effect.orDie)).pages[0]?.strip === undefined,
         );
 
-        // ── A folder, opened from the device; the browser follows.
-        yield* play.click(HtmlLocator.role('gridcell', { name: 'Key 4, empty' }));
-        yield* play.click(HtmlLocator.role('button', { name: /New folder/ }));
-        yield* play.type(HtmlLocator.role('textbox', { name: 'New folder name' }), 'Lights');
-        yield* play.click(HtmlLocator.role('button', { name: 'Add' }));
+        // ── A folder, from Organization's tile, opened from the device; the browser follows.
+        yield* play.drop(HtmlLocator.role('gridcell', { name: 'Key 4, empty' }), {
+          data: { 'application/x-deck-preset': 'organization.folder' },
+        });
         yield* save;
-        yield* until('the folder is saved', () =>
-          Effect.runSync(state.profile.get.pipe(Effect.orDie)).pages.some(
-            (page) => page.id === 'lights',
-          ),
-        );
+        const folderPage = () =>
+          Effect.runSync(state.profile.get.pipe(Effect.orDie)).pages.find((page) =>
+            page.name.startsWith('Folder'),
+          );
+        yield* until('the folder is saved', () => folderPage() !== undefined);
+        const folder = folderPage() ?? { id: '', name: '' };
 
         yield* play.click(HtmlLocator.role('button', { name: 'Save' }));
         yield* see(
@@ -401,14 +401,14 @@ it.live(
         yield* mock.input({ _tag: 'KeyUp', key: 3 });
         yield* until(
           'the deck opened the folder',
-          () => Effect.runSync(state.navigation.get.pipe(Effect.orDie)).stack.at(-1) === 'lights',
+          () => Effect.runSync(state.navigation.get.pipe(Effect.orDie)).stack.at(-1) === folder.id,
         );
-        yield* see('the browser deck shows the folder', Locator.attr('data-page', 'lights'));
+        yield* see('the browser deck shows the folder', Locator.attr('data-page', folder.id));
         yield* see(
           'the casing bar names the folder',
           Locator.inside(
             HtmlLocator.role('navigation', { name: 'Current page' }),
-            Locator.text('Lights'),
+            Locator.text(folder.name),
           ),
         );
 

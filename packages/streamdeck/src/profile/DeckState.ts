@@ -1,11 +1,14 @@
 import { Store, type Document, type StoreError } from '@systemcontrol/core/store/Store.ts';
 import { Context, Effect, Layer, Schema, SubscriptionRef } from 'effect';
-import { Navigation, Profile, empty } from './Profile.ts';
+import { Navigation, Profile, empty, topPages } from './Profile.ts';
 
 export const Move = Schema.Union([
   Schema.TaggedStruct('Open', { page: Schema.String }),
   Schema.TaggedStruct('Back', {}),
   Schema.TaggedStruct('Home', {}),
+  /** To the next or previous top page (not a folder), round. */
+  Schema.TaggedStruct('Next', {}),
+  Schema.TaggedStruct('Previous', {}),
 ]);
 export type Move = typeof Move.Type;
 
@@ -18,6 +21,17 @@ export const move = (profile: Profile, navigation: Navigation, to: Move): Naviga
       return { stack: [] };
     case 'Back':
       return { stack: navigation.stack.slice(0, -1) };
+    case 'Next':
+    case 'Previous': {
+      const to_ = to._tag;
+      const tops = topPages(profile);
+      const at = Math.max(
+        0,
+        tops.findIndex((page) => page.id === (navigation.stack[0] ?? profile.home)),
+      );
+      const next = tops[(at + (to_ === 'Next' ? 1 : tops.length - 1)) % Math.max(1, tops.length)];
+      return next === undefined || next.id === profile.home ? { stack: [] } : { stack: [next.id] };
+    }
     case 'Open':
       return to.page === profile.home
         ? { stack: [] }

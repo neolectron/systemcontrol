@@ -103,10 +103,10 @@ const boost: ReadonlyArray<Rgb> = [green, [255, 220, 40], [255, 145, 30], [255, 
  * quiet green up to full green, eased so most of the way is green, then past
  * the `mark` through yellow and orange to red.
  */
-export const levelColor = (fraction: number, mark: number): string => {
+export const levelColor = (fraction: number, mark: number, from: Rgb = low): string => {
   const rgb =
     fraction <= mark
-      ? mix(low, green, 1 - (1 - Math.min(1, fraction / Math.max(mark, 1e-6))) ** 3)
+      ? mix(from, green, 1 - (1 - Math.min(1, fraction / Math.max(mark, 1e-6))) ** 3)
       : (() => {
           const at = ((fraction - mark) / Math.max(1 - mark, 1e-6)) * (boost.length - 1);
           const i = Math.min(boost.length - 2, Math.floor(at));
@@ -114,6 +114,13 @@ export const levelColor = (fraction: number, mark: number): string => {
         })();
   return `rgb(${rgb.map(Math.round).join(',')})`;
 };
+
+/** A level's number in the same gradient, from white: white, green, then yellow to red. */
+export const levelTextColor = (fraction: number, mark: number) =>
+  levelColor(fraction, mark, [242, 243, 245]);
+
+/** A load's fill: green while there is room, yellow then red as it nears full. */
+export const loadColor = (fraction: number) => levelColor(fraction, 0.6);
 
 /** The ring sweeps 270°, open at the bottom. */
 const start = 135;
@@ -301,7 +308,10 @@ export const faceView = <M>(h: Html.H<M>, look: Look, size: Size) => {
     .children(
       // Behind everything else: the level rising from the bottom.
       face.fill !== undefined &&
-        h.div.class('deck-face-fill').attr('style', `--fill:${face.fill}`).children(),
+        h.div
+          .class('deck-face-fill')
+          .attr('style', `--fill:${face.fill};--level:${loadColor(face.fill)}`)
+          .children(),
       art &&
         face.icon !== undefined &&
         // A discreet badge, so the artwork stays visible.
@@ -318,7 +328,10 @@ export const faceView = <M>(h: Html.H<M>, look: Look, size: Size) => {
                   look.reveal === true && value !== undefined
                     ? h.span
                         .class('deck-face-ring-value')
-                        .attr('style', vars({ size: ringValue === false ? 0 : ringValue }))
+                        .attr(
+                          'style',
+                          `${vars({ size: ringValue === false ? 0 : ringValue })};--level:${levelTextColor(gauge.value, gauge.mark ?? 1)}`,
+                        )
                         .children(value)
                     : picture(Math.round(ringSize * 0.46)),
                 ),
