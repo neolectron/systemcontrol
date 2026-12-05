@@ -2,7 +2,7 @@ import { NodeHttpServer, NodeServices, NodeSocket } from '@effect/platform-node'
 import { assert, it } from '@effect/vitest';
 import { Registry } from '@systemcontrol/core/registry/Registry.ts';
 import { Store } from '@systemcontrol/core/store/Store.ts';
-import { ConfigProvider, Context, Effect, Layer, Stream } from 'effect';
+import { ConfigProvider, Context, Effect, FileSystem, Layer, Stream } from 'effect';
 import {
   FetchHttpClient,
   HttpBody,
@@ -116,4 +116,31 @@ it.live('the Studio’s telemetry is relayed to the engine’s collector, or dro
     assert.strictEqual(yield* post(relaying), 200);
     assert.deepStrictEqual(received, ['{"resourceSpans":[]}']);
   }).pipe(Effect.scoped),
+);
+
+it.live('the built Studio is never stored by the browser, so a new build shows on reload', () =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const web = yield* fs.makeTempDirectoryScoped();
+    yield* fs.writeFileString(`${web}/index.html`, '<!doctype html><title>Studio</title>');
+    const engine = Engine.layer({ scan: '10 millis' }).pipe(
+      Layer.provideMerge(Registry.layer),
+      Layer.provide([Mock.make().layer, Store.layerMemory, NodeServices.layer]),
+    );
+    const context = yield* Layer.build(
+      Server.layer({ port: 0, web }).pipe(
+        Layer.provide(FetchHttpClient.layer),
+        Layer.provide(engine),
+        Layer.provideMerge(NodeHttpServer.layer(createServer, { port: 0, host: '127.0.0.1' })),
+        Layer.provide(NodeServices.layer),
+      ),
+    );
+    const { address } = Context.get(context, HttpServer.HttpServer);
+    const port = 'port' in address ? address.port : 0;
+    const response = yield* HttpClient.get(`http://127.0.0.1:${port}/`).pipe(
+      Effect.provide(FetchHttpClient.layer),
+    );
+    assert.strictEqual(response.status, 200);
+    assert.strictEqual(response.headers['cache-control'], 'no-store');
+  }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );

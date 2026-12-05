@@ -75,5 +75,14 @@ export const layer = (options: { readonly port: number; readonly web: string | u
   HttpRouter.serve(
     options.web === undefined
       ? routes(options)
-      : Layer.mergeAll(routes(options), HttpStaticServer.layer({ root: options.web, spa: true })),
+      : Layer.mergeAll(
+          routes(options),
+          HttpStaticServer.layer({
+            root: options.web,
+            spa: true,
+            // Nix dates every file 1970, so a browser would keep an old build for
+            // years, or revalidate a same-size index.html as unchanged: never store.
+            cacheControl: 'no-store',
+          }),
+        ),
   );
