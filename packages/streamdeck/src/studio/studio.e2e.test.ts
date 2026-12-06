@@ -192,7 +192,7 @@ it.live(
         );
         yield* see(
           'dial 0 shows the brightness face',
-          Locator.inside(surface('dial:0'), Locator.text('70 %')),
+          Locator.inside(surface('screen:0:1'), Locator.text('70 %')),
         );
 
         // A click is a press: the action runs, the device and the browser both redraw.

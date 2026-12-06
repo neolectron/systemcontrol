@@ -107,6 +107,12 @@ export const Page = Schema.Struct({
    * dial set here overrides it at that index.
    */
   strip: Schema.optional(PresetRef),
+  /**
+   * The touch screen laid out live: a source whose value is a `Strip.Screen`,
+   * set by a strip app that lays the screen out itself. Without it, the
+   * screen is a segment per dial, each showing its dial.
+   */
+  screen: Schema.optional(Show),
 });
 export type Page = typeof Page.Type;
 

@@ -28,9 +28,10 @@ export const resolveProfile = (profile: Profile, deck: Deck) =>
         ),
         Object.fromEntries,
       );
+    // The strip app: its dials under the page's own, and the screen it lays out, if it does.
     const strip = (page: Page) =>
       page.strip === undefined
-        ? Effect.succeed(page.dials)
+        ? Effect.succeed({ dials: page.dials, screen: undefined })
         : registry.preset(page.strip.id, page.strip.config, deck).pipe(
             Effect.catch((error) =>
               Effect.succeed<Resolved>({
@@ -39,15 +40,21 @@ export const resolveProfile = (profile: Profile, deck: Deck) =>
                 message: error.message,
               }),
             ),
-            Effect.map((resolved) => stripDials(resolved, page.dials)),
+            Effect.map((resolved) => ({
+              dials: stripDials(resolved, page.dials),
+              screen: resolved._tag === 'Ready' ? resolved.screen : undefined,
+            })),
           );
     const pages = yield* Effect.forEach(profile.pages, (page) =>
-      Effect.map(
-        Effect.all({ keys: record(page.keys), dials: Effect.flatMap(strip(page), record) }),
-        ({ keys, dials }): Page => {
-          const { strip: _, ...rest } = page;
-          return { ...rest, keys, dials };
-        },
+      Effect.flatMap(strip(page), (app) =>
+        Effect.map(
+          Effect.all({ keys: record(page.keys), dials: record(app.dials) }),
+          ({ keys, dials }): Page => {
+            const { strip: _, ...rest } = page;
+            const screen = page.screen ?? app.screen;
+            return { ...rest, keys, dials, ...(screen === undefined ? {} : { screen }) };
+          },
+        ),
       ),
     );
     return { ...profile, pages };

@@ -3,7 +3,8 @@ import {
   type Live,
   Registry,
 } from '@systemcontrol/core/registry/Registry.ts';
-import { Effect, Layer, Stream, SubscriptionRef } from 'effect';
+import { Screen } from '@systemcontrol/core/contract/Strip.ts';
+import { Effect, Layer, Schema, Stream, SubscriptionRef } from 'effect';
 import { BackendError, DeckBackend } from '../surfaces/DeckBackend.ts';
 import { DeckState } from '../profile/DeckState.ts';
 import { Deck } from '../device/Deck.ts';
@@ -60,6 +61,21 @@ export const layer = Layer.effect(
       ),
       face: (operation, input) => unavailable(registry.face(operation, input)),
       panel: (operation, input) => unavailable(registry.panel(operation, input)),
+      screen: (operation, input) =>
+        unavailable(
+          registry.watch(operation, input).pipe(
+            Stream.mapEffect((live): Effect.Effect<Live<Screen>> =>
+              live._tag === 'Ready'
+                ? Schema.decodeUnknownEffect(Screen)(live.value).pipe(
+                    Effect.map((value) => ({ _tag: 'Ready' as const, value })),
+                    Effect.catch((error) =>
+                      Effect.succeed({ _tag: 'Unavailable' as const, message: error.message }),
+                    ),
+                  )
+                : Effect.succeed(live),
+            ),
+          ),
+        ),
       textWidths: (lines) =>
         raster
           .measure(lines)

@@ -1,74 +1,94 @@
-import { Effect, Option, Schema } from 'effect';
+import { Effect, Option, Schema, Stream } from 'effect';
 import { AsyncResult } from 'effect/reactivity';
-import { Command, UiSchema } from 'effect/ui';
+import { Command, Subscription, UiSchema } from 'effect/ui';
 import { Html } from 'effect/ui/html';
 import { pluginOf } from './Surface.ts';
 import { panelView } from './PanelView.ts';
 import { DeckBackend } from './DeckBackend.ts';
-import { OpenPanel } from '../profile/DeckState.ts';
 import { PanelView, TileFace } from './Queries.ts';
-import { Show } from '../profile/Profile.ts';
+import { Binding, Show } from '../profile/Profile.ts';
 
 export const PanelMessage = UiSchema.TaggedEnum({
   TappedPanel: {},
-  ClosedPanel: {},
+  Ran: {},
+  ElapsedFlash: {},
 });
 
-/** A tap anywhere on a panel closes it. */
-export class ClosePanel extends Command.Service<ClosePanel>()('deck/ClosePanel', {
+/** What a tap on the panel runs. */
+export class TapPanel extends Command.Service<TapPanel>()('deck/TapPanel', {
+  args: { binding: Binding },
   success: PanelMessage,
 }) {
   static readonly layer = this.toLayer(
     Effect.gen(function* () {
       const backend = yield* DeckBackend;
-      return () =>
+      return ({ binding }) =>
         backend
-          .invoke('deck.hide-panel', {})
-          .pipe(Effect.ignore, Effect.as(PanelMessage.ClosedPanel()));
+          .invoke(binding.action, binding.input)
+          .pipe(Effect.ignore, Effect.as(PanelMessage.Ran()));
     }),
   );
 }
 
+/** The deck's own panel closes on a tap. */
+export const closePanel: Binding = { action: 'deck.hide-panel', input: {} };
+
 /**
- * A panel open on the touch screen, across the segments it covers: an
- * operation's detailed view, live. The device draws it as one surface.
+ * An operation's detailed view, live, across segments `from` to
+ * `from + span - 1` of the touch screen: a panel the deck opened, or a region
+ * a strip app laid out. The device draws it as one surface.
  */
 export const DeckPanel = Html.component({
   name: 'DeckPanel',
   props: Schema.Struct({
-    panel: OpenPanel,
+    from: Schema.Int,
+    span: Schema.Int,
+    show: Show,
+    /** What a tap runs. */
+    tap: Schema.optional(Binding),
     width: Schema.Int,
     height: Schema.Int,
     /** What a knob turning under the panel shows, such as the volume it changes. */
     turning: Schema.optional(Show),
   }),
-  model: Schema.Null,
+  model: Schema.Struct({ lit: Schema.Boolean, flashes: Schema.Int }),
   message: PanelMessage,
   queries: {
     view: {
       query: PanelView,
-      args: ({ props }) => ({ operation: props.panel.operation, input: props.panel.input }),
+      args: ({ props }) => ({ operation: props.show.operation, input: props.show.input }),
     },
     turning: { query: TileFace, args: ({ props }) => props.turning },
   },
 }).make({
-  init: () => null,
+  init: () => ({ lit: false, flashes: 0 }),
   update: {
-    TappedPanel: ($) => $.run(ClosePanel.make()),
-    ClosedPanel: ($) => $.model,
+    TappedPanel: ($) => {
+      const lit = $.evolve({ lit: true, flashes: (n) => n + 1 });
+      return $.props.tap === undefined ? lit : lit.run(TapPanel.make({ binding: $.props.tap }));
+    },
+    Ran: ($) => $.model,
+    ElapsedFlash: ($) => $.evolve({ lit: false }),
   },
-  view: (h) => {
-    const { panel, width, height } = h.props;
+  subscriptions: ({ model }) => [
+    model.lit &&
+      Subscription.make('flash', model.flashes, () =>
+        Stream.fromEffect(Effect.as(Effect.sleep('250 millis'), PanelMessage.ElapsedFlash())),
+      ),
+  ],
+  view: (h, model) => {
+    const { from, span, show, width, height } = h.props;
     const size = { width, height };
     const live = Option.getOrUndefined(AsyncResult.value(h.queries.turning));
     const turning =
       h.props.turning !== undefined && live?._tag === 'Ready' ? live.value : undefined;
     return h.div
       .attrs({
-        'data-surface': `panel:${panel.from}:${panel.span}`,
-        ...pluginOf(panel.operation),
+        'data-surface': `screen:${from}:${span}`,
+        ...pluginOf(show.operation),
         role: 'button',
         'aria-label': 'Panel: tap to close',
+        ...(model.lit ? { 'data-input': '' } : {}),
       })
       .on('pointerup', PanelMessage.TappedPanel())
       .children(

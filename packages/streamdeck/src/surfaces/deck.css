@@ -31,31 +31,31 @@
 /* ── The touch screen ───────────────────────────────────────────────── */
 
 /*
- * By default a segment is plain and fills its slot, as on the official deck.
- * The plugin whose strip app fills the dials styles them its own way (the
- * audio mixer's rounded segments are in the audio plugin).
+ * The screen is a row of regions (`screen:<from>:<span>`): a face, plain and
+ * filling its slot as on the official deck, or a panel. A strip app styles
+ * its regions its own way (the audio mixer's rounded segments are in the
+ * audio plugin).
  */
-[data-surface^='dial'],
-[data-surface^='panel'] {
+[data-surface^='screen'] {
   display: flex;
   background-color: var(--strip);
 }
-[data-surface^='dial'] > .deck-face {
+[data-surface^='screen'] > .deck-face {
   background-color: var(--strip);
 }
-[data-surface^='dial'] > .deck-face[data-activity='pressed'] {
+[data-surface^='screen'] > .deck-face[data-activity='pressed'] {
   background-color: var(--key);
 }
-/* A segment given a background of its own takes it, like a key. */
-[data-surface^='dial'] > .deck-face[data-background] {
+/* A region given a background of its own takes it, like a key. */
+[data-surface^='screen'] > .deck-face[data-background] {
   background-color: var(--key);
 }
-/* An empty segment is only the glass, pressed or not, whatever the strip's app. */
-[data-surface^='dial'] > .deck-face[data-vacant] {
+/* An empty region is only the glass, pressed or not, whatever the strip's app. */
+[data-surface^='screen'] > .deck-face[data-vacant] {
   background-color: var(--strip);
 }
-/* A panel lies over several segments: a rounded card, full height. */
-[data-surface^='panel'] > .deck-panel {
+/* A panel: a rounded card, full height. */
+[data-surface^='screen'] > .deck-panel {
   width: calc(var(--w) - 4px);
   margin: 0 2px;
   border-radius: var(--panel-radius);
@@ -465,7 +465,7 @@
   --input: #7ee07a;
 }
 .deck [data-surface^='key'][data-input] > *,
-.deck [data-surface^='dial'][data-input] > * {
+.deck [data-surface^='screen'][data-input] > * {
   /* In deck pixels: the Studio draws the deck at about half size, so this is ~3.5px on screen. */
   outline: 7px solid var(--input);
   outline-offset: -7px;

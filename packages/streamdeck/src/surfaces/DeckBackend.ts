@@ -1,4 +1,5 @@
 import { Face, Panel } from '@systemcontrol/core/contract/Face.ts';
+import { Screen } from '@systemcontrol/core/contract/Strip.ts';
 import { InvocationError, Live } from '@systemcontrol/core/registry/Registry.ts';
 import { Context, Effect, Schema, Stream } from 'effect';
 import { Status } from '../device/Deck.ts';
@@ -19,6 +20,7 @@ export type Snapshot = typeof Snapshot.Type;
 
 export const LiveFace = Live(Face);
 export const LivePanel = Live(Panel);
+export const LiveScreen = Live(Screen);
 
 /** A broken link to the engine, as the browser sees a dropped websocket. */
 export class BackendError extends Schema.TaggedError<BackendError>()('BackendError', {
@@ -46,6 +48,11 @@ export class DeckBackend extends Context.Service<
       operation: string,
       input: Schema.Json,
     ) => Stream.Stream<Live<Panel>, BackendError>;
+    /** A strip app's screen layout: a source whose value is a `Strip.Screen`. */
+    readonly screen: (
+      operation: string,
+      input: Schema.Json,
+    ) => Stream.Stream<Live<Screen>, BackendError>;
     /** How wide lines are when drawn with the deck's fonts: the device's renderer measures. */
     readonly textWidths: (
       lines: ReadonlyArray<TextLine>,

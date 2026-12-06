@@ -92,7 +92,7 @@ const player = Player.toLayer(
   }),
 );
 
-it.effect('audio slots keep the mixer order: stable slots, new apps appended, players last', () =>
+it.effect('audio slots keep the mixer order: stable slots, new apps appended', () =>
   Effect.scoped(
     Effect.gen(function* () {
       const fake = audio([
@@ -120,14 +120,14 @@ it.effect('audio slots keep the mixer order: stable slots, new apps appended, pl
         input(4, 'Alacritty', [6554]),
       ]);
       yield* TestClock.adjust('500 millis');
-      assert.deepStrictEqual(yield* keys, ['discord', 'alacritty', 'spotify']);
-      yield* registry.invoke('audio.adjust-volume', { target: 'slot:1', delta: 10 });
-      const [slot] = yield* first(registry.watch('audio.volume', { target: 'slot:1' }));
+      assert.deepStrictEqual(yield* keys, ['discord', 'spotify', 'alacritty']);
+      yield* registry.invoke('audio.adjust-volume', { target: 'slot:2', delta: 10 });
+      const [slot] = yield* first(registry.watch('audio.volume', { target: 'slot:2' }));
       assert.ok(slot?._tag === 'Ready');
       assert.closeTo((slot.value as { volume: number }).volume, 20, 0.01);
-      yield* registry.invoke('audio.toggle-mute', { target: 'slot:2' });
+      yield* registry.invoke('audio.toggle-mute', { target: 'slot:1' });
       assert.deepStrictEqual(fake.commands.at(-1), ['set-sink-input-mute', '1', '1']);
-      const [muted] = yield* first(registry.face('audio.toggle-mute', { target: 'slot:2' }));
+      const [muted] = yield* first(registry.face('audio.toggle-mute', { target: 'slot:1' }));
       assert.ok(muted?._tag === 'Ready');
       assert.deepStrictEqual(
         [muted.value.title, muted.value.value, muted.value.tone],
@@ -237,4 +237,130 @@ it.effect('a slot shows what its app plays as a meter, and a muted one doesn’t
       assert.notDeepInclude(listened, { _tag: 'Streams', indexes: [2] });
     }),
   ),
+);
+
+it('an expanded app takes the last slot, the others keep theirs before it', () => {
+  const keys = ['discord', 'spotify', 'firefox'];
+  assert.deepStrictEqual(AudioPlugin.arrange(keys, null), keys);
+  assert.deepStrictEqual(AudioPlugin.arrange(keys, { key: 'spotify', slots: 5 }), [
+    'discord',
+    'firefox',
+    undefined,
+    undefined,
+    'spotify',
+  ]);
+  // More apps than slots: the expanded one keeps the last, the others what fits.
+  assert.deepStrictEqual(
+    AudioPlugin.arrange(['a', 'b', 'c', 'spotify', 'd'], { key: 'spotify', slots: 3 }),
+    ['a', 'b', 'spotify'],
+  );
+  // An expanded app that stopped playing changes nothing.
+  assert.deepStrictEqual(AudioPlugin.arrange(keys, { key: 'gone', slots: 5 }), keys);
+});
+
+it.effect(
+  'the mixer lays out its screen: an expanded player covers the free slots, never an app',
+  () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const fake = audio([
+          input(1, 'Spotify', [13107]),
+          input(2, 'Firefox', [32768]),
+          input(3, 'Discord', [65536]),
+        ]);
+        const registry = yield* registryOf(
+          Layer.mergeAll(
+            AudioPlugin.layer.pipe(
+              Layer.provide([fake.layer, icons, Store.layerMemory, AudioMeter.none]),
+            ),
+            player,
+          ),
+        );
+        type Shown = { readonly input: { readonly target?: string } };
+        type Region = {
+          readonly span: number;
+          readonly show?: Shown;
+          readonly panel?: { readonly operation: string };
+          readonly touch?: { readonly action: string };
+        };
+        /** Each region as `<span> <what it shows> <what a tap runs>`. */
+        const screen = Effect.map(
+          first(registry.watch('audio.mixer-screen', { slots: 5 })),
+          ([live]) =>
+            live?._tag === 'Ready'
+              ? (live.value as ReadonlyArray<Region>).map(
+                  (region) =>
+                    `${region.span} ${region.panel?.operation ?? region.show?.input.target} ${region.touch?.action ?? '-'}`,
+                )
+              : [],
+        );
+        const title = (target: string) =>
+          Effect.map(first(registry.face('audio.volume', { target })), ([face]) =>
+            face?._tag === 'Ready' ? (face.value.title ?? '') : '',
+          );
+
+        // A slot per app, Spotify's tap expands it; the empty ones run nothing.
+        assert.deepStrictEqual(yield* screen, [
+          '1 slot:0 audio.toggle-mute',
+          '1 slot:1 audio.toggle-mute',
+          '1 slot:2 audio.expand',
+          '1 slot:3 -',
+          '1 slot:4 -',
+          '1 master audio.toggle-mute',
+        ]);
+        yield* registry.invoke('audio.expand', { target: 'slot:2', slots: 5 });
+        // Spotify goes to the last slot, next to the master, its panel over every free slot.
+        assert.deepStrictEqual(yield* screen, [
+          '1 slot:0 audio.toggle-mute',
+          '1 slot:1 audio.toggle-mute',
+          '3 player.track audio.collapse',
+          '1 master audio.toggle-mute',
+        ]);
+        // Its knob follows: the last slot is Spotify, its old one is free.
+        assert.strictEqual(yield* title('slot:4'), 'Spotify');
+        assert.strictEqual(yield* title('slot:2'), 'No app');
+
+        // An app that starts playing takes a slot: the panel shrinks, it never covers it.
+        fake.set([
+          input(1, 'Spotify', [13107]),
+          input(2, 'Firefox', [32768]),
+          input(3, 'Discord', [65536]),
+          input(4, 'Alacritty', [6554]),
+        ]);
+        yield* TestClock.adjust('500 millis');
+        assert.deepStrictEqual(yield* screen, [
+          '1 slot:0 audio.toggle-mute',
+          '1 slot:1 audio.toggle-mute',
+          '1 slot:2 audio.toggle-mute',
+          '2 player.track audio.collapse',
+          '1 master audio.toggle-mute',
+        ]);
+        assert.strictEqual(yield* title('slot:2'), 'Alacritty');
+
+        // Only what another plugin shows in full expands.
+        const refused = yield* Effect.flip(
+          registry.invoke('audio.expand', { target: 'slot:0', slots: 5 }),
+        );
+        assert.strictEqual((refused.error as { _tag: string })._tag, 'AudioError');
+
+        // A tap on the panel collapses it: the mixer order is back.
+        yield* registry.invoke('audio.collapse', {});
+        assert.deepStrictEqual((yield* screen).length, 6);
+        assert.strictEqual(yield* title('slot:2'), 'Spotify');
+
+        // Expanded again, it ends when Spotify stops playing.
+        yield* registry.invoke('audio.expand', { target: 'slot:2', slots: 5 });
+        assert.strictEqual(yield* title('slot:4'), 'Spotify');
+        fake.set([input(2, 'Firefox', [32768]), input(3, 'Discord', [65536])]);
+        yield* TestClock.adjust('500 millis');
+        assert.deepStrictEqual(yield* screen, [
+          '1 slot:0 audio.toggle-mute',
+          '1 slot:1 audio.toggle-mute',
+          '1 slot:2 -',
+          '1 slot:3 -',
+          '1 slot:4 -',
+          '1 master audio.toggle-mute',
+        ]);
+      }),
+    ),
 );

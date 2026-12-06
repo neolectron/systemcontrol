@@ -76,3 +76,23 @@ it.effect('a strip preset gives one binding set per dial of the deck it lands on
     );
   }).pipe(Effect.provideService(ConfigProvider.ConfigProvider, ConfigProvider.fromUnknown({}))),
 );
+
+it.effect('a strip preset may lay the screen out itself, as a live source of its plugin', () =>
+  Effect.gen(function* () {
+    assert.isUndefined(
+      ((yield* Preset.resolve(mixer, {}, { dials: 6 })) as { screen?: unknown }).screen,
+    );
+    const app = Preset.make('mix.app', {
+      title: 'Mixer app',
+      description: 'Lays its screen out.',
+      surface: 'strip',
+      tile: () => [],
+      screen: (_, { dials }) => ({ operation: 'mix.screen', input: { slots: dials - 1 } }),
+    });
+    const six = yield* Preset.resolve(app, {}, { dials: 6 });
+    assert.deepStrictEqual(six._tag === 'Ready' && six.screen, {
+      operation: 'mix.screen',
+      input: { slots: 5 },
+    });
+  }).pipe(Effect.provideService(ConfigProvider.ConfigProvider, ConfigProvider.fromUnknown({}))),
+);

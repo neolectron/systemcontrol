@@ -5,6 +5,7 @@ import * as Plugin from '@systemcontrol/core/contract/Plugin.ts';
 import * as Preset from '@systemcontrol/core/contract/Preset.ts';
 import { Registry } from '@systemcontrol/core/registry/Registry.ts';
 import * as Source from '@systemcontrol/core/contract/Source.ts';
+import { Screen } from '@systemcontrol/core/contract/Strip.ts';
 import { Store } from '@systemcontrol/core/store/Store.ts';
 import {
   Context,
@@ -58,6 +59,12 @@ const Empty = Source.make('demo.empty', {
   value: Schema.Null,
   present: () => ({ title: 'No app', vacant: true }),
 });
+/** A strip app's screen, as the test lays it out. */
+const AppScreen = Source.make('demo.screen', {
+  title: 'Screen',
+  description: 'The demo app’s screen.',
+  value: Screen,
+});
 const Demo = Plugin.make('demo', {
   title: 'Demo',
   description: 'A lamp to toggle.',
@@ -76,7 +83,7 @@ const Demo = Plugin.make('demo', {
       input: Schema.Struct({ gesture: Schema.String, delta: Schema.optional(Schema.Int) }),
     }),
   ],
-  sources: [Lamp, Level, Empty],
+  sources: [Lamp, Level, Empty, AppScreen],
   presets: [
     Preset.make('demo.lamp-key', {
       title: 'Lamp switch',
@@ -111,6 +118,18 @@ const Demo = Plugin.make('demo', {
         { show: { operation: 'demo.level', input: {} } },
       ],
     }),
+    // An app that lays the screen out itself; its knobs note their turns.
+    Preset.make('demo.app', {
+      title: 'App',
+      description: 'Lays the screen out its own way.',
+      surface: 'strip',
+      tile: (_, { dials }) =>
+        Array.from({ length: dials }, (__, index) => ({
+          turn: note(`turn ${index}`),
+          show: { operation: 'demo.level', input: {} },
+        })),
+      screen: () => ({ operation: 'demo.screen', input: {} }),
+    }),
     Preset.make('demo.noted', {
       title: 'Note',
       description: 'Notes a word on tap.',
@@ -125,6 +144,7 @@ const demo = Effect.gen(function* () {
   const lamp = yield* SubscriptionRef.make(false);
   const toggles = yield* Ref.make(0);
   const notes = yield* Ref.make<ReadonlyArray<string>>([]);
+  const screen = yield* SubscriptionRef.make<Screen>([]);
   const layer = Demo.toLayer(
     Effect.succeed({
       'demo.toggle': () =>
@@ -136,9 +156,10 @@ const demo = Effect.gen(function* () {
       'demo.lamp': () => SubscriptionRef.changes(lamp),
       'demo.level': () => Stream.succeed(40),
       'demo.empty': () => Stream.succeed(null),
+      'demo.screen': () => SubscriptionRef.changes(screen),
     }),
   );
-  return { layer, toggles, notes };
+  return { layer, toggles, notes, screen };
 });
 
 const click = {
@@ -462,6 +483,7 @@ const mirrorOf = (painter: Painter['Service']) =>
       node === undefined ? '' : typeof node === 'string' ? node : node.children.map(text).join('');
     return {
       surface: (name: string) => Effect.map(Ref.get(surfaces), (all) => all[name]),
+      names: Effect.map(Ref.get(surfaces), Object.keys),
       elements,
       text,
     };
@@ -620,10 +642,10 @@ it.live('the Studio outlines every input as it comes: empty keys, taps and turns
     yield* until('empty key 5 is plain again', 'key:5', false);
 
     // A tap on an empty screen segment is over at once: it flashes, then goes.
-    yield* until('screen 2 is drawn', 'dial:2', false);
+    yield* until('screen 2 is drawn', 'screen:2:1', false);
     yield* mock.input({ _tag: 'TouchTap', position: { x: 2 * 200 + 100, y: 50 }, hold: false });
-    yield* until('screen 2 flashes', 'dial:2', true);
-    yield* until('screen 2 is plain again', 'dial:2', false);
+    yield* until('screen 2 flashes', 'screen:2:1', true);
+    yield* until('screen 2 is plain again', 'screen:2:1', false);
 
     // A turn of a knob with nothing bound flashes the knob; a press holds it.
     yield* until('knob 2 is drawn', 'knob:2', false);
@@ -772,7 +794,7 @@ it.live('a strip preset fills every dial of its page; a dial set on the page ove
     yield* state.save(strip({}));
     yield* eventually(
       'the unconfigured strip asks to be set up',
-      Effect.map(text('dial:0'), (t) => (t.includes('Set up') ? true : undefined)),
+      Effect.map(text('screen:0:1'), (t) => (t.includes('Set up') ? true : undefined)),
     );
     yield* press(2);
     yield* Effect.sleep('100 millis');
@@ -780,7 +802,7 @@ it.live('a strip preset fills every dial of its page; a dial set on the page ove
     yield* state.save(strip({ word: 'hi' }));
     yield* eventually(
       'every dial is the strip’s',
-      Effect.map(text('dial:5'), (t) => (t.includes('hi 5') ? true : undefined)),
+      Effect.map(text('screen:5:1'), (t) => (t.includes('hi 5') ? true : undefined)),
     );
     yield* press(2);
     yield* press(1);
@@ -791,6 +813,72 @@ it.live('a strip preset fills every dial of its page; a dial set on the page ove
       ),
     );
     assert.notInclude(yield* Ref.get(notes), 'hi 1');
+  }).pipe(Effect.scoped),
+);
+
+it.live('a strip app lays the screen out itself, live, and its regions take the touches', () =>
+  Effect.gen(function* () {
+    const mock = Mock.make();
+    const { layer: plugins, notes, screen } = yield* demo;
+    const context = yield* Layer.build(
+      Engine.layer({ scan: '10 millis' }).pipe(
+        Layer.provideMerge(plugins),
+        Layer.provideMerge(Registry.layer),
+        Layer.provide([mock.layer, Store.layerMemory, NodeServices.layer]),
+      ),
+    );
+    const mirror = yield* mirrorOf(Context.get(context, Painter));
+    const drawn = Effect.map(mirror.names, (names) =>
+      names.filter((name) => name.startsWith('screen:')).toSorted(),
+    );
+    const level = { operation: 'demo.level', input: {} };
+    yield* SubscriptionRef.set(screen, [
+      { span: 1, show: level, touch: note('first') },
+      { span: 4, panel: { operation: 'demo.lamp', input: {} }, touch: note('panel') },
+      { span: 1, show: level },
+    ]);
+    yield* Context.get(context, DeckState).save({
+      home: 'home',
+      pages: [
+        { id: 'home', name: 'Home', keys: {}, dials: {}, strip: { id: 'demo.app', config: {} } },
+      ],
+    });
+    yield* eventually(
+      'the app’s regions are drawn, nothing else',
+      Effect.map(drawn, (names) =>
+        names.join() === 'screen:0:1,screen:1:4,screen:5:1' ? true : undefined,
+      ),
+    );
+    // A touch anywhere over the panel reaches it; one on the first segment reaches that.
+    yield* mock.input({ _tag: 'TouchTap', position: { x: 3 * 200 + 50, y: 50 }, hold: false });
+    yield* mock.input({ _tag: 'TouchTap', position: { x: 20, y: 50 }, hold: false });
+    yield* eventually(
+      'both ran their own binding',
+      Effect.map(Ref.get(notes), (all) =>
+        all.includes('panel') && all.includes('first') ? true : undefined,
+      ),
+    );
+    // A knob under the panel shows its value there; its turn runs the knob's own binding.
+    const panelText = Effect.map(mirror.surface('screen:1:4'), mirror.text);
+    yield* mock.input({ _tag: 'DialRotate', dial: 3, delta: 1 });
+    yield* eventually(
+      'the panel shows the turning knob',
+      Effect.map(panelText, (t) => (t.includes('40 %') ? true : undefined)),
+    );
+    yield* eventually(
+      'the knob’s turn ran',
+      Effect.map(Ref.get(notes), (all) => (all.includes('turn 3') ? true : undefined)),
+    );
+    // The app changes its mind: the regions follow, and the screen is always covered.
+    yield* SubscriptionRef.set(screen, [{ span: 2, show: level }]);
+    yield* eventually(
+      'the new layout replaces the old one, empty past its end',
+      Effect.map(drawn, (names) =>
+        names.join() === 'screen:0:2,screen:2:1,screen:3:1,screen:4:1,screen:5:1'
+          ? true
+          : undefined,
+      ),
+    );
   }).pipe(Effect.scoped),
 );
 
@@ -830,7 +918,7 @@ it.live(
         span: 4,
         seconds: 0,
       });
-      const panelText = Effect.map(mirror.surface('panel:1:4'), mirror.text);
+      const panelText = Effect.map(mirror.surface('screen:1:4'), mirror.text);
       yield* eventually(
         'the panel is open',
         Effect.map(panelText, (t) => (t.includes('Lamp') ? true : undefined)),

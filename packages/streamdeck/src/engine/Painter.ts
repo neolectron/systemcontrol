@@ -43,18 +43,15 @@ const segmentWidth = (layout: Layout) =>
  * then recognise holds, double presses and push-turns the same way for both.
  */
 export const route = (host: DeckHost['Service'], layout: Layout, input: Input) => {
-  // The screen segment under a touch, or the panel covering it.
+  // The screen region under a touch: the surface `screen:<from>:<span>` covering that segment.
   const segment = (x: number) => {
     const width = segmentWidth(layout);
     if (width <= 0) return undefined;
     const at = Math.min(layout.dials - 1, Math.floor(x / width));
-    const names = host.names();
-    return names.includes(`dial:${at}`)
-      ? `dial:${at}`
-      : names.find((name) => {
-          const [kind, from, span] = name.split(':');
-          return kind === 'panel' && at >= Number(from) && at < Number(from) + Number(span);
-        });
+    return host.names().find((name) => {
+      const [kind, from, span] = name.split(':');
+      return kind === 'screen' && at >= Number(from) && at < Number(from) + Number(span);
+    });
   };
   switch (input._tag) {
     case 'KeyDown':
@@ -91,7 +88,7 @@ export const route = (host: DeckHost['Service'], layout: Layout, input: Input) =
 
 /** The deck's render loop: frames drawn, and the time to rasterise and to write each. */
 export const framesDrawn = Metric.counter('deck.frames', {
-  description: 'Surfaces drawn on the device, by kind (key, dial, panel).',
+  description: 'Surfaces drawn on the device, by kind (key, screen).',
   incremental: true,
 });
 export const rasterDuration = Metric.timer('deck.raster.duration', {
@@ -158,9 +155,9 @@ export class Painter extends Context.Service<
             return yield* draw('key', raster.rgb(frame.html, layout.key, css), (image) =>
               deck.key(at, image),
             );
-          if ((kind === 'dial' || kind === 'panel') && layout.lcd) {
+          if (kind === 'screen' && layout.lcd) {
             const width = segmentWidth(layout);
-            const span = kind === 'panel' ? Number(frame.surface.split(':')[2]) : 1;
+            const span = Number(frame.surface.split(':')[2]);
             return yield* draw(
               kind,
               raster.rgb(frame.html, { width: span * width, height: layout.lcd.height }, css),
@@ -193,10 +190,10 @@ export class Painter extends Context.Service<
                 Effect.sync(() => {
                   for (let key = 0; key < keyCount(layout); key++)
                     host.fire(`key:${key}`, 'pointercancel', pointer());
-                  for (let dial = 0; dial < layout.dials; dial++) {
+                  for (let dial = 0; dial < layout.dials; dial++)
                     host.fire(`knob:${dial}`, 'pointercancel', pointer());
-                    host.fire(`dial:${dial}`, 'pointercancel', pointer());
-                  }
+                  for (const name of host.names())
+                    if (name.startsWith('screen:')) host.fire(name, 'pointercancel', pointer());
                 }),
               ),
         ),

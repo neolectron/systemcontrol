@@ -68,7 +68,7 @@ const fixtures = (image: string) =>
       },
     },
     {
-      surface: 'dial:0',
+      surface: 'screen:0:1',
       size: segment,
       look: {
         face: {
@@ -81,7 +81,7 @@ const fixtures = (image: string) =>
       },
     },
     {
-      surface: 'dial:1',
+      surface: 'screen:1:1',
       size: segment,
       look: {
         face: {
@@ -95,9 +95,13 @@ const fixtures = (image: string) =>
         reveal: true,
       },
     },
-    { surface: 'dial:2', size: segment, look: { face: {}, note: 'Unavailable', activity: 'idle' } },
+    {
+      surface: 'screen:2:1',
+      size: segment,
+      look: { face: {}, note: 'Unavailable', activity: 'idle' },
+    },
   ] satisfies ReadonlyArray<{ surface: string; size: typeof key; look: Look }>;
-const panel = { surface: 'panel:1:4', size: { width: 800, height: 100 } };
+const panel = { surface: 'screen:1:4', size: { width: 800, height: 100 } };
 
 const Sheet = (image: string) =>
   Html.component({ name: 'Sheet', model: Schema.Null, message: Schema.Never }).make({
@@ -180,7 +184,7 @@ describe('deck parity', () => {
       const frames = new Map((yield* host.current).map((frame) => [frame.surface, frame.html]));
       for (const [surface, size] of [
         ['key:0', key],
-        ['dial:0', segment],
+        ['screen:0:1', segment],
       ] as const) {
         const html = frames.get(surface) ?? '';
         const plain = yield* raster.rgb(html, size, deckCss);
@@ -311,7 +315,7 @@ ${placed
           // The panel's text anti-aliasing differs a little.
           assert.isBelow(
             off,
-            surface.startsWith('panel') ? 0.005 : 0.001,
+            surface === panel.surface ? 0.005 : 0.001,
             `${surface}: ${(off * 100).toFixed(2)}% of its pixels differ`,
           );
       }).pipe(

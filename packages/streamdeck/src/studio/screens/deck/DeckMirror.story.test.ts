@@ -82,7 +82,7 @@ describe('Studio knob, driven with a mouse', () => {
 
 describe('Studio touch screen, driven with a mouse', () => {
   // Segment 1 of 200 px, 100 px tall, drawn at half size.
-  const screen = { surface: 'dial:1', from: 1, span: 1, segment: 200, height: 100, zoom: 0.5 };
+  const screen = { surface: 'screen:1:1', from: 1, span: 1, segment: 200, height: 100, zoom: 0.5 };
   const centre = { x: 300, y: 50 };
 
   it.effect('a click is a tap at the segment, a held press a long press', () =>
@@ -110,7 +110,7 @@ describe('Studio touch screen, driven with a mouse', () => {
         .expectNone();
       // The press it interrupted adds nothing on release.
       s.send(MirrorMessage.ReleasedScreen({ x: 10 })).expectNone();
-      const panel = yield* Story.make(MirrorScreen, { ...screen, surface: 'panel:1:3', span: 3 });
+      const panel = yield* Story.make(MirrorScreen, { ...screen, surface: 'screen:1:3', span: 3 });
       panel.send(MirrorMessage.RightClicked()).emitted(MirrorEvents.Inspected()).expectNone();
     }),
   );
@@ -130,7 +130,7 @@ describe('Studio touch screen, driven with a mouse', () => {
     Effect.gen(function* () {
       const s = yield* Story.make(MirrorScreen, {
         ...screen,
-        surface: 'panel:2:4',
+        surface: 'screen:2:4',
         from: 2,
         span: 4,
       });

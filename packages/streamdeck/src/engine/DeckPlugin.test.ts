@@ -6,7 +6,7 @@ import * as Source from '@systemcontrol/core/contract/Source.ts';
 import { Context, Effect, Layer, Schema, Stream, SubscriptionRef } from 'effect';
 import type { Profile } from '../profile/Profile.ts';
 import { TestClock } from 'effect/testing';
-import { opener } from '../surfaces/DeckDial.ts';
+import { opener } from '../surfaces/DeckScreen.ts';
 import { DeckState } from '../profile/DeckState.ts';
 import { Deck } from '../device/Deck.ts';
 import * as Mock from '../device/Mock.ts';

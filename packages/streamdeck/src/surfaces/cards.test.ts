@@ -29,7 +29,7 @@ const draw = (look: Look, plugin?: string, styles = '') =>
         view: (h) =>
           h.div
             .attrs({
-              'data-surface': 'dial:0',
+              'data-surface': 'screen:0:1',
               ...(plugin === undefined ? {} : { 'data-plugin': plugin }),
             })
             .children(faceView(h, look, size)),
@@ -37,7 +37,7 @@ const draw = (look: Look, plugin?: string, styles = '') =>
       {},
       host.root,
     );
-    const html = (yield* host.current).find((frame) => frame.surface === 'dial:0')?.html ?? '';
+    const html = (yield* host.current).find((frame) => frame.surface === 'screen:0:1')?.html ?? '';
     const image = yield* (yield* Raster).rgb(html, size, css + styles);
     return {
       html,

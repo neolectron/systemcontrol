@@ -106,7 +106,7 @@ export const thumb = <M>(
       .class('library-thumb', preview.kind !== 'key' && 'is-dial')
       // A surface like the deck's own: its palette and rules (key colour, radius, text) apply.
       .attrs({
-        'data-surface': preview.kind === 'key' ? 'key:0' : 'dial:0',
+        'data-surface': preview.kind === 'key' ? 'key:0' : 'screen:0:1',
         style: `zoom:${keyWidth[view] / layout.key.width}`,
       })
       .children(

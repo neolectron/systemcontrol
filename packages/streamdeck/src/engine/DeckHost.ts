@@ -73,7 +73,7 @@ export class DeckHost extends Context.Service<
     readonly current: Effect.Effect<ReadonlyArray<Frame>>;
     /** Every surface now, then each one drawn or removed: what a mirror of the deck needs. */
     readonly watch: Stream.Stream<SurfaceChange>;
-    /** The surfaces drawn now, such as `key:3`, `dial:1` or `panel:0:4`. */
+    /** The surfaces drawn now, such as `key:3`, `knob:1` or `screen:0:4` (a screen region from segment 0, 4 wide). */
     readonly names: () => ReadonlyArray<string>;
     /** Fires `event` at a surface; false when nothing handles it. */
     readonly fire: (surface: string, event: string, payload?: unknown) => boolean;

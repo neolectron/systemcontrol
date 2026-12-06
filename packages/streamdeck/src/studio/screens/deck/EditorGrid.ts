@@ -198,7 +198,7 @@ export const EditorGridNoDeps = Html.component({
                 ? `, ${findPreset(catalogue, page.strip.id)?.title ?? page.strip.id}`
                 : ', empty'
           }`,
-          'data-surface': `dial:${index}`,
+          'data-surface': `screen:${index}:1`,
         })
         .attr('style', `grid-column:${index + 2}`)
         .class(

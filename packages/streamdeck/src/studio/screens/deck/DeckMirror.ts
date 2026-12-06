@@ -3,7 +3,7 @@ import { AsyncResult } from 'effect/reactivity';
 import { Command, Component, Mount, Router, Subscription, UiSchema, type View } from 'effect/ui';
 import { StudioRoute } from '../routes.ts';
 import { Html } from 'effect/ui/html';
-import { travel } from '../../../surfaces/DeckDial.ts';
+import { travel } from '../../../surfaces/DeckScreen.ts';
 import { vars } from '../../../surfaces/FaceView.ts';
 import { knobView } from '../../../surfaces/Knob.ts';
 import { deckVars, geometry } from '../../../surfaces/Geometry.ts';
@@ -285,7 +285,7 @@ export const MirrorScreen = Html.component({
       }
       case 'ElapsedScreenHold':
         return $.model.start === null ? $.model : $.evolve({ start: null }).run(send(tap(true)));
-      // A panel edits the dial it starts on: it covers that dial's screen.
+      // A region edits the dial it starts on.
       case 'RightClicked':
         return $.evolve({ start: null }).emit(MirrorEvents.Inspected());
       case 'DroppedHere':
@@ -417,11 +417,21 @@ export const DeckMirrorNoDeps = Html.component({
     const g = geometry(layout);
     const lcd = layout.lcd;
     const surfaces = h.queries.surfaces;
-    const names = Object.keys(Option.getOrElse(AsyncResult.value(surfaces), () => ({})));
-    const panel = names.find((name) => name.startsWith('panel:'));
-    const [, panelFrom, panelSpan] = (panel ?? '').split(':').map(Number);
-    const covered = (dial: number) =>
-      panel !== undefined && dial >= (panelFrom ?? 0) && dial < (panelFrom ?? 0) + (panelSpan ?? 0);
+    // The screen's regions as the engine drew them; while it is away, an empty segment per dial.
+    const drawn = Object.keys(Option.getOrElse(AsyncResult.value(surfaces), () => ({})))
+      .filter((name) => name.startsWith('screen:'))
+      .map((name) => {
+        const [, from, span] = name.split(':').map(Number);
+        return { name, from: from ?? 0, span: span ?? 1 };
+      });
+    const regions =
+      drawn.length > 0
+        ? drawn
+        : Array.from({ length: layout.dials }, (_, dial) => ({
+            name: `screen:${dial}:1`,
+            from: dial,
+            span: 1,
+          }));
     const key = (index: number) => {
       const node = nodeOf(surfaces, `key:${index}`);
       return (
@@ -484,47 +494,24 @@ export const DeckMirrorNoDeps = Html.component({
           h.div.class('deck-dials').children(
             h.div.class('deck-bezel').children(),
             h.div.class('deck-tray').children(),
-            panel !== undefined &&
+            regions.map(({ name, from, span }) =>
               MirrorScreen(h, {
-                key: panel,
+                key: name,
                 onEmit: {
-                  Inspected: () => MirrorMessage.InspectedDial({ index: panelFrom ?? 0 }),
+                  Inspected: () => MirrorMessage.InspectedDial({ index: from }),
                   Dropped: ({ data }) =>
-                    MirrorMessage.Dropped({
-                      target: Selection.Dial({ index: panelFrom ?? 0 }),
-                      data,
-                    }),
+                    MirrorMessage.Dropped({ target: Selection.Dial({ index: from }), data }),
                 },
                 props: {
-                  surface: panel,
-                  from: panelFrom ?? 0,
-                  span: panelSpan ?? 1,
+                  surface: name,
+                  from,
+                  span,
                   segment: g.segment,
                   height: lcd.height,
                   zoom,
-                  ...optional(nodeOf(surfaces, panel)),
+                  ...optional(nodeOf(surfaces, name)),
                 },
               }),
-            Array.from({ length: layout.dials }, (_, dial) =>
-              covered(dial)
-                ? false
-                : MirrorScreen(h, {
-                    key: `dial:${dial}`,
-                    onEmit: {
-                      Inspected: () => MirrorMessage.InspectedDial({ index: dial }),
-                      Dropped: ({ data }) =>
-                        MirrorMessage.Dropped({ target: Selection.Dial({ index: dial }), data }),
-                    },
-                    props: {
-                      surface: `dial:${dial}`,
-                      from: dial,
-                      span: 1,
-                      segment: g.segment,
-                      height: lcd.height,
-                      zoom,
-                      ...optional(nodeOf(surfaces, `dial:${dial}`)),
-                    },
-                  }),
             ),
             Array.from({ length: layout.dials }, (_, dial) =>
               MirrorKnob(h, {

@@ -5,7 +5,7 @@ import { Html } from 'effect/ui/html';
 import type { Resolved } from '@systemcontrol/core/contract/Preset.ts';
 import { stripDials, withPreset } from '../../../profile/Presets.ts';
 import { Dial, PresetRef, Tile } from '../../../profile/Profile.ts';
-import { shown as dialShows } from '../../../surfaces/DeckDial.ts';
+import { shown as dialShows } from '../../../surfaces/DeckKnob.ts';
 import { shown as keyShows } from '../../../surfaces/DeckKey.ts';
 import { faceView, vars, type Look } from '../../../surfaces/FaceView.ts';
 import { StudioFace, StudioPreset, StudioVars } from '../../rpc/Queries.ts';

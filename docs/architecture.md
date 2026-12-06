@@ -51,8 +51,8 @@ source's input, or none). The Registry fills a face's `opens` with the first
 expander that recognises it, so tapping the slot opens that panel. The audio
 plugin says "this slot is Spotifast"; the media plugin recognises Spotify,
 Spotifast and any MPRIS player and expands them into `media.now-playing`.
-The mixer also asks the Registry which apps expand, to keep them next to the
-free slots their panel opens over.
+The mixer also asks the Registry which apps expand, so a tap on such an app's
+slot expands it across the mixer (see below).
 
 ### Presets
 
@@ -72,9 +72,36 @@ tile itself override the preset's.
 A preset can also take the whole touch strip (`surface: 'strip'`): given the
 deck's dial count it returns one binding set per dial, and a page that sets it
 as its `strip` lets that plugin run the strip like an app; a dial set on the
-page overrides it there. The deck's default strip is plain, as on the official
-deck; a strip app styles its own segments with its plugin's scoped `styles`
-(the audio plugin's Mixer draws full-height rounded segments).
+page overrides it there. A strip app styles its own regions with its plugin's
+scoped `styles` (the audio plugin's Mixer draws full-height rounded segments).
+
+### The touch screen
+
+The screen is a row of regions (`Strip.Region` in
+`packages/core/src/contract/Strip.ts`), each as wide as some dial segments:
+a face, or a source's panel across its width, with its own touch gestures.
+The knobs are the dials' own and stay where they are. Who decides the regions:
+
+- **No app**: the deck, as the official deck does: a segment per dial,
+  showing that dial; a tap runs `touch`, else opens the panel the face
+  offers (`deck.show-panel` over free segments next to it), else presses
+  the knob.
+- **A strip app** that lays the screen out (its preset's `screen`): a source
+  of its plugin streams the regions, and the deck draws exactly those, with
+  only the gestures the app gave them. The app may draw anything: one region
+  across the whole screen, panels, segments of its own.
+
+Either way, a panel opened with `deck.show-panel` (from a key, say) lies over
+whatever it covers until tapped. The deck draws each region as one surface
+(`screen:<from>:<span>`) and sends a touch to the region under it; it knows
+nothing of what an app does with its screen.
+
+The audio Mixer is such an app (`audio.mixer-screen`). A tap on an app that
+another plugin shows in full (`audio.expand`) moves it to the last app slot,
+next to Master, so the knob under it turns it, and its panel covers its slot
+and every free one. The other apps keep the slots before it; one that starts
+playing takes a slot and the panel shrinks, so the panel never hides an app.
+A tap on the panel (`audio.collapse`) brings the mixer order back.
 
 ## Persistence
 
@@ -102,9 +129,9 @@ Schema'd Model, messages and a pure `update`; side effects are Commands
 - `DeckController` (server) owns navigation and gesture recognition
   (press / hold / double press, with timers as Commands). Its view is
   `DeckView`.
-- `DeckView` is a pure view function over a `DeckFrame` (resolved faces of
-  the current page's keys, dials and LCD segments), written with the `Html`
-  vocabulary and inline styles.
+- `DeckView` draws the current page: a `DeckKey` per key, a `DeckKnob` per
+  dial, and the touch screen's regions as `DeckScreen` (a face) or
+  `DeckPanel` (a panel).
 - On the server it is mounted on `DeckHost`, an effect/ui `Renderer.Host`
   that keeps a node tree, serialises each key's subtree to HTML on commit and
   rasterises only the keys that changed with Takumi. Hardware input is

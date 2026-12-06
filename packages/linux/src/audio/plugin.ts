@@ -3,6 +3,7 @@ import type { Face } from '@systemcontrol/core/contract/Face.ts';
 import * as Plugin from '@systemcontrol/core/contract/Plugin.ts';
 import * as Preset from '@systemcontrol/core/contract/Preset.ts';
 import * as Source from '@systemcontrol/core/contract/Source.ts';
+import { Screen, type Region } from '@systemcontrol/core/contract/Strip.ts';
 import { Registry } from '@systemcontrol/core/registry/Registry.ts';
 import { Store } from '@systemcontrol/core/store/Store.ts';
 import { Effect, Option, PubSub, Ref, Schema, Stream } from 'effect';
@@ -25,34 +26,45 @@ const slotOf = (target: string) => {
 };
 
 /**
- * Mixer order: apps keep their slot, gaps close up, a new app joins before
- * the apps that expand into a panel and those at the very end, so a player
- * sits next to the free slots its panel opens over. `audio.move-slot`
- * reorders them. Which apps expand is for other plugins to say: `expands`.
+ * Mixer order: apps keep their place, gaps close up, a new app joins at the
+ * end. `audio.move-slot` reorders them.
  */
-const resolve = (target: string, keys: ReadonlyArray<string>) => {
-  const slot = slotOf(target);
-  return slot === undefined ? target : (keys[slot] ?? target);
-};
 export const assign = (
   previous: ReadonlyArray<string>,
   applications: ReadonlyArray<Application>,
-  expands: ReadonlySet<string> = new Set(),
 ): ReadonlyArray<string> => {
-  const last = (key: string) => expands.has(key);
   const present = new Set(applications.map(({ key }) => key));
   const keys = previous.filter((key) => present.has(key));
-  for (const { key } of applications) {
-    if (keys.includes(key)) continue;
-    if (last(key)) keys.push(key);
-    else {
-      // Before the players at the end.
-      let at = keys.length;
-      while (at > 0 && last(keys[at - 1] ?? '')) at--;
-      keys.splice(at, 0, key);
-    }
-  }
+  for (const { key } of applications) if (!keys.includes(key)) keys.push(key);
   return keys;
+};
+
+/** The app expanded into its panel, and how many app slots the mixer it was expanded on has. */
+const Expanded = Schema.NullOr(Schema.Struct({ key: Schema.String, slots: Schema.Int }));
+type Expanded = typeof Expanded.Type;
+
+/**
+ * Which app each slot holds. In mixer order; but an expanded app takes the
+ * last app slot, its panel spreading left over every free one, and the other
+ * apps keep the slots before it, so nothing is ever under the panel. A slot
+ * target (`slot:<n>`) and the knob under it follow this.
+ */
+export const arrange = (
+  keys: ReadonlyArray<string>,
+  expanded: Expanded,
+): ReadonlyArray<string | undefined> => {
+  if (expanded === null || !keys.includes(expanded.key) || expanded.slots < 1) return keys;
+  const others = keys.filter((key) => key !== expanded.key).slice(0, expanded.slots - 1);
+  return [
+    ...others,
+    ...Array.from({ length: expanded.slots - 1 - others.length }, () => undefined),
+    expanded.key,
+  ];
+};
+
+const resolve = (target: string, slots: ReadonlyArray<string | undefined>) => {
+  const slot = slotOf(target);
+  return slot === undefined ? target : (slots[slot] ?? target);
 };
 
 /** The order with `key` moved `by` places, kept inside the apps present. */
@@ -66,6 +78,9 @@ export const move = (keys: ReadonlyArray<string>, key: string, by: number) => {
 /** Where the mixer order is saved, so a restart keeps it. */
 const orderKey = 'plugins/audio/order';
 const TargetInput = Schema.Struct({ target: Target });
+const Slots = Schema.Int.check(Schema.isGreaterThanOrEqualTo(1)).annotate({
+  description: 'How many app slots the mixer has: its dials but the master.',
+});
 /** Icon theme names for apps whose audio key differs from their icon. */
 const aliases: Readonly<Record<string, ReadonlyArray<string>>> = {
   chrome: ['google-chrome', 'chromium'],
@@ -150,7 +165,7 @@ const meterSource = (state: AudioState, target: string): MeterSource | null => {
 const Streams = Source.make('audio.streams', {
   title: 'Audio streams',
   description:
-    'Applications playing audio in mixer order (the order of "slot:<n>" targets), with their volume and mute state.',
+    'Applications playing audio in mixer order, with their volume and mute state. "slot:<n>" targets follow this order, but for an app expanded across the mixer, which takes the last slot.',
   value: Schema.Array(AppStream),
   icon: 'audio-lines',
   present: (streams) => ({
@@ -189,6 +204,15 @@ const Volume = Source.make('audio.volume', {
         : { title: 'No app', tone: 'neutral', vacant: true },
 });
 
+const MixerScreen = Source.make('audio.mixer-screen', {
+  title: 'Mixer screen',
+  description:
+    'How the Mixer strip app lays out the touch screen: a region per app slot, the expanded app’s panel over the free ones, and the master.',
+  input: Schema.Struct({ slots: Slots }),
+  value: Screen,
+  icon: 'sliders-horizontal',
+});
+
 const feedback = ({ target }: { readonly target: string }) => Source.ref(Volume, { target });
 const SetVolume = Action.make('audio.set-volume', {
   title: 'Set volume',
@@ -225,6 +249,19 @@ const MoveSlot = Action.make('audio.move-slot', {
   input: Schema.Struct({ target: Target, by: Schema.Int }),
   error: AudioError,
   icon: 'arrow-left-right',
+});
+const Expand = Action.make('audio.expand', {
+  title: 'Expand in the mixer',
+  description:
+    'Opens what an app shows in full (Spotify’s now playing, say) across the mixer: the app moves to the last slot, next to the master, and its panel covers every free slot. Runs again to close it.',
+  input: Schema.Struct({ target: Target, slots: Slots }),
+  error: AudioError,
+  icon: 'panel-top-open',
+});
+const Collapse = Action.make('audio.collapse', {
+  title: 'Collapse in the mixer',
+  description: 'Closes the app expanded across the mixer.',
+  icon: 'panel-top-close',
 });
 const ToggleMute = Action.make('audio.toggle-mute', {
   title: 'Toggle mute',
@@ -285,7 +322,40 @@ const Mixer = Preset.make('audio.mixer', {
     ...Array.from({ length: Math.max(0, dials - 1) }, (__, slot) => slotTile(slot)),
     ...(dials > 0 ? [masterTile()] : []),
   ],
+  // The mixer lays its screen out itself, to expand a player over the free slots.
+  screen: (_, { dials }) => ({
+    operation: 'audio.mixer-screen',
+    input: { slots: Math.max(1, dials - 1) },
+  }),
 });
+
+/** A slot of the mixer's screen: the app's volume; a tap expands it, or mutes it. */
+const slotRegion = (
+  slot: number,
+  app: Application | undefined,
+  expands: boolean,
+  slots: number,
+): Region => {
+  const target = `slot:${slot}`;
+  return {
+    span: 1,
+    show: { operation: 'audio.volume', input: { target } },
+    ...(app === undefined
+      ? {}
+      : {
+          touch: expands
+            ? { action: 'audio.expand', input: { target, slots } }
+            : { action: 'audio.toggle-mute', input: { target } },
+          swipeLeft: { action: 'audio.move-slot', input: { target, by: -1 } },
+          swipeRight: { action: 'audio.move-slot', input: { target, by: 1 } },
+        }),
+  };
+};
+const masterRegion: Region = {
+  span: 1,
+  show: { operation: 'audio.volume', input: { target: 'master' } },
+  touch: { action: 'audio.toggle-mute', input: { target: 'master' } },
+};
 
 /** The mixer's own look on the strip: full-height rounded segments in the key colour. */
 const styles = `
@@ -304,8 +374,8 @@ export const plugin = Plugin.make('audio', {
   title: 'Audio',
   description: 'Master and per-application volume through PipeWire.',
   icon: 'volume-2',
-  actions: [SetVolume, AdjustVolume, SetMute, ToggleMute, MoveSlot],
-  sources: [Streams, OutputSource, Volume],
+  actions: [SetVolume, AdjustVolume, SetMute, ToggleMute, MoveSlot, Expand, Collapse],
+  sources: [Streams, OutputSource, Volume, MixerScreen],
   presets: [Mixer, MixerSlot, MasterVolume],
   styles,
 });
@@ -322,28 +392,31 @@ export const layer = plugin.toLayer(
     const reordered = yield* PubSub.unbounded<void>();
     const registry = yield* Registry;
     const meter = yield* AudioMeter;
-    /** The apps another plugin expands into a panel: they go last, by the free slots. */
-    const expanding = (applications: ReadonlyArray<Application>) =>
-      Effect.map(
-        Effect.filter(applications, ({ key, name }) =>
-          Effect.map(registry.expand({ app: { key, name } }), Option.isSome),
-        ),
-        (found) => new Set(found.map(({ key }) => key)),
-      );
+    const expanded = yield* Ref.make<Expanded>(null);
+    /** The panel another plugin shows for an app, if one does. */
+    const panelOf = (app: Application) =>
+      registry.expand({ app: { key: app.key, name: app.name } });
+    /** The mixer order now; an expanded app that stopped playing is no longer expanded. */
     const ordered = (state: AudioState) =>
-      Effect.flatMap(expanding(state.applications), (expands) =>
-        Ref.updateAndGet(order, (previous) => assign(previous, state.applications, expands)),
-      );
+      Effect.gen(function* () {
+        const keys = yield* Ref.updateAndGet(order, (previous) =>
+          assign(previous, state.applications),
+        );
+        const open = yield* Ref.updateAndGet(expanded, (current) =>
+          current !== null && keys.includes(current.key) ? current : null,
+        );
+        return { keys, expanded: open, slots: arrange(keys, open) };
+      });
     const states = State.values(audio.observe).pipe(
       Stream.switchMap((state) =>
         Stream.concat(Stream.succeed(state), Stream.fromPubSub(reordered).pipe(Stream.as(state))),
       ),
-      Stream.mapEffect((state) => Effect.map(ordered(state), (keys) => ({ state, keys }))),
+      Stream.mapEffect((state) => Effect.map(ordered(state), (mixer) => ({ state, ...mixer }))),
     );
     const appKey = (target: string) =>
       slotOf(target) === undefined
         ? Effect.succeed(target)
-        : Effect.map(Effect.flatMap(audio.state, ordered), (keys) => resolve(target, keys));
+        : Effect.map(Effect.flatMap(audio.state, ordered), ({ slots }) => resolve(target, slots));
     // An app's icon: its key or name as an icon theme name, first match.
     const appIcon = (key: string) =>
       Effect.gen(function* () {
@@ -380,6 +453,8 @@ export const layer = plugin.toLayer(
       'audio.move-slot': ({ target, by }) =>
         Effect.gen(function* () {
           const key = yield* appKey(target);
+          // Moving an app ends an expansion: the slots go back to the mixer order.
+          yield* Ref.set(expanded, null);
           const keys = yield* Ref.updateAndGet(order, (current) => move(current, key, by));
           yield* saved
             .set(keys)
@@ -390,6 +465,60 @@ export const layer = plugin.toLayer(
             );
           yield* PubSub.publish(reordered, undefined);
         }),
+      'audio.expand': ({ target, slots }) =>
+        Effect.gen(function* () {
+          const state = yield* audio.state;
+          const key = yield* appKey(target);
+          const app = state.applications.find((candidate) => candidate.key === key);
+          if (app === undefined)
+            return yield* new AudioError({ operation: 'expand', message: `No app in ${target}.` });
+          if (Option.isNone(yield* panelOf(app)))
+            return yield* new AudioError({
+              operation: 'expand',
+              message: `Nothing shows ${app.name} in full.`,
+            });
+          yield* Ref.update(expanded, (current) => (current?.key === key ? null : { key, slots }));
+          yield* PubSub.publish(reordered, undefined);
+        }),
+      'audio.collapse': () =>
+        Ref.set(expanded, null).pipe(Effect.andThen(PubSub.publish(reordered, undefined))),
+      'audio.mixer-screen': ({ slots }) =>
+        states.pipe(
+          Stream.mapEffect(({ state, keys, expanded: open, slots: held }) => {
+            const apps = (key: string | undefined) =>
+              state.applications.find((candidate) => candidate.key === key);
+            return Effect.gen(function* () {
+              const panels = new Map(
+                yield* Effect.forEach(keys, (key) => {
+                  const app = apps(key);
+                  return app === undefined
+                    ? Effect.succeed([key, Option.none()] as const)
+                    : Effect.map(panelOf(app), (panel) => [key, panel] as const);
+                }),
+              );
+              const expands = (key: string | undefined) =>
+                key !== undefined && Option.isSome(panels.get(key) ?? Option.none());
+              const panel = open === null ? Option.none() : (panels.get(open.key) ?? Option.none());
+              // Expanded: the other apps, then the panel over the free slots and the app's own.
+              const others = Option.isNone(panel)
+                ? []
+                : held.slice(0, slots - 1).filter((key) => key !== undefined);
+              const regions: ReadonlyArray<Region> = Option.isSome(panel)
+                ? [
+                    ...others.map((key, slot) => slotRegion(slot, apps(key), expands(key), slots)),
+                    {
+                      span: slots - others.length,
+                      panel: panel.value,
+                      touch: { action: 'audio.collapse', input: {} },
+                    },
+                  ]
+                : Array.from({ length: slots }, (_, slot) =>
+                    slotRegion(slot, apps(held[slot]), expands(held[slot]), slots),
+                  );
+              return [...regions, masterRegion];
+            });
+          }),
+        ),
       'audio.streams': () =>
         states.pipe(
           Stream.map(({ state, keys }) =>
@@ -417,7 +546,7 @@ export const layer = plugin.toLayer(
         ),
       'audio.volume': ({ target }) => {
         const levels = states.pipe(
-          Stream.map(({ state, keys }) => levelOf(state, resolve(target, keys))),
+          Stream.map(({ state, slots }) => levelOf(state, resolve(target, slots))),
           Stream.mapEffect((level) =>
             level === null || target === 'master'
               ? Effect.succeed(level)
@@ -428,7 +557,7 @@ export const layer = plugin.toLayer(
         );
         // The live level follows the streams the target plays now; a new stream restarts it.
         const meters = states.pipe(
-          Stream.map(({ state, keys }) => meterSource(state, resolve(target, keys))),
+          Stream.map(({ state, slots }) => meterSource(state, resolve(target, slots))),
           Stream.changesWith((a, b) => Json.stringify(a) === Json.stringify(b)),
           Stream.switchMap((source) =>
             source === null

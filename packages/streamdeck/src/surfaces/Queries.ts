@@ -3,7 +3,14 @@ import { TextLine } from './Text.ts';
 import { Show } from '../profile/Profile.ts';
 import { VarFaces, varFaces } from './Styled.ts';
 import { Query } from 'effect/ui';
-import { BackendError, DeckBackend, LiveFace, LivePanel, Snapshot } from './DeckBackend.ts';
+import {
+  BackendError,
+  DeckBackend,
+  LiveFace,
+  LivePanel,
+  LiveScreen,
+  Snapshot,
+} from './DeckBackend.ts';
 
 /** The profile, the current page, the device layout and its connection. */
 export class DeckSnapshot extends Query.StreamService<DeckSnapshot>()('deck/Snapshot', {
@@ -59,6 +66,21 @@ export class PanelView extends Query.StreamService<PanelView>()('deck/PanelView'
     Effect.gen(function* () {
       const backend = yield* DeckBackend;
       return ({ operation, input }) => backend.panel(operation, input);
+    }),
+  );
+}
+
+/** How a strip app lays the touch screen out right now. */
+export class StripScreen extends Query.StreamService<StripScreen>()('deck/StripScreen', {
+  args: { operation: Schema.String, input: Schema.Json },
+  success: LiveScreen,
+  error: BackendError,
+  idleTimeToLive: '10 seconds',
+}) {
+  static readonly layer = this.toLayer(
+    Effect.gen(function* () {
+      const backend = yield* DeckBackend;
+      return ({ operation, input }) => backend.screen(operation, input);
     }),
   );
 }

@@ -499,7 +499,7 @@ export const SurfaceEditorNoDeps = Html.component({
         h.header.class('surface-editor-head').children(
           h.div
             .class('surface-editor-preview', isKey ? 'is-key' : 'is-dial')
-            .attr('data-surface', isKey ? 'key:0' : 'dial:0')
+            .attr('data-surface', isKey ? 'key:0' : 'screen:0:1')
             .children(
               SurfacePreview(h, {
                 key: base,

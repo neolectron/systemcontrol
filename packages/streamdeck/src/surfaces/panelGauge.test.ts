@@ -5,7 +5,7 @@ import { Renderer } from 'effect/ui';
 import { Html } from 'effect/ui/html';
 import { DeckHost } from '../engine/DeckHost.ts';
 import { Raster } from '../engine/Raster.ts';
-import { turningUnder } from './DeckView.ts';
+import { turningOver } from './DeckView.ts';
 import { panelView } from './PanelView.ts';
 
 const panel = { from: 2, span: 4 };
@@ -15,11 +15,12 @@ const dials = {
 };
 
 it('a panel shows the turning knob only when it covers that dial', () => {
-  assert.deepStrictEqual(turningUnder(panel, 3, dials), {
-    turning: { operation: 'audio.adjust-volume', input: { target: 'slot:3', delta: 0 } },
+  assert.deepStrictEqual(turningOver(panel, 3, dials), {
+    operation: 'audio.adjust-volume',
+    input: { target: 'slot:3', delta: 0 },
   });
-  assert.deepStrictEqual(turningUnder(panel, 1, dials), {});
-  assert.deepStrictEqual(turningUnder(panel, null, dials), {});
+  assert.isUndefined(turningOver(panel, 1, dials));
+  assert.isUndefined(turningOver(panel, null, dials));
 });
 
 /** A panel drawn by the device renderer with deck.css, as RGB, and its HTML. */
@@ -38,7 +39,7 @@ const draw = (turning: boolean) =>
         update: ($) => $.model,
         view: (h) =>
           h.div
-            .attr('data-surface', 'panel:2:4')
+            .attr('data-surface', 'screen:2:4')
             .children(
               panelView(
                 h,
@@ -54,7 +55,7 @@ const draw = (turning: boolean) =>
       {},
       host.root,
     );
-    const html = (yield* host.current).find((frame) => frame.surface === 'panel:2:4')?.html ?? '';
+    const html = (yield* host.current).find((frame) => frame.surface === 'screen:2:4')?.html ?? '';
     const image = yield* (yield* Raster).rgb(html, size, css);
     const green = Array.from({ length: 100 * 100 }, (_, i) => i).filter((i) => {
       const [r, g, b] = image.data.subarray((Math.floor(i / 100) * 800 + (i % 100)) * 3);

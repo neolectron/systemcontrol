@@ -80,6 +80,12 @@ export interface Preset<C extends ConfigSchema = ConfigSchema> {
    * how many dials the deck has (a missing entry leaves its dial empty).
    */
   readonly tile: (config: C['Type'], deck: Deck) => Bindings | ReadonlyArray<Bindings>;
+  /**
+   * A strip preset's touch screen, laid out live by the app: a source of the
+   * same plugin whose value is a `Strip.Screen`. Without it, the screen is a
+   * segment per dial, each showing its dial.
+   */
+  readonly screen: ((config: C['Type'], deck: Deck) => Show) | undefined;
   /** The source of the same plugin whose value lists ready tiles of this preset (`Offers`). */
   readonly offers: string | undefined;
 }
@@ -104,6 +110,7 @@ type Options<C extends ConfigSchema> = {
   | {
       readonly surface: 'strip';
       readonly tile: (config: C['Type'], deck: Deck) => ReadonlyArray<Bindings>;
+      readonly screen?: (config: C['Type'], deck: Deck) => Show;
     }
 );
 
@@ -118,6 +125,7 @@ export const make = <C extends ConfigSchema = typeof none>(
   surface: options.surface,
   config: (options.config ?? none) as C,
   tile: options.tile,
+  screen: options.surface === 'strip' ? options.screen : undefined,
   offers: options.offers?.id,
 });
 
@@ -129,6 +137,8 @@ export const Resolved = Schema.Union([
     tile: Bindings,
     /** A strip preset's bindings, one per dial. */
     strip: Schema.optional(Schema.Array(Bindings)),
+    /** A strip preset's live screen layout, when it lays the screen out itself. */
+    screen: Schema.optional(Show),
   }),
   Schema.TaggedStruct('Unconfigured', {
     title: Schema.String,
@@ -163,6 +173,7 @@ export const resolve = (
             title: preset.title,
             ...(preset.icon === undefined ? {} : { icon: preset.icon }),
             ...(isStrip(tile) ? { tile: {}, strip: tile.slice(0, deck.dials) } : { tile }),
+            ...(preset.screen === undefined ? {} : { screen: preset.screen(config, deck) }),
           };
         }),
         Effect.catch((error) =>

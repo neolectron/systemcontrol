@@ -5,7 +5,7 @@ import * as Json from '@systemcontrol/core/contract/Json.ts';
 import { Store } from '@systemcontrol/core/store/Store.ts';
 import { Registry } from '@systemcontrol/core/registry/Registry.ts';
 import { Effect, Option, Schema, Stream, SubscriptionRef } from 'effect';
-import { shown } from '../surfaces/DeckDial.ts';
+import { shown } from '../surfaces/DeckKnob.ts';
 import { Deck, Status } from '../device/Deck.ts';
 import { DeckState } from '../profile/DeckState.ts';
 import { page } from '../profile/Profile.ts';
