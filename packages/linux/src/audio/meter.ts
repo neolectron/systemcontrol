@@ -77,9 +77,9 @@ export class AudioMeter extends Context.Service<
                 'parec',
                 [
                   ...target,
-                  // A meter only listens to playback: marked a monitor, desktops don't
-                  // report it as a microphone in use.
-                  '--property=stream.monitor=true',
+                  // A meter only listens: a passive node never keeps the graph running, and
+                  // desktop privacy indicators don't report it as a microphone in use.
+                  '--property=node.passive=true',
                   '--raw',
                   '--format=s16le',
                   '--channels=1',

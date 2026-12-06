@@ -59,7 +59,7 @@ const started = (source: MeterSource) =>
     return commands;
   });
 
-it.effect('every capture is marked a monitor, so desktops never see a microphone', () =>
+it.effect('every capture is passive, so desktops never see a microphone', () =>
   Effect.gen(function* () {
     const streams = yield* started({ _tag: 'Streams', indexes: [12, 34] });
     const output = yield* started({ _tag: 'Output' });
@@ -67,7 +67,7 @@ it.effect('every capture is marked a monitor, so desktops never see a microphone
     assert.strictEqual(output.length, 1);
     for (const command of [...streams, ...output]) {
       assert.strictEqual(command[0], 'parec');
-      assert.include(command, '--property=stream.monitor=true');
+      assert.include(command, '--property=node.passive=true');
     }
     assert.deepStrictEqual(
       [...streams, ...output].map((command) => command[1]),
