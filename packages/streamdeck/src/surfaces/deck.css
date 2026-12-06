@@ -466,9 +466,10 @@
 }
 .deck [data-surface^='key'][data-input] > *,
 .deck [data-surface^='dial'][data-input] > * {
-  outline: 3px solid var(--input);
-  outline-offset: -3px;
+  /* In deck pixels: the Studio draws the deck at about half size, so this is ~3.5px on screen. */
+  outline: 7px solid var(--input);
+  outline-offset: -7px;
 }
 .deck [data-surface^='knob'][data-input] .deck-knob-cap {
-  filter: drop-shadow(0 0 2px var(--input)) drop-shadow(0 0 5px var(--input));
+  filter: drop-shadow(0 0 4px var(--input)) drop-shadow(0 0 10px var(--input));
 }
