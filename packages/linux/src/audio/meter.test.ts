@@ -1,5 +1,9 @@
 import { assert, it } from '@effect/vitest';
-import { loudest, loudness, silent, step } from './meter.ts';
+import { Effect, Layer, PlatformError, Stream } from 'effect';
+import { ChildProcessSpawner } from 'effect/process';
+import { TestClock } from 'effect/testing';
+import { AudioMeter, loudest, loudness, silent, step } from './meter.ts';
+import type { MeterSource } from './meter.ts';
 
 it('a level reads on a 60 dB scale', () => {
   assert.strictEqual(loudness(0), 0);
@@ -30,3 +34,44 @@ it('reads the loudest sample of 16-bit audio', () => {
   const bytes = new Uint8Array(new Int16Array([100, -16384, 3000]).buffer);
   assert.strictEqual(loudest(bytes), 0.5);
 });
+
+/** The `parec` command lines a meter of `source` starts. */
+const started = (source: MeterSource) =>
+  Effect.gen(function* () {
+    const commands: Array<ReadonlyArray<string>> = [];
+    const spawner = Layer.succeed(
+      ChildProcessSpawner.ChildProcessSpawner,
+      ChildProcessSpawner.make((command) => {
+        if (command._tag === 'StandardCommand')
+          commands.push([command.command, ...command.args.map(String)]);
+        return Effect.fail(
+          PlatformError.systemError({ _tag: 'NotFound', module: 'ChildProcess', method: 'spawn' }),
+        );
+      }),
+    );
+    yield* Effect.scoped(
+      Effect.gen(function* () {
+        const meter = yield* AudioMeter;
+        yield* meter.levels(source).pipe(Stream.runDrain, Effect.forkScoped);
+        yield* TestClock.adjust('200 millis');
+      }),
+    ).pipe(Effect.provide(AudioMeter.layer.pipe(Layer.provide(spawner))));
+    return commands;
+  });
+
+it.effect('every capture is marked a monitor, so desktops never see a microphone', () =>
+  Effect.gen(function* () {
+    const streams = yield* started({ _tag: 'Streams', indexes: [12, 34] });
+    const output = yield* started({ _tag: 'Output' });
+    assert.strictEqual(streams.length, 2);
+    assert.strictEqual(output.length, 1);
+    for (const command of [...streams, ...output]) {
+      assert.strictEqual(command[0], 'parec');
+      assert.include(command, '--property=stream.monitor=true');
+    }
+    assert.deepStrictEqual(
+      [...streams, ...output].map((command) => command[1]),
+      ['--monitor-stream=12', '--monitor-stream=34', '--device=@DEFAULT_MONITOR@'],
+    );
+  }),
+);
