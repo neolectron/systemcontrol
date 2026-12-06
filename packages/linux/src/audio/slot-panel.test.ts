@@ -111,9 +111,11 @@ it.effect('the Mixer expands Spotify over its free slots into a now-playing pane
         'Life Will Change',
         'Lyn',
       ]);
-      // Its knob, the last app slot's, turns Spotify.
-      const [knob] = yield* first(registry.face('audio.volume', { target: 'slot:4' }));
-      assert.strictEqual(knob?._tag === 'Ready' && knob.value.title, 'Spotify');
+      // Every knob under the panel turns Spotify and shows its volume.
+      for (const slot of [1, 2, 3, 4]) {
+        const [knob] = yield* first(registry.face('audio.volume', { target: `slot:${slot}` }));
+        assert.strictEqual(knob?._tag === 'Ready' && knob.value.title, 'Spotify', `slot ${slot}`);
+      }
     }),
   ),
 );

@@ -45,24 +45,18 @@ type Expanded = typeof Expanded.Type;
 
 /**
  * Which app each slot holds. In mixer order; but an expanded app takes the
- * last app slot, its panel spreading left over every free one, and the other
- * apps keep the slots before it, so nothing is ever under the panel. A slot
- * target (`slot:<n>`) and the knob under it follow this.
+ * last app slot and every free one before it, which its panel covers, so
+ * each knob under the panel turns it. The other apps keep the slots before
+ * it, so nothing is ever under the panel. A slot target (`slot:<n>`) and the
+ * knob under it follow this.
  */
-export const arrange = (
-  keys: ReadonlyArray<string>,
-  expanded: Expanded,
-): ReadonlyArray<string | undefined> => {
+export const arrange = (keys: ReadonlyArray<string>, expanded: Expanded): ReadonlyArray<string> => {
   if (expanded === null || !keys.includes(expanded.key) || expanded.slots < 1) return keys;
   const others = keys.filter((key) => key !== expanded.key).slice(0, expanded.slots - 1);
-  return [
-    ...others,
-    ...Array.from({ length: expanded.slots - 1 - others.length }, () => undefined),
-    expanded.key,
-  ];
+  return [...others, ...Array.from({ length: expanded.slots - others.length }, () => expanded.key)];
 };
 
-const resolve = (target: string, slots: ReadonlyArray<string | undefined>) => {
+const resolve = (target: string, slots: ReadonlyArray<string>) => {
   const slot = slotOf(target);
   return slot === undefined ? target : (slots[slot] ?? target);
 };
@@ -502,7 +496,7 @@ export const layer = plugin.toLayer(
               // Expanded: the other apps, then the panel over the free slots and the app's own.
               const others = Option.isNone(panel)
                 ? []
-                : held.slice(0, slots - 1).filter((key) => key !== undefined);
+                : held.slice(0, slots - 1).filter((key) => key !== open?.key);
               const regions: ReadonlyArray<Region> = Option.isSome(panel)
                 ? [
                     ...others.map((key, slot) => slotRegion(slot, apps(key), expands(key), slots)),

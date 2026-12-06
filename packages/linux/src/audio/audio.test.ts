@@ -239,14 +239,14 @@ it.effect('a slot shows what its app plays as a meter, and a muted one doesn’t
   ),
 );
 
-it('an expanded app takes the last slot, the others keep theirs before it', () => {
+it('an expanded app takes the last slot and the free ones its panel covers', () => {
   const keys = ['discord', 'spotify', 'firefox'];
   assert.deepStrictEqual(AudioPlugin.arrange(keys, null), keys);
   assert.deepStrictEqual(AudioPlugin.arrange(keys, { key: 'spotify', slots: 5 }), [
     'discord',
     'firefox',
-    undefined,
-    undefined,
+    'spotify',
+    'spotify',
     'spotify',
   ]);
   // More apps than slots: the expanded one keeps the last, the others what fits.
@@ -316,9 +316,15 @@ it.effect(
           '3 player.track audio.collapse',
           '1 master audio.toggle-mute',
         ]);
-        // Its knob follows: the last slot is Spotify, its old one is free.
-        assert.strictEqual(yield* title('slot:4'), 'Spotify');
-        assert.strictEqual(yield* title('slot:2'), 'No app');
+        // Every knob under the panel turns Spotify, the last slot's included.
+        for (const slot of [2, 3, 4]) assert.strictEqual(yield* title(`slot:${slot}`), 'Spotify');
+        yield* registry.invoke('audio.adjust-volume', { target: 'slot:3', delta: 10 });
+        const [turned] = yield* first(registry.watch('audio.volume', { target: 'spotify' }));
+        assert.closeTo(
+          (turned?._tag === 'Ready' ? (turned.value as { volume: number }) : { volume: 0 }).volume,
+          30,
+          0.01,
+        );
 
         // An app that starts playing takes a slot: the panel shrinks, it never covers it.
         fake.set([

@@ -211,7 +211,8 @@ export const DeckViewNoDeps = Html.component({
               const knob = turningOver(placed, model.revealed, current.dials);
               if (placed._tag === 'Panel')
                 return DeckPanel(h, {
-                  key: `${key}:panel:${placed.show.operation}`,
+                  // Kept as it grows or shrinks, so a knob's value over it stays.
+                  key: `${current.id}:panel:${Json.stringify(placed.show)}`,
                   props: {
                     from: placed.from,
                     span: placed.span,
