@@ -168,6 +168,38 @@ describe('deck parity', () => {
     }).pipe(Effect.provide(NodeServices.layer)),
   );
 
+  it.live('the device never draws the Studio’s input outline', () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const raster = yield* Raster;
+      const host = yield* DeckHost;
+      const root = yield* path.fromFileUrl(new URL('../..', import.meta.url));
+      const deckCss = yield* fs.readFileString(path.join(root, 'src/surfaces/deck.css'));
+      yield* Renderer.mount(Sheet(yield* art), {}, host.root);
+      const frames = new Map((yield* host.current).map((frame) => [frame.surface, frame.html]));
+      for (const [surface, size] of [
+        ['key:0', key],
+        ['dial:0', segment],
+      ] as const) {
+        const html = frames.get(surface) ?? '';
+        const plain = yield* raster.rgb(html, size, deckCss);
+        const marked = yield* raster.rgb(
+          html.replace(`data-surface="${surface}"`, `data-surface="${surface}" data-input=""`),
+          size,
+          deckCss,
+        );
+        assert.notStrictEqual(html.indexOf(`data-surface="${surface}"`), -1);
+        assert.deepStrictEqual(marked.data, plain.data, surface);
+      }
+    }).pipe(
+      Effect.scoped,
+      Effect.provide(
+        Layer.mergeAll(DeckHost.layer, Raster.layer).pipe(Layer.provideMerge(NodeServices.layer)),
+      ),
+    ),
+  );
+
   it.live(
     'the Studio draws every kind of surface as the device does',
     () =>

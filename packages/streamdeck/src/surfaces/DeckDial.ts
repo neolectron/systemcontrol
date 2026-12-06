@@ -38,6 +38,7 @@ export const DialMessage = UiSchema.TaggedEnum({
   ExpiredFailure: {},
   TickedScroll: {},
   ElapsedReveal: {},
+  ElapsedFlash: {},
 });
 
 /** What a dial tells the deck: its value is shown while its knob turns, then not. */
@@ -142,11 +143,20 @@ const DialModel = Schema.Struct({
   /** Counts knob actions; while one is recent the value shows in the ring. */
   touches: Schema.Int,
   revealed: Schema.Boolean,
+  /**
+   * The knob or the screen was just used, for the Studio's input outline: a
+   * tap or a turn from the device is over at once, so it shows a moment.
+   */
+  knobLit: Schema.Boolean,
+  screenLit: Schema.Boolean,
+  flashes: Schema.Int,
 });
 type Model = typeof DialModel.Type;
 
 /** How long the value stays in the ring after the knob was used. */
 const revealFor = '2 seconds';
+/** How long a tap or a turn stays outlined in the Studio. */
+const flashFor = '250 millis';
 const scrollEvery = '100 millis';
 
 /** How a dial's screen looks: its face, styled with what was set on the dial. */
@@ -260,6 +270,9 @@ export const DeckDial = DeckDialDef.make({
     tick: 0,
     touches: 0,
     revealed: false,
+    knobLit: false,
+    screenLit: false,
+    flashes: 0,
   }),
   update: {
     PressedKnob: ($) => {
@@ -270,6 +283,8 @@ export const DeckDial = DeckDialDef.make({
         knob: step.phase,
         knobPresses: (n) => n + 1,
         failure: null,
+        knobLit: true,
+        flashes: (n) => n + 1,
       }).run(...run(step.run));
     },
     ReleasedKnob: ($) => {
@@ -294,11 +309,14 @@ export const DeckDial = DeckDialDef.make({
         ...next.model,
         touches: next.model.touches + 1,
         revealed: true,
+        knobLit: true,
+        flashes: next.model.flashes + 1,
       }).run(...run(next.run));
       return $.model.revealed ? turnedNow : turnedNow.emit(DialEvents.Revealed({ on: true }));
     },
     TickedScroll: ($) => $.evolve({ tick: (tick) => tick + 1 }),
     ElapsedReveal: ($) => $.evolve({ revealed: false }).emit(DialEvents.Revealed({ on: false })),
+    ElapsedFlash: ($) => $.evolve({ knobLit: false, screenLit: false }),
     ElapsedTurnWindow: ($) => $.evolve({ pending: 0 }).run(...run(flush($.model, $.props.dial))),
     PressedScreen: ($, { x }) => {
       // A press on the screen may become a swipe, so even a lone tap waits for the release.
@@ -308,6 +326,8 @@ export const DeckDial = DeckDialDef.make({
         screenPresses: (n) => n + 1,
         screenFrom: x,
         failure: null,
+        screenLit: true,
+        flashes: (n) => n + 1,
       }).run(...run(step.run));
     },
     ReleasedScreen: ($, { x }) => {
@@ -327,9 +347,13 @@ export const DeckDial = DeckDialDef.make({
     CancelledScreen: ($) => $.evolve({ screen: Gesture.idle, screenFrom: null }),
     // The device reports a long press itself.
     LongPressedScreen: ($) =>
-      $.evolve({ screen: Gesture.idle, screenFrom: null, failure: null }).run(
-        ...run([$.props.dial?.touchHold]),
-      ),
+      $.evolve({
+        screen: Gesture.idle,
+        screenFrom: null,
+        failure: null,
+        screenLit: true,
+        flashes: (n) => n + 1,
+      }).run(...run([$.props.dial?.touchHold])),
     ElapsedScreenHold: ($) => {
       const step = Gesture.heldLong($.model.screen, screenGestures($.props.dial));
       return $.evolve({ screen: step.phase }).run(...run(step.run));
@@ -346,6 +370,10 @@ export const DeckDial = DeckDialDef.make({
     ExpiredFailure: ($) => $.evolve({ failure: null }),
   },
   subscriptions: ({ model, props, queries }) => [
+    (model.knobLit || model.screenLit) &&
+      Subscription.make('flash', model.flashes, () =>
+        Stream.fromEffect(Effect.as(Effect.sleep(flashFor), DialMessage.ElapsedFlash())),
+      ),
     model.revealed &&
       Subscription.make('reveal', model.touches, () =>
         Stream.fromEffect(Effect.as(Effect.sleep(revealFor), DialMessage.ElapsedReveal())),
@@ -420,6 +448,7 @@ export const DeckDial = DeckDialDef.make({
             ...pluginOf(shown(dial)?.operation),
             'aria-label': name,
             ...(model.failure !== null ? { title: model.failure } : {}),
+            ...(model.screenLit || Gesture.isDown(model.screen) ? { 'data-input': '' } : {}),
           })
           .on('pointerdown', ({ x }) => DialMessage.PressedScreen({ x }))
           .on('pointerup', ({ x }) => DialMessage.ReleasedScreen({ x }))
@@ -433,6 +462,7 @@ export const DeckDial = DeckDialDef.make({
           'data-surface': `knob:${index}`,
           'aria-label': name,
           'aria-valuetext': look.face.value ?? '',
+          ...(model.knobLit || Gesture.isDown(model.knob) ? { 'data-input': '' } : {}),
         })
         .on('pointerdown', DialMessage.PressedKnob())
         .on('pointerup', DialMessage.ReleasedKnob())

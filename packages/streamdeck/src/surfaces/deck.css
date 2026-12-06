@@ -455,3 +455,20 @@
   align-self: center;
   justify-self: center;
 }
+
+/*
+ * Input as it arrives, from the device or the Studio: a key held down, a
+ * screen touched, a knob pressed or turned. Only inside the casing, so the
+ * device itself never draws it.
+ */
+.deck {
+  --input: #7ee07a;
+}
+.deck [data-surface^='key'][data-input] > *,
+.deck [data-surface^='dial'][data-input] > * {
+  outline: 3px solid var(--input);
+  outline-offset: -3px;
+}
+.deck [data-surface^='knob'][data-input] .deck-knob-cap {
+  filter: drop-shadow(0 0 2px var(--input)) drop-shadow(0 0 5px var(--input));
+}

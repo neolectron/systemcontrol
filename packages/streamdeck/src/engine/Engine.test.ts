@@ -587,6 +587,58 @@ it.live('the Studio sees every press, turn and hold the device makes, as it happ
   }).pipe(Effect.scoped),
 );
 
+it.live('the Studio outlines every input as it comes: empty keys, taps and turns too', () =>
+  Effect.gen(function* () {
+    const mock = Mock.make();
+    const { layer: plugins } = yield* demo;
+    const context = yield* Layer.build(
+      Engine.layer({ scan: '10 millis' }).pipe(
+        Layer.provideMerge(plugins),
+        Layer.provideMerge(Registry.layer),
+        Layer.provide([mock.layer, Store.layerMemory, NodeServices.layer]),
+      ),
+    );
+    yield* Context.get(context, DeckState).save(profile);
+    const mirror = yield* mirrorOf(Context.get(context, Painter));
+    /** Whether the surface is drawn and marked as receiving input; undefined until drawn. */
+    const marked = (name: string) =>
+      Effect.map(mirror.surface(name), (node) =>
+        typeof node === 'object' ? node.attrs['data-input'] !== undefined : undefined,
+      );
+    const until = (what: string, name: string, on: boolean) =>
+      eventually(
+        what,
+        Effect.map(marked(name), (value) => (value === on ? true : undefined)),
+      );
+
+    // An empty key, held on the device: outlined until released.
+    yield* until('empty key 5 is drawn', 'key:5', false);
+    yield* mock.input({ _tag: 'KeyDown', key: 5 });
+    yield* until('empty key 5 is outlined', 'key:5', true);
+    assert.isFalse(yield* marked('key:4'));
+    yield* mock.input({ _tag: 'KeyUp', key: 5 });
+    yield* until('empty key 5 is plain again', 'key:5', false);
+
+    // A tap on an empty screen segment is over at once: it flashes, then goes.
+    yield* until('screen 2 is drawn', 'dial:2', false);
+    yield* mock.input({ _tag: 'TouchTap', position: { x: 2 * 200 + 100, y: 50 }, hold: false });
+    yield* until('screen 2 flashes', 'dial:2', true);
+    yield* until('screen 2 is plain again', 'dial:2', false);
+
+    // A turn of a knob with nothing bound flashes the knob; a press holds it.
+    yield* until('knob 2 is drawn', 'knob:2', false);
+    yield* mock.input({ _tag: 'DialRotate', dial: 2, delta: 1 });
+    yield* until('knob 2 flashes', 'knob:2', true);
+    yield* until('knob 2 is plain again', 'knob:2', false);
+    yield* mock.input({ _tag: 'DialDown', dial: 2 });
+    yield* until('knob 2 is outlined while held', 'knob:2', true);
+    yield* Effect.sleep('400 millis');
+    assert.isTrue(yield* marked('knob:2'));
+    yield* mock.input({ _tag: 'DialUp', dial: 2 });
+    yield* until('knob 2 is plain once released', 'knob:2', false);
+  }).pipe(Effect.scoped),
+);
+
 it.live('a plugin’s styles draw its own keys on the device, and nothing else', () =>
   Effect.gen(function* () {
     const mock = Mock.make();

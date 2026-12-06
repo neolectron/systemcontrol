@@ -194,6 +194,8 @@ export const DeckKey = DeckKeyDef.make({
         ...pluginOf(shown(tile)?.operation),
         'aria-label': merged.face.title ?? `Key ${index + 1}`,
         ...(model.failure !== null ? { title: model.failure } : {}),
+        // Held down, even an empty key: the Studio outlines it (see deck.css).
+        ...(pressed ? { 'data-input': '' } : {}),
       })
       .on('pointerdown', KeyMessage.PressedKey())
       .on('pointerup', KeyMessage.ReleasedKey())
