@@ -24,7 +24,8 @@ import type { Input } from '../device/Device.ts';
 import * as Mock from '../device/Mock.ts';
 import { DeckBackend } from '../surfaces/DeckBackend.ts';
 import type { SurfaceNode } from '../surfaces/Surface.ts';
-import { Painter } from './Painter.ts';
+import { FetchHttpClient } from 'effect/http';
+import { equal, Painter } from './Painter.ts';
 import * as Engine from './Engine.ts';
 
 const Lamp = Source.make('demo.lamp', {
@@ -236,7 +237,12 @@ it.live(
       const engine = Engine.layer({ scan: '10 millis' }).pipe(
         Layer.provideMerge(plugins),
         Layer.provideMerge(Registry.layer),
-        Layer.provide([mock.layer, Layer.succeedContext(store), NodeServices.layer]),
+        Layer.provide([
+          mock.layer,
+          Layer.succeedContext(store),
+          NodeServices.layer,
+          FetchHttpClient.layer,
+        ]),
       );
       const run = <A, E>(effect: Effect.Effect<A, E, DeckState>) =>
         Effect.scoped(
@@ -326,6 +332,91 @@ it.live(
   20_000,
 );
 
+/** Waits until the mock deck has had no write for a while: the painter is idle. */
+const settled = (mock: ReturnType<typeof Mock.make>) =>
+  Effect.gen(function* () {
+    let seen = -1;
+    while (seen !== mock.writes.length) {
+      seen = mock.writes.length;
+      yield* Effect.sleep('300 millis');
+    }
+  });
+
+it.live(
+  'the deck ends up showing exactly what a fresh draw shows, however many partial writes got it there',
+  () =>
+    Effect.gen(function* () {
+      const { layer: plugins } = yield* demo;
+      const store = yield* Layer.build(Store.layerMemory);
+      const engine = (mock: ReturnType<typeof Mock.make>) =>
+        Engine.layer({ scan: '10 millis' }).pipe(
+          Layer.provideMerge(plugins),
+          Layer.provideMerge(Registry.layer),
+          Layer.provide([
+            mock.layer,
+            Layer.succeedContext(store),
+            NodeServices.layer,
+            FetchHttpClient.layer,
+          ]),
+        );
+      const live = Mock.make();
+      yield* Effect.scoped(
+        Effect.gen(function* () {
+          const context = yield* Layer.build(engine(live));
+          const registry = Context.get(context, Registry);
+          yield* Context.get(context, DeckState).save(profile);
+          yield* eventually(
+            'the deck is drawn',
+            Effect.sync(() => (keyWrites(live, 35) > 0 ? true : undefined)),
+          );
+          yield* settled(live);
+          // Panels open and close over the strip, keys change: each writes only what differs.
+          for (const from of [1, 2, 0]) {
+            yield* registry.invoke('deck.show-panel', {
+              operation: 'demo.lamp',
+              from,
+              span: 3,
+              seconds: 0,
+            });
+            yield* settled(live);
+            yield* tap(live, 0);
+            yield* settled(live);
+            yield* registry.invoke('deck.hide-panel', {});
+            yield* settled(live);
+          }
+          yield* tap(live, 0);
+          yield* settled(live);
+          const partial = live.writes.filter(
+            (write) => write.kind === 'lcd' && write.image.width % 200 !== 0,
+          );
+          assert.isAbove(partial.length, 0, 'some strip writes were narrower than a segment');
+        }),
+      );
+      // A fresh engine on the same state draws every surface whole.
+      const fresh = Mock.make();
+      yield* Effect.scoped(
+        Effect.gen(function* () {
+          yield* Layer.build(engine(fresh));
+          yield* eventually(
+            'the fresh deck is drawn',
+            Effect.sync(() => (keyWrites(fresh, 35) > 0 ? true : undefined)),
+          );
+          yield* settled(fresh);
+        }),
+      );
+      assert.isTrue(equal(live.strip, fresh.strip), 'the strip shows the same');
+      for (let key = 0; key < 36; key++) {
+        const shown = live.key(key);
+        const expected = fresh.key(key);
+        assert.isTrue(
+          shown !== undefined && expected !== undefined && equal(shown, expected),
+          `key ${key} shows the same`,
+        );
+      }
+    }),
+  30_000,
+);
+
 it.live('the knobs and the touch screen take every hardware gesture', () =>
   Effect.gen(function* () {
     const mock = Mock.make();
@@ -334,7 +425,7 @@ it.live('the knobs and the touch screen take every hardware gesture', () =>
       Engine.layer({ scan: '10 millis' }).pipe(
         Layer.provideMerge(plugins),
         Layer.provideMerge(Registry.layer),
-        Layer.provide([mock.layer, Store.layerMemory, NodeServices.layer]),
+        Layer.provide([mock.layer, Store.layerMemory, NodeServices.layer, FetchHttpClient.layer]),
       ),
     );
     const state = Context.get(context, DeckState);
@@ -386,7 +477,7 @@ it.live(
         Engine.layer({ scan: '10 millis' }).pipe(
           Layer.provideMerge(plugins),
           Layer.provideMerge(Registry.layer),
-          Layer.provide([mock.layer, Store.layerMemory, NodeServices.layer]),
+          Layer.provide([mock.layer, Store.layerMemory, NodeServices.layer, FetchHttpClient.layer]),
         ),
       );
       const state = Context.get(context, DeckState);
@@ -399,16 +490,17 @@ it.live(
       const show = { operation: 'demo.lamp', from: 1, span: 4, seconds: 0 };
       yield* mock.clear;
       yield* registry.invoke('deck.show-panel', show);
+      // Drawn as one image over segments 1 to 4; only the columns it changes are written.
+      const strip = (write: Mock.Write) =>
+        write.kind === 'lcd' ? { from: write.x, to: write.x + write.image.width } : undefined;
       yield* eventually(
         'the panel is drawn over segments 1 to 4',
-        Effect.sync(() =>
-          mock.writes.some(
-            (write) => write.kind === 'lcd' && write.x === 200 && write.image.width === 800,
-          )
-            ? true
-            : undefined,
-        ),
+        Effect.sync(() => (mock.writes.some((write) => strip(write)) ? true : undefined)),
       );
+      for (const write of mock.writes) {
+        const span = strip(write);
+        if (span) assert.isTrue(span.from >= 200 && span.to <= 1000, `${span.from}..${span.to}`);
+      }
       // A touch under the panel closes it, and the segments come back.
       yield* mock.clear;
       yield* mock.input({ _tag: 'TouchTap', position: { x: 500, y: 50 }, hold: false });
@@ -420,9 +512,10 @@ it.live(
         'the segments under it are drawn again',
         Effect.sync(() =>
           [200, 400, 600, 800].every((x) =>
-            mock.writes.some(
-              (write) => write.kind === 'lcd' && write.x === x && write.image.width === 200,
-            ),
+            mock.writes.some((write) => {
+              const span = strip(write);
+              return span !== undefined && span.from < x + 200 && span.to > x;
+            }),
           )
             ? true
             : undefined,
@@ -498,7 +591,7 @@ it.live('works with the deck unplugged: the Studio mirrors it, presses from it r
       Engine.layer({ scan: '10 millis' }).pipe(
         Layer.provideMerge(plugins),
         Layer.provideMerge(Registry.layer),
-        Layer.provide([mock.layer, Store.layerMemory, NodeServices.layer]),
+        Layer.provide([mock.layer, Store.layerMemory, NodeServices.layer, FetchHttpClient.layer]),
       ),
     );
     const state = Context.get(context, DeckState);
@@ -559,7 +652,7 @@ it.live('the Studio sees every press, turn and hold the device makes, as it happ
       Engine.layer({ scan: '10 millis' }).pipe(
         Layer.provideMerge(plugins),
         Layer.provideMerge(Registry.layer),
-        Layer.provide([mock.layer, Store.layerMemory, NodeServices.layer]),
+        Layer.provide([mock.layer, Store.layerMemory, NodeServices.layer, FetchHttpClient.layer]),
       ),
     );
     yield* Context.get(context, DeckState).save(profile);
@@ -617,7 +710,7 @@ it.live('the Studio outlines every input as it comes: empty keys, taps and turns
       Engine.layer({ scan: '10 millis' }).pipe(
         Layer.provideMerge(plugins),
         Layer.provideMerge(Registry.layer),
-        Layer.provide([mock.layer, Store.layerMemory, NodeServices.layer]),
+        Layer.provide([mock.layer, Store.layerMemory, NodeServices.layer, FetchHttpClient.layer]),
       ),
     );
     yield* Context.get(context, DeckState).save(profile);
@@ -669,7 +762,7 @@ it.live('a plugin’s styles draw its own keys on the device, and nothing else',
       Engine.layer({ scan: '10 millis' }).pipe(
         Layer.provideMerge(plugins),
         Layer.provideMerge(Registry.layer),
-        Layer.provide([mock.layer, Store.layerMemory, NodeServices.layer]),
+        Layer.provide([mock.layer, Store.layerMemory, NodeServices.layer, FetchHttpClient.layer]),
       ),
     );
     yield* Context.get(context, DeckState).save(profile);
@@ -678,7 +771,7 @@ it.live('a plugin’s styles draw its own keys on the device, and nothing else',
       Effect.sync(() => {
         const write = mock.writes.findLast((each) => each.kind === 'key' && each.index === key);
         if (write?.kind !== 'key') return undefined;
-        const at = (56 * write.image.width + 6) * 3;
+        const at = (56 * write.image.width + 6) * 4;
         return Array.from(write.image.data.subarray(at, at + 3));
       });
     const only = (channel: number) => (rgb: ReadonlyArray<number> | undefined) =>
@@ -710,7 +803,7 @@ it.live('a preset key runs once configured; until then it shows “Set up” and
       Engine.layer({ scan: '10 millis' }).pipe(
         Layer.provideMerge(plugins),
         Layer.provideMerge(Registry.layer),
-        Layer.provide([mock.layer, Store.layerMemory, NodeServices.layer]),
+        Layer.provide([mock.layer, Store.layerMemory, NodeServices.layer, FetchHttpClient.layer]),
       ),
     );
     const state = Context.get(context, DeckState);
@@ -771,7 +864,7 @@ it.live('a strip preset fills every dial of its page; a dial set on the page ove
       Engine.layer({ scan: '10 millis' }).pipe(
         Layer.provideMerge(plugins),
         Layer.provideMerge(Registry.layer),
-        Layer.provide([mock.layer, Store.layerMemory, NodeServices.layer]),
+        Layer.provide([mock.layer, Store.layerMemory, NodeServices.layer, FetchHttpClient.layer]),
       ),
     );
     const state = Context.get(context, DeckState);
@@ -824,7 +917,7 @@ it.live('a strip app lays the screen out itself, live, and its regions take the 
       Engine.layer({ scan: '10 millis' }).pipe(
         Layer.provideMerge(plugins),
         Layer.provideMerge(Registry.layer),
-        Layer.provide([mock.layer, Store.layerMemory, NodeServices.layer]),
+        Layer.provide([mock.layer, Store.layerMemory, NodeServices.layer, FetchHttpClient.layer]),
       ),
     );
     const mirror = yield* mirrorOf(Context.get(context, Painter));
@@ -892,7 +985,7 @@ it.live(
         Engine.layer({ scan: '10 millis' }).pipe(
           Layer.provideMerge(plugins),
           Layer.provideMerge(Registry.layer),
-          Layer.provide([mock.layer, Store.layerMemory, NodeServices.layer]),
+          Layer.provide([mock.layer, Store.layerMemory, NodeServices.layer, FetchHttpClient.layer]),
         ),
       );
       const state = Context.get(context, DeckState);
@@ -948,7 +1041,7 @@ it.live('a profile exported through the Registry imports back, with what won’t
       Engine.layer({ scan: '10 millis' }).pipe(
         Layer.provideMerge(plugins),
         Layer.provideMerge(Registry.layer),
-        Layer.provide([mock.layer, Store.layerMemory, NodeServices.layer]),
+        Layer.provide([mock.layer, Store.layerMemory, NodeServices.layer, FetchHttpClient.layer]),
       ),
     );
     const state = Context.get(context, DeckState);
@@ -997,7 +1090,7 @@ it.live('a panel opened over a strip app covers only its empty slots, never its 
       Engine.layer({ scan: '10 millis' }).pipe(
         Layer.provideMerge(plugins),
         Layer.provideMerge(Registry.layer),
-        Layer.provide([mock.layer, Store.layerMemory, NodeServices.layer]),
+        Layer.provide([mock.layer, Store.layerMemory, NodeServices.layer, FetchHttpClient.layer]),
       ),
     );
     const state = Context.get(context, DeckState);

@@ -133,9 +133,19 @@ Schema'd Model, messages and a pure `update`; side effects are Commands
   dial, and the touch screen's regions as `DeckScreen` (a face) or
   `DeckPanel` (a panel).
 - On the server it is mounted on `DeckHost`, an effect/ui `Renderer.Host`
-  that keeps a node tree, serialises each key's subtree to HTML on commit and
-  rasterises only the keys that changed with Takumi. Hardware input is
-  dispatched to the key elements' handlers, like a click in a browser.
+  that keeps a node tree. The renderer's own mutations (`setAttr`,
+  `setText`, inserts, removals) mark the surface they land on, so each commit
+  publishes just the surfaces that changed, as one batch, with no comparing of
+  whole trees. Hardware input is dispatched to the key elements' handlers,
+  like a click in a browser.
+- `Painter` keeps the latest frame of each surface waiting (one that changes
+  again while the deck is busy is drawn once), rasterises a batch in parallel
+  with Takumi, and writes only what the device doesn't already show: a key
+  whose pixels didn't change is skipped, and the touch strip, which takes any
+  rectangle, gets only the columns that differ. Surfaces reach Takumi as
+  HTML on purpose: only its HTML reader styles an inline `svg` (the gauge
+  ring) from deck.css; a node tree makes each `svg` an isolated image and
+  draws no faster.
 - In the browser the Studio mounts the same `DeckView` with `BrowserHost`
   from the frame the engine streams over RPC, and sends clicks back as the
   same input events. The preview and the device are two projections of one

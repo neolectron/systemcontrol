@@ -2,8 +2,8 @@ import * as Telemetry from '@systemcontrol/core/telemetry/Telemetry.ts';
 import { Clock, Context, Effect, Layer, Metric, Queue, Stream, SubscriptionRef } from 'effect';
 import { Renderer } from 'effect/ui';
 import { Deck } from '../device/Deck.ts';
-import { keyCount, type Input, type Layout } from '../device/Device.ts';
-import type { SurfaceChange } from '../surfaces/Surface.ts';
+import { keyCount, type Input, type Layout, type Rgba } from '../device/Device.ts';
+import { html, type SurfaceChange } from '../surfaces/Surface.ts';
 import { DeckView } from '../surfaces/DeckView.ts';
 import { DeckHost, type Frame } from './DeckHost.ts';
 import { Raster, type RasterError } from './Raster.ts';
@@ -91,6 +91,11 @@ export const framesDrawn = Metric.counter('deck.frames', {
   description: 'Surfaces drawn on the device, by kind (key, screen).',
   incremental: true,
 });
+export const framesSkipped = Metric.counter('deck.frames.skipped', {
+  description:
+    'Surfaces rasterised to the pixels the device already shows, so not written, by kind.',
+  incremental: true,
+});
 export const rasterDuration = Metric.timer('deck.raster.duration', {
   description: 'Time to rasterise a surface, by kind.',
 });
@@ -102,20 +107,93 @@ export const inputs = Metric.counter('deck.inputs', {
   incremental: true,
 });
 
+/** The columns `from` to `to` (exclusive) of an image. */
+export const columns = (image: Rgba, from: number, to: number): Rgba => {
+  if (from === 0 && to === image.width) return image;
+  const width = to - from;
+  const data = new Uint8Array(width * image.height * 4);
+  for (let row = 0; row < image.height; row++)
+    data.set(
+      image.data.subarray((row * image.width + from) * 4, (row * image.width + to) * 4),
+      row * width * 4,
+    );
+  return { width, height: image.height, data };
+};
+
+/** Whether two pixel buffers hold the same bytes. */
+export const equal = (a: Uint8Array, b: Uint8Array) => {
+  if (a.length !== b.length) return false;
+  for (let at = 0; at < a.length; at++) if (a[at] !== b[at]) return false;
+  return true;
+};
+
+const samePixel = (a: Uint8Array, b: Uint8Array, at: number) =>
+  a[at] === b[at] && a[at + 1] === b[at + 1] && a[at + 2] === b[at + 2] && a[at + 3] === b[at + 3];
+
+/**
+ * What the touch strip shows, kept to compare each new region with: the strip
+ * takes any rectangle, so only the columns that differ are written.
+ */
+export const makeStrip = (width: number, height: number) => {
+  const stride = width * 4;
+  const shown = new Uint8Array(stride * height);
+  /** Columns whose pixels on the device are known: none after a replug. */
+  const known = new Uint8Array(width);
+  return {
+    width,
+    height,
+    /** The device's pixels are unknown again (a replug): every column is written next time. */
+    forget: () => known.fill(0),
+    /**
+     * Records `image` drawn at column `x` as shown and returns the span of its
+     * columns to write: those that differ, or aren't known. Undefined when the
+     * strip already shows it all.
+     */
+    change: (
+      x: number,
+      image: Rgba,
+    ): { readonly from: number; readonly to: number } | undefined => {
+      const span = image.width * 4;
+      let from = image.width;
+      let to = 0;
+      for (let column = 0; column < image.width; column++)
+        if (known[x + column] === 0) {
+          from = Math.min(from, column);
+          to = column + 1;
+        }
+      for (let row = 0; row < image.height; row++) {
+        const before = shown.subarray(row * stride + x * 4, row * stride + x * 4 + span);
+        const after = image.data.subarray(row * span, row * span + span);
+        if (equal(before, after)) continue;
+        let left = 0;
+        while (left < from * 4 && samePixel(before, after, left)) left += 4;
+        let right = span - 4;
+        while (right >= to * 4 && samePixel(before, after, right)) right -= 4;
+        from = Math.min(from, left / 4);
+        to = Math.max(to, right / 4 + 1);
+        before.set(after);
+      }
+      known.fill(1, x, x + image.width);
+      return from < to ? { from, to } : undefined;
+    },
+  };
+};
+
 /** Rasterises a surface, then writes it, timing both for the render metrics. */
-const draw = <I>(
+const draw = (
   kind: string,
-  rasterise: Effect.Effect<I, RasterError>,
-  write: (image: I) => Effect.Effect<void, unknown>,
+  rasterise: Effect.Effect<Rgba, RasterError>,
+  write: (image: Rgba) => Effect.Effect<boolean, unknown>,
 ) =>
   Effect.gen(function* () {
     const started = yield* Clock.currentTimeMillis;
     const image = yield* rasterise;
     const rasterised = yield* Clock.currentTimeMillis;
-    yield* write(image);
+    yield* Telemetry.time(rasterDuration, started, rasterised, { kind });
+    const wrote = yield* write(image);
+    if (!wrote) return yield* Metric.update(Metric.withAttributes(framesSkipped, { kind }), 1);
     const written = yield* Clock.currentTimeMillis;
     yield* Metric.update(Metric.withAttributes(framesDrawn, { kind }), 1);
-    yield* Telemetry.time(rasterDuration, started, rasterised, { kind });
     yield* Telemetry.time(writeDuration, rasterised, written, { kind });
   });
 
@@ -145,6 +223,15 @@ export class Painter extends Context.Service<
       const style = yield* DeckStyle;
       yield* Renderer.mount(DeckView, {}, host.root);
 
+      /** Each key's pixels as last written, to skip writing them again. */
+      const keys = new Map<number, Uint8Array>();
+      let strip: ReturnType<typeof makeStrip> | undefined;
+      const stripOf = (size: { readonly width: number; readonly height: number }) => {
+        if (strip?.width !== size.width || strip.height !== size.height)
+          strip = makeStrip(size.width, size.height);
+        return strip;
+      };
+
       const paint = (frame: Frame) =>
         Effect.gen(function* () {
           const layout = yield* SubscriptionRef.get(deck.layout);
@@ -152,16 +239,32 @@ export class Painter extends Context.Service<
           const [kind, index] = frame.surface.split(':');
           const at = Number(index);
           if (kind === 'key')
-            return yield* draw('key', raster.rgb(frame.html, layout.key, css), (image) =>
-              deck.key(at, image),
-            );
+            return yield* draw('key', raster.rgba(html(frame.node), layout.key, css), (image) => {
+              const shown = keys.get(at);
+              if (shown && equal(shown, image.data)) return Effect.succeed(false);
+              keys.set(at, image.data);
+              return Effect.as(deck.key(at, image), true);
+            });
           if (kind === 'screen' && layout.lcd) {
             const width = segmentWidth(layout);
             const span = Number(frame.surface.split(':')[2]);
+            const screen = stripOf(layout.lcd);
             return yield* draw(
               kind,
-              raster.rgb(frame.html, { width: span * width, height: layout.lcd.height }, css),
-              (image) => deck.lcd(at * width, image),
+              raster.rgba(
+                html(frame.node),
+                { width: span * width, height: layout.lcd.height },
+                css,
+              ),
+              (image) => {
+                const changed = screen.change(at * width, image);
+                return changed
+                  ? Effect.as(
+                      deck.lcd(at * width + changed.from, columns(image, changed.from, changed.to)),
+                      true,
+                    )
+                  : Effect.succeed(false);
+              },
             );
           }
           // Knobs have no screen: only the Studio draws them.
@@ -171,20 +274,51 @@ export class Painter extends Context.Service<
           ),
         );
 
-      yield* host.frames.pipe(Stream.runForEach(paint), Effect.forkScoped);
-      const repaint = Effect.flatMap(host.current, (frames) =>
-        Effect.forEach(frames, paint, { discard: true }),
+      // Surfaces wait here to be drawn, the latest frame of each: one that
+      // changes again while the deck is busy is drawn once, as it is now.
+      const pending = new Map<string, Frame>();
+      let unknown = false;
+      const wake = yield* Queue.sliding<void>(1);
+      const schedule = (frames: ReadonlyArray<Frame>, forget = false) =>
+        Effect.andThen(
+          Effect.sync(() => {
+            if (forget) unknown = true;
+            for (const frame of frames) pending.set(frame.surface, frame);
+          }),
+          Queue.offer(wake, undefined),
+        );
+      yield* Queue.take(wake).pipe(
+        Effect.flatMap(() => {
+          const batch = [...pending.values()];
+          pending.clear();
+          if (unknown) {
+            unknown = false;
+            keys.clear();
+            strip?.forget();
+          }
+          // Rasterised together on Takumi's threads; the device takes the writes in turn.
+          return Effect.forEach(batch, paint, { concurrency: 'unbounded', discard: true });
+        }),
+        Effect.forever,
+        Effect.forkScoped,
       );
-      // A new stylesheet (deck.css edited, a plugin added) redraws every surface.
+      yield* host.frames.pipe(
+        Stream.runForEach((frames) => schedule(frames)),
+        Effect.forkScoped,
+      );
+      const repaint = (forget: boolean) =>
+        Effect.flatMap(host.current, (frames) => schedule(frames, forget));
+      // A new stylesheet (deck.css edited, a plugin added) redraws every surface; those it doesn't change aren't written.
       yield* SubscriptionRef.changes(style.css).pipe(
         Stream.drop(1),
-        Stream.runForEach(() => repaint),
+        Stream.runForEach(() => repaint(false)),
         Effect.forkScoped,
       );
       yield* SubscriptionRef.changes(deck.status).pipe(
         Stream.runForEach((status) =>
           status._tag === 'Connected'
-            ? repaint
+            ? // What a deck shows after it was away is unknown: everything is written again.
+              repaint(true)
             : Effect.flatMap(SubscriptionRef.get(deck.layout), (layout) =>
                 // An unplugged deck holds nothing down.
                 Effect.sync(() => {

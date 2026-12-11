@@ -2,11 +2,13 @@ import { NodeServices } from '@effect/platform-node';
 import { assert, describe, it } from '@effect/vitest';
 import { Config, Effect, FileSystem, Layer, Path, Schema, Stream } from 'effect';
 import { Base64 } from 'effect/encoding';
+import { FetchHttpClient } from 'effect/http';
 import { ChildProcess, ChildProcessSpawner } from 'effect/process';
 import { Renderer } from 'effect/ui';
 import { Html } from 'effect/ui/html';
 import { DeckHost } from '../engine/DeckHost.ts';
 import { Raster } from '../engine/Raster.ts';
+import { html, type SurfaceNode } from './Surface.ts';
 import { faceView, type Look } from './FaceView.ts';
 import { panelView } from './PanelView.ts';
 
@@ -133,7 +135,7 @@ type Image = { readonly width: number; readonly height: number; readonly data: U
 /** Share of pixels with no close match within one pixel in the other image: tolerant of anti-aliasing, not of shapes or colours. */
 const mismatch = (a: Image, b: Image) => {
   let bad = 0;
-  const at = (image: Image, x: number, y: number) => (y * image.width + x) * 3;
+  const at = (image: Image, x: number, y: number) => (y * image.width + x) * 4;
   for (let y = 0; y < a.height; y++)
     for (let x = 0; x < a.width; x++) {
       let found = false;
@@ -181,25 +183,28 @@ describe('deck parity', () => {
       const root = yield* path.fromFileUrl(new URL('../..', import.meta.url));
       const deckCss = yield* fs.readFileString(path.join(root, 'src/surfaces/deck.css'));
       yield* Renderer.mount(Sheet(yield* art), {}, host.root);
-      const frames = new Map((yield* host.current).map((frame) => [frame.surface, frame.html]));
+      const frames = new Map((yield* host.current).map((frame) => [frame.surface, frame.node]));
       for (const [surface, size] of [
         ['key:0', key],
         ['screen:0:1', segment],
       ] as const) {
-        const html = frames.get(surface) ?? '';
-        const plain = yield* raster.rgb(html, size, deckCss);
-        const marked = yield* raster.rgb(
-          html.replace(`data-surface="${surface}"`, `data-surface="${surface}" data-input=""`),
+        const node = frames.get(surface);
+        assert(node !== undefined && typeof node !== 'string', surface);
+        const plain = yield* raster.rgba(html(node), size, deckCss);
+        const marked = yield* raster.rgba(
+          html({ ...node, attrs: { ...node.attrs, 'data-input': '' } }),
           size,
           deckCss,
         );
-        assert.notStrictEqual(html.indexOf(`data-surface="${surface}"`), -1);
         assert.deepStrictEqual(marked.data, plain.data, surface);
       }
     }).pipe(
       Effect.scoped,
       Effect.provide(
-        Layer.mergeAll(DeckHost.layer, Raster.layer).pipe(Layer.provideMerge(NodeServices.layer)),
+        Layer.mergeAll(DeckHost.layer, Raster.layer).pipe(
+          Layer.provide(FetchHttpClient.layer),
+          Layer.provideMerge(NodeServices.layer),
+        ),
       ),
     ),
   );
@@ -216,7 +221,9 @@ describe('deck parity', () => {
         const chromium = yield* Config.String('CHROMIUM');
         const image = yield* art;
         yield* Renderer.mount(Sheet(image), {}, host.root);
-        const frames = new Map((yield* host.current).map((frame) => [frame.surface, frame.html]));
+        const frames = new Map<string, SurfaceNode>(
+          (yield* host.current).map((frame) => [frame.surface, frame.node]),
+        );
         const root = yield* path.fromFileUrl(new URL('../..', import.meta.url));
         const deckCss = yield* fs.readFileString(path.join(root, 'src/surfaces/deck.css'));
         const surfaces = [...fixtures(image), panel];
@@ -246,7 +253,7 @@ ${deckCss}
 ${placed
   .map(
     ({ surface, x, y }) =>
-      `<div class="live-deck" style="position:absolute;left:${x}px;top:${y}px"><div class="deck" style="--frame:0px;padding:0;background:none;box-shadow:none"><div class="${surface.startsWith('key') ? 'mirror-key' : 'mirror-screen deck-screen'}">${frames.get(surface) ?? ''}</div></div></div>`,
+      `<div class="live-deck" style="position:absolute;left:${x}px;top:${y}px"><div class="deck" style="--frame:0px;padding:0;background:none;box-shadow:none"><div class="${surface.startsWith('key') ? 'mirror-key' : 'mirror-screen deck-screen'}">${html(frames.get(surface) ?? '')}</div></div></div>`,
   )
   .join('\n')}
 </body></html>`;
@@ -286,25 +293,25 @@ ${placed
         yield* handle.exitCode;
         // Takumi decodes the screenshot: an image drawn at its own size is its pixels.
         const png = Base64.encode(yield* fs.readFile(shot));
-        const browser = yield* raster.rgb(
+        const browser = yield* raster.rgba(
           `<div style="display:flex;width:${width}px;height:${height}px"><img src="data:image/png;base64,${png}" style="width:${width}px;height:${height}px"></div>`,
           { width, height },
         );
         const crop = ({ x, y, size }: (typeof placed)[number]): Image => {
-          const data = new Uint8Array(size.width * size.height * 3);
+          const data = new Uint8Array(size.width * size.height * 4);
           for (let row = 0; row < size.height; row++)
             data.set(
               browser.data.subarray(
-                ((y + row) * width + x) * 3,
-                ((y + row) * width + x + size.width) * 3,
+                ((y + row) * width + x) * 4,
+                ((y + row) * width + x + size.width) * 4,
               ),
-              row * size.width * 3,
+              row * size.width * 4,
             );
           return { ...size, data };
         };
         const results = yield* Effect.forEach(placed, (place) =>
           Effect.map(
-            raster.rgb(frames.get(place.surface) ?? '', place.size, deckCss),
+            raster.rgba(html(frames.get(place.surface) ?? ''), place.size, deckCss),
             (device) => ({
               surface: place.surface,
               off: mismatch(device, crop(place)),
@@ -321,7 +328,10 @@ ${placed
       }).pipe(
         Effect.scoped,
         Effect.provide(
-          Layer.mergeAll(DeckHost.layer, Raster.layer).pipe(Layer.provideMerge(NodeServices.layer)),
+          Layer.mergeAll(DeckHost.layer, Raster.layer).pipe(
+            Layer.provide(FetchHttpClient.layer),
+            Layer.provideMerge(NodeServices.layer),
+          ),
         ),
       ),
     60_000,

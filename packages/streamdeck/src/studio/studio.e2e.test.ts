@@ -138,7 +138,7 @@ it.live(
       const engine = Engine.layer({ scan: '10 millis' }).pipe(
         Layer.provideMerge(demo),
         Layer.provideMerge(Registry.layer),
-        Layer.provide([mock.layer, Store.layerMemory, NodeServices.layer]),
+        Layer.provide([mock.layer, Store.layerMemory, NodeServices.layer, FetchHttpClient.layer]),
       );
       const server = yield* Layer.build(
         HttpRouter.serve(Server.routes({ port: 0 })).pipe(

@@ -50,13 +50,13 @@ export const Input = Schema.Union([
 ]);
 export type Input = typeof Input.Type;
 
-/** Packed RGB pixels, the format the HID writer takes. */
-export const Rgb = Schema.Struct({
+/** Packed RGBA pixels, row by row: what the renderer draws and the HID writer takes. */
+export const Rgba = Schema.Struct({
   width: Schema.Int,
   height: Schema.Int,
   data: Schema.Uint8Array,
 });
-export type Rgb = typeof Rgb.Type;
+export type Rgba = typeof Rgba.Type;
 
 export class DeviceError extends Schema.TaggedError<DeviceError>()('DeviceError', {
   operation: Schema.String,
@@ -66,8 +66,8 @@ export class DeviceError extends Schema.TaggedError<DeviceError>()('DeviceError'
 /** An open device. Writes fail with DeviceError once it is gone. */
 export interface Connection {
   readonly info: DeviceInfo;
-  readonly key: (index: number, image: Rgb) => Effect.Effect<void, DeviceError>;
-  readonly lcd: (x: number, image: Rgb) => Effect.Effect<void, DeviceError>;
+  readonly key: (index: number, image: Rgba) => Effect.Effect<void, DeviceError>;
+  readonly lcd: (x: number, image: Rgba) => Effect.Effect<void, DeviceError>;
   readonly brightness: (percent: number) => Effect.Effect<void, DeviceError>;
   readonly serial: Effect.Effect<string, DeviceError>;
 }

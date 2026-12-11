@@ -24,7 +24,7 @@ it.live('the Studio RPC serves the deck snapshot and the catalogue over a websoc
     const mock = Mock.make();
     const engine = Engine.layer({ scan: '10 millis' }).pipe(
       Layer.provideMerge(Registry.layer),
-      Layer.provide([mock.layer, Store.layerMemory, NodeServices.layer]),
+      Layer.provide([mock.layer, Store.layerMemory, NodeServices.layer, FetchHttpClient.layer]),
     );
     const http = HttpRouter.serve(Server.routes({ port: 0 })).pipe(
       Layer.provide(FetchHttpClient.layer),
@@ -91,7 +91,12 @@ it.live('the Studio’s telemetry is relayed to the engine’s collector, or dro
             Layer.provide(
               Engine.layer({ scan: '10 millis' }).pipe(
                 Layer.provideMerge(Registry.layer),
-                Layer.provide([mock.layer, Store.layerMemory, NodeServices.layer]),
+                Layer.provide([
+                  mock.layer,
+                  Store.layerMemory,
+                  NodeServices.layer,
+                  FetchHttpClient.layer,
+                ]),
               ),
             ),
             Layer.provide(ConfigProvider.layer(ConfigProvider.fromUnknown(env))),
@@ -125,7 +130,12 @@ it.live('the built Studio is never stored by the browser, so a new build shows o
     yield* fs.writeFileString(`${web}/index.html`, '<!doctype html><title>Studio</title>');
     const engine = Engine.layer({ scan: '10 millis' }).pipe(
       Layer.provideMerge(Registry.layer),
-      Layer.provide([Mock.make().layer, Store.layerMemory, NodeServices.layer]),
+      Layer.provide([
+        Mock.make().layer,
+        Store.layerMemory,
+        NodeServices.layer,
+        FetchHttpClient.layer,
+      ]),
     );
     const context = yield* Layer.build(
       Server.layer({ port: 0, web }).pipe(

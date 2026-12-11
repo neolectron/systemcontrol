@@ -17,7 +17,7 @@ import {
   plusXl,
   type Connection,
   type Input,
-  type Rgb,
+  type Rgba,
 } from './Device.ts';
 
 export const Status = Schema.Union([
@@ -48,8 +48,8 @@ export class Deck extends Context.Service<
     readonly layout: SubscriptionRef.SubscriptionRef<Layout>;
     readonly status: SubscriptionRef.SubscriptionRef<Status>;
     readonly input: Stream.Stream<Input>;
-    readonly key: (index: number, image: Rgb) => Effect.Effect<void>;
-    readonly lcd: (x: number, image: Rgb) => Effect.Effect<void>;
+    readonly key: (index: number, image: Rgba) => Effect.Effect<void>;
+    readonly lcd: (x: number, image: Rgba) => Effect.Effect<void>;
     readonly brightness: (percent: number) => Effect.Effect<void>;
   }
 >()('@systemcontrol/streamdeck/Deck') {

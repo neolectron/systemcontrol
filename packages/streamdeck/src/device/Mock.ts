@@ -7,13 +7,13 @@ import {
   type DeviceInfo,
   type Input,
   type Observer,
-  Rgb,
+  Rgba,
 } from './Device.ts';
 
 /** What the mock deck was told to show, in order. */
 export const Write = Schema.Union([
-  Schema.Struct({ kind: Schema.Literal('key'), index: Schema.Int, image: Rgb }),
-  Schema.Struct({ kind: Schema.Literal('lcd'), x: Schema.Int, image: Rgb }),
+  Schema.Struct({ kind: Schema.Literal('key'), index: Schema.Int, image: Rgba }),
+  Schema.Struct({ kind: Schema.Literal('lcd'), x: Schema.Int, image: Rgba }),
   Schema.Struct({ kind: Schema.Literal('brightness'), percent: Schema.Number }),
 ]);
 export type Write = typeof Write.Type;
@@ -26,11 +26,25 @@ export const device: DeviceInfo = {
 };
 
 /**
- * An in-memory deck for tests and `--mock`: records every write and lets a
- * test press keys, turn dials, and unplug or plug the device back in.
+ * An in-memory deck for tests and `--mock`: records every write, keeps what
+ * the screens show (each key's image, and the touch strip with every region
+ * written over it), and lets a test press keys, turn dials, and unplug or
+ * plug the device back in.
  */
 export const make = (info: DeviceInfo = device) => {
   const writes: Array<Write> = [];
+  const keys = new Map<number, Uint8Array>();
+  const lcd = info.layout.lcd;
+  const strip = new Uint8Array((lcd?.width ?? 0) * (lcd?.height ?? 0) * 4);
+  const show = (write: Write) => {
+    if (write.kind === 'key') keys.set(write.index, write.image.data);
+    if (write.kind === 'lcd' && lcd)
+      for (let row = 0; row < write.image.height; row++)
+        strip.set(
+          write.image.data.subarray(row * write.image.width * 4, (row + 1) * write.image.width * 4),
+          (row * lcd.width + write.x) * 4,
+        );
+  };
   let plugged = true;
   let observer: Observer | undefined;
   let opens = 0;
@@ -61,10 +75,19 @@ export const make = (info: DeviceInfo = device) => {
     }),
   );
   const record = (write: Write) =>
-    plugged ? Effect.sync(() => void writes.push(write)) : Effect.fail(unplugged);
+    plugged
+      ? Effect.sync(() => {
+          writes.push(write);
+          show(write);
+        })
+      : Effect.fail(unplugged);
   return {
     layer,
     writes: writes as ReadonlyArray<Write>,
+    /** What a key shows now: its last image, RGBA. */
+    key: (index: number) => keys.get(index),
+    /** What the touch strip shows now, RGBA. */
+    strip: strip as Uint8Array,
     get opens() {
       return opens;
     },

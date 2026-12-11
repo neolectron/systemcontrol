@@ -1,12 +1,14 @@
 import { NodeServices } from '@effect/platform-node';
 import { assert, it } from '@effect/vitest';
 import { Effect, FileSystem, Layer, Path, Schema } from 'effect';
+import { FetchHttpClient } from 'effect/http';
 import { Renderer } from 'effect/ui';
 import { Html } from 'effect/ui/html';
 import { plugin as audio } from '@systemcontrol/linux/audio/plugin.ts';
 import { DeckHost } from '../engine/DeckHost.ts';
 import { scoped } from '../engine/DeckStyle.ts';
 import { Raster } from '../engine/Raster.ts';
+import { html as markup } from './Surface.ts';
 import { faceView, type Look } from './FaceView.ts';
 
 const size = { width: 200, height: 100 };
@@ -37,17 +39,21 @@ const draw = (look: Look, plugin?: string, styles = '') =>
       {},
       host.root,
     );
-    const html = (yield* host.current).find((frame) => frame.surface === 'screen:0:1')?.html ?? '';
-    const image = yield* (yield* Raster).rgb(html, size, css + styles);
+    const node = (yield* host.current).find((frame) => frame.surface === 'screen:0:1')?.node ?? '';
+    const html = markup(node);
+    const image = yield* (yield* Raster).rgba(html, size, css + styles);
     return {
       html,
       at: (x: number, y: number) =>
-        Array.from(image.data.subarray((y * 200 + x) * 3, (y * 200 + x) * 3 + 3)),
+        Array.from(image.data.subarray((y * 200 + x) * 4, (y * 200 + x) * 4 + 3)),
     };
   }).pipe(
     Effect.scoped,
     Effect.provide(
-      Layer.mergeAll(Raster.layer, DeckHost.layer).pipe(Layer.provideMerge(NodeServices.layer)),
+      Layer.mergeAll(Raster.layer, DeckHost.layer).pipe(
+        Layer.provide(FetchHttpClient.layer),
+        Layer.provideMerge(NodeServices.layer),
+      ),
     ),
   );
 

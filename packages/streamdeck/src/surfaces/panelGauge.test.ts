@@ -1,10 +1,12 @@
 import { NodeServices } from '@effect/platform-node';
 import { assert, it } from '@effect/vitest';
 import { Effect, FileSystem, Layer, Path, Schema } from 'effect';
+import { FetchHttpClient } from 'effect/http';
 import { Renderer } from 'effect/ui';
 import { Html } from 'effect/ui/html';
 import { DeckHost } from '../engine/DeckHost.ts';
 import { Raster } from '../engine/Raster.ts';
+import { html as markup } from './Surface.ts';
 import { turningOver } from './DeckView.ts';
 import { panelView } from './PanelView.ts';
 
@@ -55,17 +57,21 @@ const draw = (turning: boolean) =>
       {},
       host.root,
     );
-    const html = (yield* host.current).find((frame) => frame.surface === 'screen:2:4')?.html ?? '';
-    const image = yield* (yield* Raster).rgb(html, size, css);
+    const node = (yield* host.current).find((frame) => frame.surface === 'screen:2:4')?.node ?? '';
+    const html = markup(node);
+    const image = yield* (yield* Raster).rgba(html, size, css);
     const green = Array.from({ length: 100 * 100 }, (_, i) => i).filter((i) => {
-      const [r, g, b] = image.data.subarray((Math.floor(i / 100) * 800 + (i % 100)) * 3);
+      const [r, g, b] = image.data.subarray((Math.floor(i / 100) * 800 + (i % 100)) * 4);
       return (g ?? 0) > 180 && (r ?? 0) < 120 && (b ?? 0) < 120;
     }).length;
     return { html, green };
   }).pipe(
     Effect.scoped,
     Effect.provide(
-      Layer.mergeAll(Raster.layer, DeckHost.layer).pipe(Layer.provideMerge(NodeServices.layer)),
+      Layer.mergeAll(Raster.layer, DeckHost.layer).pipe(
+        Layer.provide(FetchHttpClient.layer),
+        Layer.provideMerge(NodeServices.layer),
+      ),
     ),
   );
 

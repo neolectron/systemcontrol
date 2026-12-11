@@ -86,12 +86,12 @@ export const layer = Layer.succeed(
         return {
           info: { ...info, layout: layoutOf(deck.modelInfo) },
           key: (index, image) =>
-            native('draw a key', () => deck.fillKeyBuffer(index, image.data, { format: 'rgb' })),
+            native('draw a key', () => deck.fillKeyBuffer(index, image.data, { format: 'rgba' })),
           lcd: (x, image) =>
             lcd
               ? native('draw the touch strip', () =>
                   deck.fillLcdRegion(lcd.id, x, 0, image.data, {
-                    format: 'rgb',
+                    format: 'rgba',
                     width: image.width,
                     height: image.height,
                   }),
