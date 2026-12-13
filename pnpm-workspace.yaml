@@ -34,3 +34,4 @@ minimumReleaseAgeExclude:
   - '@effect/tsgo-win32-arm64@0.74.4'
   - '@effect/tsgo-win32-x64@0.74.4'
   - '@effect/tsgo@0.74.4'
+  - yumcss@0.2.0

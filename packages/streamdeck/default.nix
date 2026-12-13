@@ -29,6 +29,8 @@ stdenv.mkDerivation (finalAttrs: {
       ./src
       ./web
       ./assets
+      # Prototype only: effect-ui-canvas, until it is published.
+      ./vendor
       ./vitest.config.ts
       ../core/package.json
       ../core/tsconfig.json
@@ -42,7 +44,7 @@ stdenv.mkDerivation (finalAttrs: {
     inherit (finalAttrs) pname src;
     pnpm = pnpm_12;
     fetcherVersion = 4;
-    hash = "sha256-+X4ZD5Co1Pb3XpyImU+pU/73lQfBuOZ976zQOEqnI3s=";
+    hash = "sha256-ZhDB3jiY0vvNlmHK3Py03FWVTFJr+zYu4TI8hMYUraU=";
   };
   nativeBuildInputs = [
     nodejs_24

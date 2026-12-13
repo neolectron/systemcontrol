@@ -191,21 +191,20 @@ acceptable.
 
 ## Dependencies
 
-effect-ui-canvas and yumcss are vendored as tarballs in
-`packages/streamdeck/vendor/` (`pnpm pack` of effect-ui-canvas
-`feat/yumcss-format` e27f606 and yumcss `feat/canvas-backend` 0e101b79, built).
-`link:` would resolve each package's own `node_modules`, and a second copy of
-`effect` breaks effect/ui; tarballs share the workspace's one copy. To repin to
-the published packages, in `packages/streamdeck/package.json`:
+yumcss is the published `yumcss@0.2.0` (which ships `yumcss/canvas`).
+effect-ui-canvas is still vendored as a tarball in
+`packages/streamdeck/vendor/` (`pnpm pack` of `feat/yumcss-format` e27f606):
+`link:` would resolve its own `node_modules`, and a second copy of `effect`
+breaks effect/ui; a tarball shares the workspace's one copy. The Nix build's
+source includes `vendor/` for it. To repin once it is published, in
+`packages/streamdeck/package.json`:
 
 ```diff
 -    "@neolectron/effect-ui-canvas": "file:vendor/neolectron-effect-ui-canvas-0.1.0.tgz",
 +    "@neolectron/effect-ui-canvas": "<published version>",
--    "yumcss": "file:vendor/yumcss-0.1.4.tgz",
-+    "yumcss": "<published version with yumcss/canvas>",
 ```
 
-then delete `packages/streamdeck/vendor/`, `pnpm install`, update `pnpmDeps`
-in `packages/streamdeck/default.nix` and `nix build` (not done on this branch:
-the hash is stale). `@napi-rs/canvas` 1.2.1 stays (effect-ui-canvas's Node
-backend).
+then delete `packages/streamdeck/vendor/` and its line in the fileset of
+`packages/streamdeck/default.nix`, `pnpm install`, update `pnpmDeps`' hash
+there and `nix build .#default`. `@napi-rs/canvas` 1.2.1 stays
+(effect-ui-canvas's Node backend).

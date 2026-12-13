@@ -32,7 +32,7 @@
     "effect": "4.2.0",
     "lucide": "1.87.0",
     "node-hid": "3.4.0",
-    "yumcss": "file:vendor/yumcss-0.1.4.tgz"
+    "yumcss": "0.2.0"
   },
   "devDependencies": {
     "@effect/vitest": "4.2.0",
