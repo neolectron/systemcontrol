@@ -1,5 +1,6 @@
 import * as Action from '@systemcontrol/core/contract/Action.ts';
 import type { Face } from '@systemcontrol/core/contract/Face.ts';
+import type { Looks } from '@systemcontrol/core/contract/Looks.ts';
 import * as Plugin from '@systemcontrol/core/contract/Plugin.ts';
 import * as Preset from '@systemcontrol/core/contract/Preset.ts';
 import * as Source from '@systemcontrol/core/contract/Source.ts';
@@ -364,6 +365,20 @@ const styles = `
 }
 `;
 
+/** The same look as CSS objects, for a deck drawn on a canvas. */
+const looks: Looks = [
+  {
+    when: { gauge: true },
+    face: {
+      marginLeft: '2px',
+      marginRight: '2px',
+      borderRadius: '10px',
+      backgroundColor: '#24262e',
+    },
+  },
+  { when: { gauge: true, activity: 'pressed' }, face: { backgroundColor: '#33363f' } },
+];
+
 export const plugin = Plugin.make('audio', {
   title: 'Audio',
   description: 'Master and per-application volume through PipeWire.',
@@ -372,6 +387,7 @@ export const plugin = Plugin.make('audio', {
   sources: [Streams, OutputSource, Volume, MixerScreen],
   presets: [Mixer, MixerSlot, MasterVolume],
   styles,
+  looks,
 });
 
 export const layer = plugin.toLayer(

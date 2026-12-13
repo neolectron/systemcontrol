@@ -1,6 +1,6 @@
 import { Effect, Option, Schema, Stream } from 'effect';
 import { AsyncResult } from 'effect/reactivity';
-import { Command, Subscription, UiSchema } from 'effect/ui';
+import { Command, Component, Subscription, UiSchema } from 'effect/ui';
 import { Html } from 'effect/ui/html';
 import { pluginOf } from './Surface.ts';
 import type { Face } from '@systemcontrol/core/contract/Face.ts';
@@ -55,7 +55,7 @@ export const shown = (tile: Tile | undefined) => {
 const scrollEvery = '100 millis';
 
 /** How a key looks: its face, styled with what was set on the tile. */
-const lookOf = (
+export const lookOf = (
   face: AsyncResult.AsyncResult<Live<Face>, unknown>,
   named: AsyncResult.AsyncResult<VarFaces, unknown>,
   tile: Tile | undefined,
@@ -80,7 +80,7 @@ const lookOf = (
   };
 };
 
-const DeckKeyDef = Html.component({
+const DeckKeyDef = Component.define({
   name: 'DeckKey',
   props: Schema.Struct({
     index: Schema.Int,
@@ -114,7 +114,8 @@ const DeckKeyDef = Html.component({
 const run = (bindings: ReadonlyArray<Binding>) =>
   bindings.map((binding) => RunKeyAction.make({ binding }));
 
-export const DeckKey = DeckKeyDef.make({
+/** A key's state machine: gestures, its action running, failures and the scroll; each host adds its own view. */
+export const DeckKeyLogic = DeckKeyDef.logic({
   init: () => ({ phase: Gesture.idle, presses: 0, failure: null, tick: 0 }),
   update: {
     PressedKey: ($) => {
@@ -171,17 +172,17 @@ export const DeckKey = DeckKeyDef.make({
         Stream.fromEffect(Effect.as(Effect.sleep('3 seconds'), KeyMessage.ExpiredFailure())),
       ),
   ],
+});
+
+/** What a key is doing, for its look. */
+export const keyActivity = (failure: string | null, running: boolean, pressed: boolean): Activity =>
+  failure !== null ? 'failed' : running ? 'running' : pressed ? 'pressed' : 'idle';
+
+export const DeckKey = Html.component(DeckKeyLogic).make({
   view: (h, model) => {
     const { tile, index, width, height } = h.props;
     const pressed = Gesture.isDown(model.phase);
-    const activity: Activity =
-      model.failure !== null
-        ? 'failed'
-        : h.isRunning(RunKeyAction)
-          ? 'running'
-          : pressed
-            ? 'pressed'
-            : 'idle';
+    const activity = keyActivity(model.failure, h.isRunning(RunKeyAction), pressed);
     const look = measured(
       lookOf(h.queries.face, h.queries.vars, tile, model.failure, activity),
       { width, height },

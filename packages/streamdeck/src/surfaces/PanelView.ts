@@ -3,11 +3,11 @@ import type { Html } from 'effect/ui/html';
 import { ring, vars } from './FaceView.ts';
 import { icon } from './Icon.ts';
 
-const clip = (text: string, length: number) =>
+export const clip = (text: string, length: number) =>
   text.length > length ? `${text.slice(0, Math.max(1, length - 1))}…` : text;
 
 /** How many characters of a line fit, at a font size, in a width. */
-const fits = (width: number, size: number) => Math.max(4, Math.floor(width / (size * 0.56)));
+export const fits = (width: number, size: number) => Math.max(4, Math.floor(width / (size * 0.56)));
 
 /**
  * A panel across several screen segments: artwork or an icon at the left,

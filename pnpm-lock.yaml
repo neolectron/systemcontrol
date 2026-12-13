@@ -234,6 +234,12 @@ importers:
       '@elgato-stream-deck/node':
         specifier: 7.9.0
         version: 7.9.0(@julusian/jpeg-turbo@3.1.0)
+      '@napi-rs/canvas':
+        specifier: 1.2.1
+        version: 1.2.1
+      '@neolectron/effect-ui-canvas':
+        specifier: file:vendor/neolectron-effect-ui-canvas-0.1.0.tgz
+        version: file:packages/streamdeck/vendor/neolectron-effect-ui-canvas-0.1.0.tgz(@napi-rs/canvas@1.2.1)(effect@4.2.0)(yumcss@file:packages/streamdeck/vendor/yumcss-0.1.4.tgz(react@19.3.0)(vite@8.4.1(@types/node@24.19.4)(esbuild@0.28.2)(tsx@4.23.15)))
       '@systemcontrol/core':
         specifier: workspace:*
         version: link:../core
@@ -252,6 +258,9 @@ importers:
       node-hid:
         specifier: 3.4.0
         version: 3.4.0
+      yumcss:
+        specifier: file:vendor/yumcss-0.1.4.tgz
+        version: file:packages/streamdeck/vendor/yumcss-0.1.4.tgz(react@19.3.0)(vite@8.4.1(@types/node@24.19.4)(esbuild@0.28.2)(tsx@4.23.15))
     devDependencies:
       '@effect/vitest':
         specifier: 4.2.0
@@ -270,6 +279,9 @@ importers:
         version: 5.1.2(@types/node@24.19.4)(vite@8.4.1(@types/node@24.19.4)(esbuild@0.28.2)(tsx@4.23.15))
 
 packages:
+
+  '@chenglou/pretext@1.0.0':
+    resolution: {integrity: sha512-BxKiDMxWJhyzL8asvcgg3T9YnUU7OUFsKO8oRaR2SYAPX4Sh2wM9gqTBjrBaZ4fnl84cEQ8czC0Q1M83z3chsA==}
 
   '@effect/platform-node-shared@4.2.0':
     resolution: {integrity: sha512-jDUwIMXXv+K0cGVg/3P/rFeDNbmPZw1gMwLBXIl8YWo4tExNtE2BI6fSpiFG2ivF8vQ80ee9IZZ0D2YMoTXIEg==}
@@ -512,6 +524,95 @@ packages:
   '@julusian/jpeg-turbo@3.1.0':
     resolution: {integrity: sha512-jaBbDcNIyyYXUKfWqSaIMB5f0M1nYUf7yy69mU/uL0kTu0uA5kKtW4zwGkFeFMRrPyu0fOyrr0Y57Qw2gCT+TA==}
     engines: {node: '>=22.18'}
+
+  '@napi-rs/canvas-android-arm64@1.2.1':
+    resolution: {integrity: sha512-CtM+0Xieqc8jMyIm6sPLbnvDut4/BmSAP+HQnbbwPcw3ZG+bY1NhwndtpOzAPcNbIPyWuiShSF99/Ja7vYeXbw==}
+    engines: {node: '>= 10'}
+    cpu: [arm64]
+    os: [android]
+
+  '@napi-rs/canvas-darwin-arm64@1.2.1':
+    resolution: {integrity: sha512-DazlaWwTa1xIdROpA8e95ttU4yNedl6brXbqBm+upoQ/1WIpmDu4zwanYp6ftGIbrjMld/OjJK15kFrDPWLoEQ==}
+    engines: {node: '>= 10'}
+    cpu: [arm64]
+    os: [darwin]
+
+  '@napi-rs/canvas-darwin-x64@1.2.1':
+    resolution: {integrity: sha512-XU9zFjeRusfeP49/Dk4CNqvMzxOiBtrl6Qoyndp2Wxk0LhJxgiUhhSMGLIripipZZKfKJOo1h/k8FswMVk0PuA==}
+    engines: {node: '>= 10'}
+    cpu: [x64]
+    os: [darwin]
+
+  '@napi-rs/canvas-linux-arm-gnueabihf@1.2.1':
+    resolution: {integrity: sha512-24R1MI8ZcWSrqU5rD+hRelWsoExMc4Bo8vRbIIge4f5X97P4pvrPMIMV0e5szSyU9y5aF8gA+CCXwWWRwFthYg==}
+    engines: {node: '>= 10'}
+    cpu: [arm]
+    os: [linux]
+
+  '@napi-rs/canvas-linux-arm64-gnu@1.2.1':
+    resolution: {integrity: sha512-2pxxAlQ3wTYxqZnuqXhQbE4sTvLC1/dYkuPpudggCgvQXRb6KYm6K01UAL2kWqpkTqFmy6kHfIjLJ/86vQhOnQ==}
+    engines: {node: '>= 10'}
+    cpu: [arm64]
+    os: [linux]
+    libc: [glibc]
+
+  '@napi-rs/canvas-linux-arm64-musl@1.2.1':
+    resolution: {integrity: sha512-+Ksk8ilbmbA4oMu+BfOL/WZMeDY0Z40TblthqS8Ssr6K7MFXh9707O1H3uJcVx3H7plXWsDuycGai20FBRO0sg==}
+    engines: {node: '>= 10'}
+    cpu: [arm64]
+    os: [linux]
+    libc: [musl]
+
+  '@napi-rs/canvas-linux-riscv64-gnu@1.2.1':
+    resolution: {integrity: sha512-B7Y0cljUn/kTmDiSJ7q94axEvQMJLoJZX8FDf8+JdvAkQiUR2tHnDomGIxtHsvXGmzf3UE736YdtvNLEfCDjdg==}
+    engines: {node: '>= 10'}
+    cpu: [riscv64]
+    os: [linux]
+    libc: [glibc]
+
+  '@napi-rs/canvas-linux-x64-gnu@1.2.1':
+    resolution: {integrity: sha512-1/7y8Yx589PcQE8Xuvc0ZLRwEsjA1FonfV+ZWUS4s+pwI6Aa5i+VHUhAv+pR1692A+mIjuaH5FpH89+CFK0Nng==}
+    engines: {node: '>= 10'}
+    cpu: [x64]
+    os: [linux]
+    libc: [glibc]
+
+  '@napi-rs/canvas-linux-x64-musl@1.2.1':
+    resolution: {integrity: sha512-fiO90vFdt9Kq3v+sPHSczzbpRi2CTMx6NQdfD31zfJFeouXVR8EeiGyHpXuV5wwE6ui7IQLmVTHq7Uz3V0xq/w==}
+    engines: {node: '>= 10'}
+    cpu: [x64]
+    os: [linux]
+    libc: [musl]
+
+  '@napi-rs/canvas-win32-arm64-msvc@1.2.1':
+    resolution: {integrity: sha512-COZrzxhGGpWwP+3xMtppDz3J7ycLKsIZfClKxAmJRZFR5sVmiujy+ShnMyzmQtzTzpFInxkzQ35maAxYjR88kA==}
+    engines: {node: '>= 10'}
+    cpu: [arm64]
+    os: [win32]
+
+  '@napi-rs/canvas-win32-x64-msvc@1.2.1':
+    resolution: {integrity: sha512-oPzPLrFlox/NAcqVVT8mHaXF0FsQ2XXX3nWy/l5yV/NksxBf9V/nnCes+O5fz+xzzwDNVjL5EOk7+siz5HmfCA==}
+    engines: {node: '>= 10'}
+    cpu: [x64]
+    os: [win32]
+
+  '@napi-rs/canvas@1.2.1':
+    resolution: {integrity: sha512-dTFJYKi4eE9Yr9FlLi7hN/Q+15VVmpnA1HrKkTzGQuWiVw5MWBL2reLXAaXUMENmzKxtlqYCtCp1NIeQqx+uEA==}
+    engines: {node: '>= 10'}
+
+  '@neolectron/effect-ui-canvas@file:packages/streamdeck/vendor/neolectron-effect-ui-canvas-0.1.0.tgz':
+    resolution: {integrity: sha512-tgAdZtDtIBLv6Grcxbf6/0ExjpJl/dgjXpEXj6u4nvj3DjC8jN9tAjCz/umdKrcGnrV5xD0t9vmgoq1PsH5S0w==, tarball: file:packages/streamdeck/vendor/neolectron-effect-ui-canvas-0.1.0.tgz}
+    version: 0.1.0
+    engines: {node: '>=24'}
+    peerDependencies:
+      '@napi-rs/canvas': ^1.2.1
+      effect: 4.2.x
+      yumcss: '*'
+    peerDependenciesMeta:
+      '@napi-rs/canvas':
+        optional: true
+      yumcss:
+        optional: true
 
   '@oxc-project/types@0.160.0':
     resolution: {integrity: sha512-gw4k9syEmnckbOgw2A2FU1TBDdX9hfwV9jEn/uio65pguPzwWiXQS3OIJDMEhv9m06tj9XiEe6RoD0YA+LgreA==}
@@ -1505,7 +1606,52 @@ packages:
       utf-8-validate:
         optional: true
 
+  yoga-layout@3.2.1:
+    resolution: {integrity: sha512-0LPOt3AxKqMdFBZA3HBAt/t/8vIKq7VaQYbuA8WxCgung+p9TVyKRYdpvCb80HcdTN2NkbIKbhNwKUfm3tQywQ==}
+
+  yumcss@file:packages/streamdeck/vendor/yumcss-0.1.4.tgz:
+    resolution: {integrity: sha512-y9+9OkkWcjz5g9tmh6nXS/jVq8WTJ8OmWIKaip5qROWCyOUZXKk0dkcuplciXwmfKgzHPxq6/IrQnm6ZKrlpMA==, tarball: file:packages/streamdeck/vendor/yumcss-0.1.4.tgz}
+    version: 0.1.4
+    engines: {node: '>=22'}
+    peerDependencies:
+      astro: '>=5.0.0'
+      konva: '>=10.0.0'
+      oxc-parser: 0.148.0
+      postcss: 8.5.28
+      preact: '>=10.0.0'
+      react: '>=18.0.0'
+      solid-js: '>=1.8.0'
+      svelte: '>=4.0.0'
+      unplugin: 3.3.0
+      vite: '>=5.0.0'
+      vue: '>=3.3.0'
+    peerDependenciesMeta:
+      astro:
+        optional: true
+      konva:
+        optional: true
+      oxc-parser:
+        optional: true
+      postcss:
+        optional: true
+      preact:
+        optional: true
+      react:
+        optional: true
+      solid-js:
+        optional: true
+      svelte:
+        optional: true
+      unplugin:
+        optional: true
+      vite:
+        optional: true
+      vue:
+        optional: true
+
 snapshots:
+
+  '@chenglou/pretext@1.0.0': {}
 
   '@effect/platform-node-shared@4.2.0(effect@4.2.0)':
     dependencies:
@@ -1675,6 +1821,62 @@ snapshots:
     dependencies:
       node-addon-api: 8.9.2
       pkg-prebuilds: 1.1.0
+
+  '@napi-rs/canvas-android-arm64@1.2.1':
+    optional: true
+
+  '@napi-rs/canvas-darwin-arm64@1.2.1':
+    optional: true
+
+  '@napi-rs/canvas-darwin-x64@1.2.1':
+    optional: true
+
+  '@napi-rs/canvas-linux-arm-gnueabihf@1.2.1':
+    optional: true
+
+  '@napi-rs/canvas-linux-arm64-gnu@1.2.1':
+    optional: true
+
+  '@napi-rs/canvas-linux-arm64-musl@1.2.1':
+    optional: true
+
+  '@napi-rs/canvas-linux-riscv64-gnu@1.2.1':
+    optional: true
+
+  '@napi-rs/canvas-linux-x64-gnu@1.2.1':
+    optional: true
+
+  '@napi-rs/canvas-linux-x64-musl@1.2.1':
+    optional: true
+
+  '@napi-rs/canvas-win32-arm64-msvc@1.2.1':
+    optional: true
+
+  '@napi-rs/canvas-win32-x64-msvc@1.2.1':
+    optional: true
+
+  '@napi-rs/canvas@1.2.1':
+    optionalDependencies:
+      '@napi-rs/canvas-android-arm64': 1.2.1
+      '@napi-rs/canvas-darwin-arm64': 1.2.1
+      '@napi-rs/canvas-darwin-x64': 1.2.1
+      '@napi-rs/canvas-linux-arm-gnueabihf': 1.2.1
+      '@napi-rs/canvas-linux-arm64-gnu': 1.2.1
+      '@napi-rs/canvas-linux-arm64-musl': 1.2.1
+      '@napi-rs/canvas-linux-riscv64-gnu': 1.2.1
+      '@napi-rs/canvas-linux-x64-gnu': 1.2.1
+      '@napi-rs/canvas-linux-x64-musl': 1.2.1
+      '@napi-rs/canvas-win32-arm64-msvc': 1.2.1
+      '@napi-rs/canvas-win32-x64-msvc': 1.2.1
+
+  '@neolectron/effect-ui-canvas@file:packages/streamdeck/vendor/neolectron-effect-ui-canvas-0.1.0.tgz(@napi-rs/canvas@1.2.1)(effect@4.2.0)(yumcss@file:packages/streamdeck/vendor/yumcss-0.1.4.tgz(react@19.3.0)(vite@8.4.1(@types/node@24.19.4)(esbuild@0.28.2)(tsx@4.23.15)))':
+    dependencies:
+      '@chenglou/pretext': 1.0.0
+      effect: 4.2.0
+      yoga-layout: 3.2.1
+    optionalDependencies:
+      '@napi-rs/canvas': 1.2.1
+      yumcss: file:packages/streamdeck/vendor/yumcss-0.1.4.tgz(react@19.3.0)(vite@8.4.1(@types/node@24.19.4)(esbuild@0.28.2)(tsx@4.23.15))
 
   '@oxc-project/types@0.160.0': {}
 
@@ -2001,8 +2203,7 @@ snapshots:
 
   chai@6.3.0: {}
 
-  csstype@3.2.3:
-    optional: true
+  csstype@3.2.3: {}
 
   detect-libc@2.1.2: {}
 
@@ -2327,3 +2528,12 @@ snapshots:
   why-is-node-running@3.2.1: {}
 
   ws@8.23.1: {}
+
+  yoga-layout@3.2.1: {}
+
+  yumcss@file:packages/streamdeck/vendor/yumcss-0.1.4.tgz(react@19.3.0)(vite@8.4.1(@types/node@24.19.4)(esbuild@0.28.2)(tsx@4.23.15)):
+    dependencies:
+      csstype: 3.2.3
+    optionalDependencies:
+      react: 19.3.0
+      vite: 8.4.1(@types/node@24.19.4)(esbuild@0.28.2)(tsx@4.23.15)

@@ -1,6 +1,6 @@
 import { Effect, Option, Schema, Stream } from 'effect';
 import { AsyncResult } from 'effect/reactivity';
-import { Command, Subscription, UiSchema } from 'effect/ui';
+import { Command, Component, Subscription, UiSchema } from 'effect/ui';
 import { Html } from 'effect/ui/html';
 import { pluginOf } from './Surface.ts';
 import { panelView } from './PanelView.ts';
@@ -38,7 +38,7 @@ export const closePanel: Binding = { action: 'deck.hide-panel', input: {} };
  * `from + span - 1` of the touch screen: a panel the deck opened, or a region
  * a strip app laid out. The device draws it as one surface.
  */
-export const DeckPanel = Html.component({
+export const DeckPanelLogic = Component.define({
   name: 'DeckPanel',
   props: Schema.Struct({
     from: Schema.Int,
@@ -60,7 +60,7 @@ export const DeckPanel = Html.component({
     },
     turning: { query: TileFace, args: ({ props }) => props.turning },
   },
-}).make({
+}).logic({
   init: () => ({ lit: false, flashes: 0 }),
   update: {
     TappedPanel: ($) => {
@@ -76,6 +76,9 @@ export const DeckPanel = Html.component({
         Stream.fromEffect(Effect.as(Effect.sleep('250 millis'), PanelMessage.ElapsedFlash())),
       ),
   ],
+});
+
+export const DeckPanel = Html.component(DeckPanelLogic).make({
   view: (h, model) => {
     const { from, span, show, width, height } = h.props;
     const size = { width, height };

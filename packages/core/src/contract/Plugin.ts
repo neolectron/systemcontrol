@@ -1,6 +1,7 @@
 import { Effect, Layer, Stream, type Scope } from 'effect';
 import type * as Action from './Action.ts';
 import type * as Expand from './Expand.ts';
+import type { Looks } from './Looks.ts';
 import type * as Preset from './Preset.ts';
 import type * as Source from './Source.ts';
 import { Registry } from '../registry/Registry.ts';
@@ -28,6 +29,8 @@ export interface Plugin<
    * scopes it to the plugin's own surfaces, so it can't restyle anything else.
    */
   readonly styles: string | undefined;
+  /** The same looks as CSS property objects, for decks drawn without a CSS engine (see `Looks`). */
+  readonly looks: Looks | undefined;
   readonly actions: ReadonlyArray<A>;
   readonly sources: ReadonlyArray<S>;
   /** Ready-made tiles of this plugin's actions and sources, to drop on a deck. */
@@ -74,6 +77,7 @@ export const make = <
     readonly description: string;
     readonly icon?: string;
     readonly styles?: string;
+    readonly looks?: Looks;
     readonly actions?: A;
     readonly sources?: S;
     readonly presets?: ReadonlyArray<Preset.Any>;
@@ -97,6 +101,7 @@ export const make = <
     description: options.description,
     icon: options.icon,
     styles: options.styles,
+    looks: options.looks,
     actions,
     sources,
     presets,

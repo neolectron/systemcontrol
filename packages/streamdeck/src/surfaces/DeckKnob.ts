@@ -1,6 +1,6 @@
 import { Effect, Option, Schema, Stream } from 'effect';
 import { AsyncResult } from 'effect/reactivity';
-import { Command, Subscription, UiSchema } from 'effect/ui';
+import { Command, Component, Subscription, UiSchema } from 'effect/ui';
 import { Html } from 'effect/ui/html';
 import { knobView } from './Knob.ts';
 import { DeckBackend } from './DeckBackend.ts';
@@ -148,7 +148,7 @@ const run = (bindings: ReadonlyArray<Binding | undefined>) =>
  * no screen of its own; what it shows is drawn on the screen above it by
  * whatever lies there (see DeckView).
  */
-export const DeckKnob = Html.component({
+export const DeckKnobLogic = Component.define({
   name: 'DeckKnob',
   props: Schema.Struct({
     index: Schema.Int,
@@ -160,7 +160,7 @@ export const DeckKnob = Html.component({
   message: KnobMessage,
   events: KnobEvents,
   queries: { face: { query: TileFace, args: ({ props }) => shown(props.dial) } },
-}).make({
+}).logic({
   init: () => ({
     phase: Gesture.idle,
     presses: 0,
@@ -251,6 +251,17 @@ export const DeckKnob = Html.component({
         Stream.fromEffect(Effect.as(Effect.sleep('3 seconds'), KnobMessage.ExpiredFailure())),
       ),
   ],
+});
+
+/** A knob turn as the device delivers it: an arrow key (see Painter.route). */
+export const turnOf = (key: string) =>
+  key === 'ArrowUp'
+    ? KnobMessage.TurnedKnob({ delta: 1 })
+    : key === 'ArrowDown'
+      ? KnobMessage.TurnedKnob({ delta: -1 })
+      : undefined;
+
+export const DeckKnob = Html.component(DeckKnobLogic).make({
   view: (h, model) => {
     const { dial, index, size } = h.props;
     const live = Option.getOrUndefined(AsyncResult.value(h.queries.face));
@@ -270,13 +281,7 @@ export const DeckKnob = Html.component({
       .on('pointerdown', KnobMessage.PressedKnob())
       .on('pointerup', KnobMessage.ReleasedKnob())
       .on('pointercancel', KnobMessage.CancelledKnob())
-      .on('keydown', ({ key }) =>
-        key === 'ArrowUp'
-          ? KnobMessage.TurnedKnob({ delta: 1 })
-          : key === 'ArrowDown'
-            ? KnobMessage.TurnedKnob({ delta: -1 })
-            : undefined,
-      )
+      .on('keydown', ({ key }) => turnOf(key))
       .children(knobView(h, { size, rotation: model.rotation, down, id: `knob-${index}` }));
   },
 });

@@ -34,13 +34,13 @@ export const Look = Schema.Struct({
 export type Look = typeof Look.Type;
 
 const scaleOf = (size: Size) => Math.min(size.width, size.height);
-const valueSize = (face: Face, size: Size) =>
+export const valueSize = (face: Face, size: Size) =>
   Math.round(scaleOf(size) * (face.art !== undefined ? 0.14 : 0.17));
-const titleSize = (face: Face, size: Size) =>
+export const titleSize = (face: Face, size: Size) =>
   Math.round(scaleOf(size) * (face.art !== undefined ? 0.11 : face.gauge ? 0.15 : 0.13));
-const lineWidth = (size: Size) => size.width - 10;
+export const lineWidth = (size: Size) => size.width - 10;
 /** The ring's value is measured at this size, then scaled to fit inside the ring. */
-const ringProbe = 100;
+export const ringProbe = 100;
 
 /**
  * The lines a face draws, named, for the renderer to measure: the value, the
@@ -66,7 +66,7 @@ export const textLines = (
 };
 
 /** Pixels of a line that don't fit, 0 when it fits or isn't measured yet. */
-const excess = (width: number | undefined, size: Size) =>
+export const excess = (width: number | undefined, size: Size) =>
   width === undefined ? 0 : Math.max(0, width - lineWidth(size));
 
 /** How far the longest line overflows, so the view ticks to scroll it while it does. */
@@ -129,11 +129,11 @@ export const loadColor = (fraction: number) => levelColor(fraction, 0.6);
 /** The ring sweeps 270°, open at the bottom. */
 const start = 135;
 const sweep = 270;
-const point = (c: number, r: number, fraction: number) => {
+export const point = (c: number, r: number, fraction: number) => {
   const angle = ((start + sweep * fraction) * Math.PI) / 180;
   return `${(c + r * Math.cos(angle)).toFixed(2)} ${(c + r * Math.sin(angle)).toFixed(2)}`;
 };
-const arc = (c: number, r: number, from: number, to: number) =>
+export const arc = (c: number, r: number, from: number, to: number) =>
   `M ${point(c, r, from)} A ${r} ${r} 0 ${sweep * (to - from) > 180 ? 1 : 0} 1 ${point(c, r, to)}`;
 
 /** A level as a ring: green to its mark, then warming up to red; a tick at the mark. */

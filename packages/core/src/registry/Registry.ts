@@ -23,6 +23,7 @@ import * as Preset from '../contract/Preset.ts';
 import * as Suggest from '../contract/Suggest.ts';
 import type * as Source from '../contract/Source.ts';
 import * as Json from '../contract/Json.ts';
+import { Looks } from '../contract/Looks.ts';
 import * as Telemetry from '../telemetry/Telemetry.ts';
 
 /** Why an untyped invocation did not produce a value. Typed failures carry the action's encoded error. */
@@ -97,6 +98,8 @@ export const PluginInfo = Schema.Struct({
   presets: Schema.Array(PresetInfo),
   /** CSS for the plugin's looks on a deck; see `Plugin.styles`. */
   styles: Schema.optional(Schema.String),
+  /** The same looks as CSS property objects; see `Plugin.looks`. */
+  looks: Schema.optional(Looks),
   operations: Schema.Array(Operation),
 });
 export type PluginInfo = typeof PluginInfo.Type;
@@ -114,6 +117,7 @@ const describe = (plugin: Plugin.Any): PluginInfo => ({
   description: plugin.description,
   ...icon(plugin.icon),
   ...(plugin.styles === undefined ? {} : { styles: plugin.styles }),
+  ...(plugin.looks === undefined ? {} : { looks: plugin.looks }),
   presets: plugin.presets.map((preset) => ({
     id: preset.id,
     plugin: plugin.id,

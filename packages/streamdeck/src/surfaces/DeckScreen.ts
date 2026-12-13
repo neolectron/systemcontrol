@@ -2,7 +2,7 @@ import type { Face } from '@systemcontrol/core/contract/Face.ts';
 import type { Live } from '@systemcontrol/core/registry/Registry.ts';
 import { Effect, Option, Schema, Stream } from 'effect';
 import { AsyncResult } from 'effect/reactivity';
-import { Command, Subscription, UiSchema } from 'effect/ui';
+import { Command, Component, Subscription, UiSchema } from 'effect/ui';
 import { Html } from 'effect/ui/html';
 import { pluginOf } from './Surface.ts';
 import { faceView, overflow, type Activity, type Look } from './FaceView.ts';
@@ -99,7 +99,7 @@ const scrollEvery = '100 millis';
 const flashFor = '250 millis';
 
 /** How a region looks: its face, styled with what was set on it. */
-const lookOf = (
+export const lookOf = (
   face: AsyncResult.AsyncResult<Live<Face>, unknown>,
   vars: AsyncResult.AsyncResult<VarFaces, unknown>,
   dial: Dial | undefined,
@@ -147,7 +147,7 @@ const ScreenProps = Schema.Struct({
 });
 type ScreenProps = typeof ScreenProps.Type;
 
-const ScreenDef = Html.component({
+const ScreenDef = Component.define({
   name: 'DeckScreen',
   props: ScreenProps,
 
@@ -186,7 +186,7 @@ const gestures = (props: ScreenProps, face?: AsyncResult.AsyncResult<Live<Face>,
  * A region of the touch screen showing a face: a dial's own segment, or a
  * region a strip app laid out. Taps, double taps, long presses and swipes.
  */
-export const DeckScreen = ScreenDef.make({
+export const DeckScreenLogic = ScreenDef.logic({
   init: () => ({
     phase: Gesture.idle,
     presses: 0,
@@ -277,18 +277,18 @@ export const DeckScreen = ScreenDef.make({
         Stream.fromEffect(Effect.as(Effect.sleep('3 seconds'), ScreenMessage.ExpiredFailure())),
       ),
   ],
+});
+
+/** What a region is doing, for its look. */
+export const screenActivity = (failure: string | null, running: boolean, down: boolean): Activity =>
+  failure !== null ? 'failed' : running ? 'running' : down ? 'pressed' : 'idle';
+
+export const DeckScreen = Html.component(DeckScreenLogic).make({
   view: (h, model) => {
     const { dial, from, span, width, height } = h.props;
     const failure = model.failure ?? h.props.knobFailure ?? null;
     const down = Gesture.isDown(model.phase);
-    const activity: Activity =
-      failure !== null
-        ? 'failed'
-        : h.isRunning(RunScreenAction)
-          ? 'running'
-          : down
-            ? 'pressed'
-            : 'idle';
+    const activity = screenActivity(failure, h.isRunning(RunScreenAction), down);
     const look = measured(
       lookOf(h.queries.face, h.queries.vars, dial, failure, activity),
       { width, height },

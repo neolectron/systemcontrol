@@ -5,6 +5,7 @@ import { AsyncResult } from 'effect/reactivity';
 import { Component, UiSchema } from 'effect/ui';
 import { Html } from 'effect/ui/html';
 import { keyCount } from '../device/Device.ts';
+import type { LiveScreen, Snapshot } from './DeckBackend.ts';
 import { DeckKnob, RunKnobAction, shown } from './DeckKnob.ts';
 import { DeckKey, RunKeyAction } from './DeckKey.ts';
 import { closePanel, DeckPanel, TapPanel } from './DeckPanel.ts';
@@ -31,13 +32,13 @@ import {
  * a panel the deck opened lies over the segments it covers. The deck only
  * places what it is given: it knows no app.
  */
-const DeckViewMessage = UiSchema.TaggedEnum({
+export const DeckViewMessage = UiSchema.TaggedEnum({
   RevealedDial: { index: Schema.Int, on: Schema.Boolean },
   FailedDial: { index: Schema.Int, reason: Schema.NullOr(Schema.String) },
 });
 
 /** A region placed on the screen, from segment `from`. */
-const Placed = Schema.Union([
+export const Placed = Schema.Union([
   Schema.TaggedStruct('Face', {
     from: Schema.Int,
     span: Schema.Int,
@@ -52,7 +53,7 @@ const Placed = Schema.Union([
     tap: Schema.optional(Binding),
   }),
 ]);
-type Placed = typeof Placed.Type;
+export type Placed = typeof Placed.Type;
 
 /** A region's face and gestures, in a dial's terms. */
 const regionDial = ({ span: _, panel: __, ...rest }: Region): Dial => rest;
@@ -134,13 +135,32 @@ export const turningOver = (
 ) => (within(placed, revealed) ? shown(dials[String(revealed)]) : undefined);
 
 /** The failure of a knob under a region, shown there. */
-const knobFailure = (placed: Placed, failures: Readonly<Record<string, string>>) =>
+export const knobFailure = (placed: Placed, failures: Readonly<Record<string, string>>) =>
   Object.entries(failures).find(([dial]) => within(placed, Number(dial)))?.[1] ?? null;
 
-const sameShow = (a: Show | undefined, b: Show | undefined) =>
+export const sameShow = (a: Show | undefined, b: Show | undefined) =>
   a !== undefined && b !== undefined && Json.stringify(a) === Json.stringify(b);
 
-export const DeckViewNoDeps = Html.component({
+/** The current page, and what lies on its touch screen, left to right. */
+export const placements = (
+  snapshot: Pick<Snapshot, 'profile' | 'navigation' | 'layout' | 'panel'>,
+  app: AsyncResult.AsyncResult<typeof LiveScreen.Type, unknown>,
+) => {
+  const { profile, navigation, layout, panel } = snapshot;
+  const current = page(profile, navigation);
+  const laidOut = Option.getOrUndefined(AsyncResult.value(app));
+  // Until a strip app's layout arrives (or while it can't), its dials show on their own.
+  const screen = underPanel(
+    current.screen !== undefined && laidOut?._tag === 'Ready'
+      ? layOut(laidOut.value, layout.dials)
+      : segments(current, layout.dials),
+    panel,
+    layout.dials,
+  );
+  return { current, screen };
+};
+
+export const DeckViewLogic = Component.define({
   name: 'DeckView',
   /** The dial whose knob is turning, and the knobs whose last action failed. */
   model: Schema.Struct({
@@ -160,7 +180,7 @@ export const DeckViewNoDeps = Html.component({
       },
     },
   },
-}).make({
+}).logic({
   init: () => ({ revealed: null, failures: {} }),
   update: {
     RevealedDial: ($, { index, on }) =>
@@ -173,23 +193,18 @@ export const DeckViewNoDeps = Html.component({
         },
       }),
   },
+});
+
+export const DeckViewNoDeps = Html.component(DeckViewLogic).make({
   view: (h, model) =>
     AsyncResult.match(h.queries.snapshot, {
       onInitial: () => h.div.children(),
       onFailure: () => h.div.children(),
-      onSuccess: ({ value: { profile, navigation, layout, panel } }) => {
-        const current = page(profile, navigation);
+      onSuccess: ({ value }) => {
+        const { layout } = value;
+        const { current, screen } = placements(value, h.queries.screen);
         const g = geometry(layout);
         const lcd = layout.lcd;
-        const app = Option.getOrUndefined(AsyncResult.value(h.queries.screen));
-        // Until a strip app's layout arrives (or while it can't), its dials show on their own.
-        const screen = underPanel(
-          current.screen !== undefined && app?._tag === 'Ready'
-            ? layOut(app.value, layout.dials)
-            : segments(current, layout.dials),
-          panel,
-          layout.dials,
-        );
         // Only the surfaces: the device has its own casing, and the Studio
         // draws one around the surfaces it mirrors.
         return h.div.attr('data-page', current.id).children(
