@@ -101,10 +101,11 @@ Medians of 15 rounds, two runs:
 - Replug is 4–6× faster: the canvas keeps its pixels, so it only reads and
   sends them. Takumi rasterises every surface again.
 - Pixels written are the same: one key, and the same 34 strip columns for a
-  level change (the canvas's damage was wider, the column compare trims it).
+  level change (the canvas's damage columns pass through the same pixel compare
+  as today before they are written).
 - First draw is ~2.3× slower (yumcss lowering of every distinct style, Yoga
-  over ~1,500 nodes, each path and rounded box drawn once into its own bitmap;
-  each gauge is ~35 `path` elements, see gaps). Single updates are ~1–3 ms
+  over the whole deck, each path and rounded box drawn once into its own
+  bitmap; a gauge is up to 37 `path` elements, see gaps; not profiled). Single updates are ~1–3 ms
   slower: an effect/ui render of the face and its ring, the canvas's frame
   hop, then the read-back. Both are far below a USB write.
 
